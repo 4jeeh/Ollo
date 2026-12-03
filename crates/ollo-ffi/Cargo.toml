@@ -9,6 +9,14 @@ description = "UniFFI bindings exposing ollo-core to Android (Kotlin) and macOS 
 [lib]
 crate-type = ["lib", "cdylib", "staticlib"]
 
+[features]
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
 [dependencies]
 ollo-core.workspace = true
 thiserror.workspace = true

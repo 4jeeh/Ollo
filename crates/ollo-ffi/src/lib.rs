@@ -93,6 +93,19 @@ impl From<ShellMode> for FfiShellMode {
     }
 }
 
+impl From<FfiShellMode> for ShellMode {
+    fn from(value: FfiShellMode) -> Self {
+        match value {
+            FfiShellMode::Hidden => Self::Hidden,
+            FfiShellMode::Collapsed => Self::Collapsed,
+            FfiShellMode::Compact => Self::Compact,
+            FfiShellMode::Peek => Self::Peek,
+            FfiShellMode::Expanded => Self::Expanded,
+            FfiShellMode::DragTarget => Self::DragTarget,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiActiveTab {
     Media,
@@ -195,6 +208,135 @@ pub struct FfiMediaInput {
     pub duration_ms: u64,
     pub is_playing: bool,
     pub lyric_line: Option<String>,
+}
+
+impl From<FfiMediaInput> for MediaSnapshot {
+    fn from(m: FfiMediaInput) -> Self {
+        Self {
+            title: m.title,
+            artist: m.artist,
+            album: m.album,
+            source_app: m.source_app,
+            position_ms: m.position_ms,
+            duration_ms: m.duration_ms,
+            is_playing: m.is_playing,
+            lyric_line: m.lyric_line,
+            spectrum_bands: [0.0; 6],
+        }
+    }
+}
+
+/// Coarse-grained action contract across the UniFFI boundary (`dispatch` -> `FfiSnapshot`).
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum FfiAction {
+    Tick {
+        dt_ms: u32,
+        now_ms: u64,
+    },
+    SetShellMode {
+        mode: FfiShellMode,
+    },
+    ToggleExpanded,
+    SelectTab {
+        tab: FfiActiveTab,
+    },
+    SetLocale {
+        locale: FfiLocale,
+    },
+    SetPlacement {
+        placement: FfiPlacement,
+        physical_notch_width_dp: f32,
+    },
+    SetFullscreenSuppressed {
+        suppressed: bool,
+    },
+    UpdateMedia {
+        now_ms: u64,
+        media: Option<FfiMediaInput>,
+    },
+    TriggerHud {
+        key: String,
+        metric: String,
+        percent: u8,
+        now_ms: u64,
+        ttl_ms: u64,
+    },
+    UpdatePrivacy {
+        now_ms: u64,
+        mic_active: bool,
+        cam_active: bool,
+        app_name: Option<String>,
+    },
+    SetDragHover {
+        active: bool,
+        file_count: u32,
+        now_ms: u64,
+    },
+    TogglePomodoro,
+    ResetPomodoro,
+    PetMascot,
+}
+
+impl From<FfiAction> for AppAction {
+    fn from(action: FfiAction) -> Self {
+        match action {
+            FfiAction::Tick { dt_ms, now_ms } => Self::Tick { dt_ms, now_ms },
+            FfiAction::SetShellMode { mode } => Self::SetShellMode(mode.into()),
+            FfiAction::ToggleExpanded => Self::ToggleExpanded,
+            FfiAction::SelectTab { tab } => Self::SelectTab(tab.into()),
+            FfiAction::SetLocale { locale } => Self::SetLocale(locale.into()),
+            FfiAction::SetPlacement {
+                placement,
+                physical_notch_width_dp,
+            } => Self::SetPlacement {
+                placement: placement.into(),
+                physical_notch_width_dp,
+            },
+            FfiAction::SetFullscreenSuppressed { suppressed } => {
+                Self::SetFullscreenSuppressed(suppressed)
+            }
+            FfiAction::UpdateMedia { now_ms, media } => Self::UpdateMedia {
+                now_ms,
+                media: media.map(Into::into),
+            },
+            FfiAction::TriggerHud {
+                key,
+                metric,
+                percent,
+                now_ms,
+                ttl_ms,
+            } => Self::TriggerHud {
+                key,
+                metric,
+                percent,
+                now_ms,
+                ttl_ms,
+            },
+            FfiAction::UpdatePrivacy {
+                now_ms,
+                mic_active,
+                cam_active,
+                app_name,
+            } => Self::UpdatePrivacy {
+                now_ms,
+                mic_active,
+                cam_active,
+                app_name,
+            },
+            FfiAction::SetDragHover {
+                active,
+                file_count,
+                now_ms,
+            } => Self::SetDragHover {
+                active,
+                file_count,
+                now_ms,
+            },
+            FfiAction::TogglePomodoro => Self::TogglePomodoro,
+            FfiAction::ResetPomodoro => Self::ResetPomodoro,
+            FfiAction::PetMascot => Self::PetMascot,
+        }
+    }
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -326,6 +468,12 @@ impl OlloCoreHandle {
         Self::build_snapshot(&core, snap)
     }
 
+    pub fn dispatch(&self, action: FfiAction) -> FfiSnapshot {
+        let mut core = self.lock_recovered();
+        let snap = core.dispatch(action.into());
+        Self::build_snapshot(&core, snap)
+    }
+
     pub fn tick(&self, dt_ms: u32, now_ms: u64) -> FfiSnapshot {
         let mut core = self.lock_recovered();
         let snap = core.dispatch(AppAction::Tick { dt_ms, now_ms });
@@ -371,20 +519,9 @@ impl OlloCoreHandle {
 
     pub fn update_media(&self, now_ms: u64, media: Option<FfiMediaInput>) -> FfiSnapshot {
         let mut core = self.lock_recovered();
-        let mapped = media.map(|m| MediaSnapshot {
-            title: m.title,
-            artist: m.artist,
-            album: m.album,
-            source_app: m.source_app,
-            position_ms: m.position_ms,
-            duration_ms: m.duration_ms,
-            is_playing: m.is_playing,
-            lyric_line: m.lyric_line,
-            spectrum_bands: [0.0; 6],
-        });
         let snap = core.dispatch(AppAction::UpdateMedia {
             now_ms,
-            media: mapped,
+            media: media.map(Into::into),
         });
         Self::build_snapshot(&core, snap)
     }
@@ -416,8 +553,13 @@ mod tests {
         let handle = OlloCoreHandle::new(FfiLocale::IdId, FfiPlacement::FloatingCapsule)
             .expect("handle init");
         assert_eq!(handle.localize("ollo-tab-shelf".to_owned()), "Rak File");
-        let after_hud =
-            handle.trigger_hud("hud:volume".to_owned(), "Volume".to_owned(), 72, 100, 1800);
+        let after_hud = handle.dispatch(FfiAction::TriggerHud {
+            key: "hud:volume".to_owned(),
+            metric: "Volume".to_owned(),
+            percent: 72,
+            now_ms: 100,
+            ttl_ms: 1800,
+        });
         assert_eq!(after_hud.shell_mode, FfiShellMode::Peek);
         assert_eq!(after_hud.active_summary, "Volume: 72%");
     }

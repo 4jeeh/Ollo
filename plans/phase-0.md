@@ -1,6 +1,6 @@
 # Plan: Phase 0 Foundation & Overlay Spikes
 
-- **Status:** `Ready`
+- **Status:** `In Progress`
 - **Execution Mode:** `orca-workers` (Koordinator menjalankan Pre-Flight & Step 0 di `phase0-coord`, lalu **wajib men-spawn worker paralel `codex` untuk Track A & Track B** lewat `ORCA orchestration worker-start --worktree new-child`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase0-coord` (`4jeeh/phase0-coord`) -> child worktrees `phase0-win-sol-a`, `phase0-android-sol-b`
@@ -52,17 +52,17 @@ Belum selesai di Phase 0:
 
 ## Pre-Flight Checklist
 
-- [ ] Jalankan `python scripts/gen-tokens.py --check`, `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`, dan `cargo test --workspace` di `phase0-coord` untuk memastikan baseline hijau.
-- [ ] Pastikan `rust-anything`, `codegraph`, `ast-grep`, dan `context7` aktif sebelum mulai.
-- [ ] Cek apakah `crates/ollo-ffi` sudah cukup mengekspor simbol UniFFI yang dibutuhkan Track B (Android) sebelum memecah worker paralel.
+- [x] Jalankan `python scripts/gen-tokens.py --check`, `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`, dan `cargo test --workspace` di `phase0-coord` untuk memastikan baseline hijau.
+- [x] Pastikan `rust-anything`, `codegraph`, `ast-grep`, dan `context7` aktif sebelum mulai.
+- [x] Cek apakah `crates/ollo-ffi` sudah cukup mengekspor simbol UniFFI yang dibutuhkan Track B (Android) sebelum memecah worker paralel.
 
 ---
 
 ## Langkah Eksekusi
 
 ### Step 0: Sequential Contract Check (Koordinator di `phase0-coord`)
-- [ ] Verifikasi `crates/ollo-ffi` (`crate-type = ["lib", "cdylib", "staticlib"]` dan `uniffi-bindgen`) siap menghasilkan `libollo_ffi.so` + Kotlin bindings tanpa mengubah `ollo-core`.
-- [ ] Jika perlu menambah feature flags atau kontrak FFI baru untuk Android/Desktop spike, selesaikan dan test di `phase0-coord` terlebih dahulu sebelum men-spawn worker paralel lewat `ORCA orchestration worker-start --worktree new-child`.
+- [x] Verifikasi `crates/ollo-ffi` (`crate-type = ["lib", "cdylib", "staticlib"]` dan `uniffi-bindgen`) siap menghasilkan `libollo_ffi.so` + Kotlin bindings tanpa mengubah `ollo-core`.
+- [x] Jika perlu menambah feature flags atau kontrak FFI baru untuk Android/Desktop spike, selesaikan dan test di `phase0-coord` terlebih dahulu sebelum men-spawn worker paralel lewat `ORCA orchestration worker-start --worktree new-child`.
 
 ### Step 1: Track A — Windows DirectComposition & Non-Activating Overlay Spike (`sol-a` / `Carbon`)
 - [ ] Implementasikan pembuatan `HWND` overlay transparan di `crates/ollo-platform-win` memakai `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, `WM_MOUSEACTIVATE -> MA_NOACTIVATE`, dan `WM_NCHITTEST` pass-through di luar kotak pill.

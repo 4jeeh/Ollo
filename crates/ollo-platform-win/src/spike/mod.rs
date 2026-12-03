@@ -98,7 +98,7 @@ impl Panel {
         let presented = self.surface.render(gpu, snapshot, size, scale, settings)?;
         if !settings && presented {
             self.window
-                .set_hit_rect(PillRect::from_snapshot(snapshot, size.0, scale))?;
+                .set_hit_rect(PillRect::from_snapshot(snapshot, size.0, scale), scale)?;
         }
         Ok(presented)
     }

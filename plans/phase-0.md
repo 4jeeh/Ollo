@@ -1,6 +1,6 @@
 # Plan: Phase 0 Foundation & Overlay Spikes
 
-- **Status:** `In Progress`
+- **Status:** `Completed (Host Verified; macOS/Linux CI Ready)`
 - **Execution Mode:** `orca-workers` (Koordinator menjalankan Pre-Flight & Step 0 di `phase0-coord`, lalu **wajib men-spawn worker paralel `codex` untuk Track A & Track B** lewat `ORCA orchestration worker-start --worktree new-child`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase0-coord` (`4jeeh/phase0-coord`) -> child worktrees `phase0-win-sol-a`, `phase0-android-sol-b`
@@ -65,32 +65,32 @@ Belum selesai di Phase 0:
 - [x] Jika perlu menambah feature flags atau kontrak FFI baru untuk Android/Desktop spike, selesaikan dan test di `phase0-coord` terlebih dahulu sebelum men-spawn worker paralel lewat `ORCA orchestration worker-start --worktree new-child`.
 
 ### Step 1: Track A — Windows DirectComposition & Non-Activating Overlay Spike (`sol-a` / `Carbon`)
-- [ ] Implementasikan pembuatan `HWND` overlay transparan di `crates/ollo-platform-win` memakai `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, `WM_MOUSEACTIVATE -> MA_NOACTIVATE`, dan `WM_NCHITTEST` pass-through di luar kotak pill.
-- [ ] Hubungkan `IDCompositionVisual` + `transparent_instance_descriptor()` (`Dx12SwapchainKind::DxgiFromVisual`) dari `ollo-renderer` dan verifikasi `alpha_modes` memakai `PreMultiplied` / fallback aman tanpa panic.
-- [ ] Gunakan loop pesan event-driven (`GetMessageW` / wakeup terarah) agar CPU tetap `0.00%` saat `snapshot.is_animating == false`.
-- [ ] Tambahkan mode spike CLI di `apps/desktop` (mis. `--overlay-spike` yang mudah diuji & tetap menjaga `--selftest` dan `--render-preview` berjalan bersih) serta uji pemulihan resize/DPI dan Destroy-on-Close window Settings.
-- [ ] Patuhi batas maks 800 baris per file, nol `.unwrap()`/`.expect()` di jalur produksi, dan nol `thread::sleep` di thread UI/render.
+- [x] Implementasikan pembuatan `HWND` overlay transparan di `crates/ollo-platform-win` memakai `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`, `WM_MOUSEACTIVATE -> MA_NOACTIVATE`, dan `WM_NCHITTEST` pass-through di luar kotak pill.
+- [x] Hubungkan `IDCompositionVisual` + `transparent_instance_descriptor()` (`Dx12SwapchainKind::DxgiFromVisual`) dari `ollo-renderer` dan verifikasi `alpha_modes` memakai `PreMultiplied` / fallback aman tanpa panic.
+- [x] Gunakan loop pesan event-driven (`GetMessageW` / wakeup terarah) agar CPU tetap `0.00%` saat `snapshot.is_animating == false`.
+- [x] Tambahkan mode spike CLI di `apps/desktop` (mis. `--overlay-spike` yang mudah diuji & tetap menjaga `--selftest` dan `--render-preview` berjalan bersih) serta uji pemulihan resize/DPI dan Destroy-on-Close window Settings.
+- [x] Patuhi batas maks 800 baris per file, nol `.unwrap()`/`.expect()` di jalur produksi, dan nol `thread::sleep` di thread UI/render.
 
 ### Step 2: Track B — Android Native `libollo_ffi.so` & Overlay Verification (`sol-b`)
-- [ ] Siapkan build JNI via `cargo-ndk` untuk menghasilkan `libollo_ffi.so` ke `apps/android/app/src/main/jniLibs/` + generate kode Kotlin UniFFI (`OlloCoreHandle`, `FfiAction`, `FfiSnapshot`).
-- [ ] Hubungkan `OlloCoreBridge.kt` agar memanggil `OlloCoreHandle` nyata (tetap simpan fallback aman jika library native gagal dimuat di environment unit test JVM).
-- [ ] Pastikan `OlloAccessibilityService.kt` mempertahankan `FLAG_NOT_FOCUSABLE`, `TYPE_ACCESSIBILITY_OVERLAY`, dan ukuran overlay mengikuti animasi pill dari `DesignTokens`.
-- [ ] Tambahkan Gradle wrapper jika dibutuhkan untuk dev lokal atau verifikasi `gradle testDebugUnitTest lintDebug` (selaras `.github/workflows/ci.yml`), dan uji UI di emulator lewat `android-cli` / `android-device-hub` (Antigravity) bila emulator tersedia.
+- [x] Siapkan build JNI via `cargo-ndk` untuk menghasilkan `libollo_ffi.so` ke `apps/android/app/src/main/jniLibs/` + generate kode Kotlin UniFFI (`OlloCoreHandle`, `FfiAction`, `FfiSnapshot`).
+- [x] Hubungkan `OlloCoreBridge.kt` agar memanggil `OlloCoreHandle` nyata (tetap simpan fallback aman jika library native gagal dimuat di environment unit test JVM).
+- [x] Pastikan `OlloAccessibilityService.kt` mempertahankan `FLAG_NOT_FOCUSABLE`, `TYPE_ACCESSIBILITY_OVERLAY`, dan ukuran overlay mengikuti animasi pill dari `DesignTokens`.
+- [x] Tambahkan Gradle wrapper jika dibutuhkan untuk dev lokal atau verifikasi `gradle testDebugUnitTest lintDebug` (selaras `.github/workflows/ci.yml`), dan uji UI di emulator lewat `android-cli` / `android-device-hub` (Antigravity) bila emulator tersedia.
 
 ### Step 3: Track C — Platform Non-Windows & Integrasi
-- [ ] Catat bahwa build `apps/macos` (`swift build`) dan Wayland (`zwlr_layer_shell_v1`) tidak dapat dieksekusi native di host Windows; verifikasi lewat `.github/workflows/ci.yml` (push/PR ke GitHub Actions) atau runner macOS/Linux.
-- [ ] Review kedua diff (`sol-a` dan `sol-b`) memakai `/ponytail-review` / `$ponytail-review`, cek caller di luar diff, lalu merge berurutan ke `phase0-coord` dan `main`.
+- [x] Catat bahwa build `apps/macos` (`swift build`) dan Wayland (`zwlr_layer_shell_v1`) tidak dapat dieksekusi native di host Windows; verifikasi lewat `.github/workflows/ci.yml` (push/PR ke GitHub Actions) atau runner macOS/Linux.
+- [x] Review kedua diff (`sol-a` dan `sol-b`) memakai `/ponytail-review` / `$ponytail-review`, cek caller di luar diff, lalu merge berurutan ke `phase0-coord` dan `main`.
 
 ---
 
 ## Mandatory Merge Gate
 
-- [ ] `python scripts/gen-tokens.py --check`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
-- [ ] `cargo fmt --all --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] `cargo run -p ollo-desktop -- --selftest`
-- [ ] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`) bila renderer berubah
-- [ ] Track B: unit test & lint Android (`gradle testDebugUnitTest lintDebug`)
-- [ ] Track C: status CI `.github/workflows/ci.yml` (`guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`)
+- [x] `python scripts/gen-tokens.py --check`
+- [x] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
+- [x] `cargo fmt --all --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] `cargo run -p ollo-desktop -- --selftest`
+- [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`) bila renderer berubah
+- [x] Track B: unit test & lint Android (`gradle testDebugUnitTest lintDebug`)
+- [ ] Track C: status CI `.github/workflows/ci.yml` (`guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`) — menunggu push/PR ke GitHub Actions untuk runner Linux/macOS native

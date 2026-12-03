@@ -274,12 +274,26 @@ impl Window {
         self.state.hit_rect.get()
     }
 
-    pub fn set_hit_rect(&self, rect: PillRect) -> Result<()> {
+    pub fn set_hit_rect(&self, rect: PillRect, scale: f64) -> Result<()> {
         if rect == self.hit_rect() {
             return Ok(());
         }
-        // HTTRANSPARENT only forwards hit tests to windows on the same thread.
-        let region = unsafe { CreateRectRgn(rect.left, rect.top, rect.right, rect.bottom) };
+        // Include concave notch ears (14dp) and blur halo (8dp) so DWM never clips visual edges,
+        // while WM_NCHITTEST keeps exact PillRect bounds.
+        let ear_pad = ((f64::from(geometry::NOTCH_EAR_RADIUS_DP) + 8.0) * scale).ceil() as i32;
+        let shadow_pad = (10.0 * scale).ceil() as i32;
+        let region = if rect == PillRect::default() {
+            unsafe { CreateRectRgn(0, 0, 0, 0) }
+        } else {
+            unsafe {
+                CreateRectRgn(
+                    (rect.left - ear_pad).max(0),
+                    (rect.top - shadow_pad).max(0),
+                    rect.right + ear_pad,
+                    rect.bottom + shadow_pad,
+                )
+            }
+        };
         if region.is_invalid() {
             return Err(WinPlatformError::InitFailed("CreateRectRgn failed".into()));
         }
@@ -287,7 +301,6 @@ impl Window {
             let _ = unsafe { DeleteObject(region.into()) };
             return Err(WinPlatformError::InitFailed("SetWindowRgn failed".into()));
         }
-        // A successful SetWindowRgn transfers ownership to the system.
         self.state.hit_rect.set(rect);
         Ok(())
     }

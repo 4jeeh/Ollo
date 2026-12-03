@@ -1,0 +1,19 @@
+# Ollo Execution Plans (`plans/`)
+
+Folder ini berisi rencana eksekusi per fase atau fitur untuk dijalankan di **Orca** (`Antigravity Chat` / `Codex`) maupun **Antigravity**.
+
+## Cara Pakai (1 Kalimat)
+
+Saat membuka chat baru di Orca atau Antigravity, cukup tulis:
+
+- *"Terapkan `@plans/phase-0.md`"*
+- Atau untuk worker spesifik: *"Terapkan Track A dari `@plans/phase-0.md`"*
+
+Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL.md), membaca kebutuhan **Skills / Plugins / MCPs** di header plan, mengecek kesiapannya di [.agents/tooling/](../.agents/tooling/README.md), lalu mengeksekusi sesuai batas `AGENTS.md`.
+
+## Daftar Plan
+
+| Plan | Status | Fokus |
+| --- | --- | --- |
+| [TEMPLATE.md](TEMPLATE.md) | Template | Cetakan standar untuk membuat plan baru (`phase-1.md`, fitur, refactor) |
+| [phase-0.md](phase-0.md) | Siap Dijalankan | Pembuktian overlay transparan non-focus-stealing Win32 DComp + Android UniFFI & macOS/Linux CI |

@@ -15,6 +15,7 @@ fn main() -> ExitCode {
             run_render_preview(&out_dir)
         }
         Some("--dump-state") => run_dump_state(),
+        Some("--overlay-spike") => run_overlay_spike(&args[1..]),
         Some("--help") | Some("-h") => {
             print_usage();
             ExitCode::SUCCESS
@@ -33,6 +34,42 @@ fn print_usage() {
         "  ollo-desktop --render-preview <dir>  Render offscreen CPU preview PNGs via vello_cpu"
     );
     println!("  ollo-desktop --dump-state            Print initial RenderSnapshot JSON");
+    println!("  ollo-desktop --overlay-spike [--smoke]  Run the Windows DirectComposition overlay");
+}
+
+fn run_overlay_spike(args: &[String]) -> ExitCode {
+    let smoke = match args {
+        [] => false,
+        [flag] if flag == "--smoke" => true,
+        _ => {
+            eprintln!("Usage: ollo-desktop --overlay-spike [--smoke]");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    #[cfg(target_os = "windows")]
+    {
+        match ollo_platform_win::run_overlay_spike(smoke) {
+            Ok(()) => {
+                if smoke {
+                    println!(
+                        "OVERLAY SMOKE PASSED: DX12 presentation, non-activation, hit testing, spring timer shutdown, DPI/resize, and Settings teardown verified."
+                    );
+                }
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("[FAIL] {err}");
+                ExitCode::FAILURE
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = smoke;
+        eprintln!("[FAIL] --overlay-spike requires Windows");
+        ExitCode::FAILURE
+    }
 }
 
 fn run_selftest() -> ExitCode {

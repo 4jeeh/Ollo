@@ -1,14 +1,13 @@
-//! Thin Win32 + DirectComposition overlay adapter for Ollo.
-//!
-//! Phase 0 responsibilities:
-//! - Non-activating, topmost transparent overlay (`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`)
-//! - DirectComposition visual binding matching `wgpu::Dx12SwapchainKind::DxgiFromVisual`
-//! - Event-driven `GetMessageW` idle loop (0.00% CPU when resting)
-//! - Destroy-on-Close desktop Settings window lifecycle
+//! Win32 and DirectComposition desktop shell for Ollo.
 
 use ollo_core::ShellPlacement;
 use raw_window_handle::RawWindowHandle;
 use thiserror::Error;
+
+#[cfg(any(target_os = "windows", test))]
+mod hit_test;
+#[cfg(target_os = "windows")]
+mod spike;
 
 #[derive(Debug, Error)]
 pub enum WinPlatformError {
@@ -16,6 +15,31 @@ pub enum WinPlatformError {
     UnsupportedHost,
     #[error("Win32 initialization failed: {0}")]
     InitFailed(String),
+    #[error("no DX12 adapter available for the DirectComposition visual: {0}")]
+    NoDx12Adapter(String),
+    #[error("Windows overlay GPU: {0}")]
+    Gpu(String),
+    #[error("Windows overlay smoke: {0}")]
+    Smoke(&'static str),
+    #[cfg(target_os = "windows")]
+    #[error("{operation} failed: {source}")]
+    Win32 {
+        operation: &'static str,
+        source: windows::core::Error,
+    },
+}
+
+/// Opens the Windows overlay. Smoke mode verifies the live pipeline and exits.
+pub fn run_overlay_spike(smoke: bool) -> Result<(), WinPlatformError> {
+    #[cfg(target_os = "windows")]
+    {
+        spike::run(smoke)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = smoke;
+        Err(WinPlatformError::UnsupportedHost)
+    }
 }
 
 /// Capabilities advertised by the Windows host shell.
@@ -47,9 +71,9 @@ impl Default for WinCapabilities {
 #[must_use]
 pub fn non_activating_overlay_ex_style() -> u32 {
     use windows::Win32::UI::WindowsAndMessaging::{
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     };
-    WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TOPMOST.0
+    WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TOPMOST.0 | WS_EX_NOREDIRECTIONBITMAP.0
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -79,6 +103,28 @@ pub fn probe_capabilities() -> Result<WinCapabilities, WinPlatformError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hit_test_uses_scaled_floating_bounds_and_excludes_edges() {
+        use crate::hit_test::PillRect;
+        use ollo_core::{OlloAppState, ShellMode};
+
+        let mut snapshot = OlloAppState::default().snapshot();
+        snapshot.placement = ShellPlacement::FloatingCapsule;
+        snapshot.width_dp = 100.0;
+        snapshot.height_dp = 20.0;
+        let bounds = PillRect::from_snapshot(&snapshot, 300, 1.5);
+
+        assert!(!bounds.contains(74, 12));
+        assert!(!bounds.contains(75, 11));
+        assert!(bounds.contains(75, 12));
+        assert!(bounds.contains(224, 41));
+        assert!(!bounds.contains(225, 41));
+        assert!(!bounds.contains(224, 42));
+
+        snapshot.shell_mode = ShellMode::Hidden;
+        assert!(!PillRect::from_snapshot(&snapshot, 300, 1.5).contains(150, 20));
+    }
 
     #[test]
     fn win_capabilities_probe_matches_host() {

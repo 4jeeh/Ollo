@@ -165,9 +165,6 @@ def render_kotlin(design: dict[str, Any], mascot: dict[str, Any]) -> str:
     lines.extend(["    }", "", "    object Geometry {"])
     for key, val in design["geometry"].items():
         lines.append(f"        const val {to_upper_snake(key)}: Float = {float(val):.1f}f")
-    lines.extend(["}", "    object Spacing {"])
-    # fix indentation cleanly below
-    lines.pop()
     lines.extend(["    }", "", "    object Spacing {"])
     for key, val in design["spacing"].items():
         lines.append(f"        const val {to_upper_snake(key)}: Float = {float(val):.1f}f")
@@ -203,6 +200,14 @@ def main() -> int:
         SWIFT_OUT: render_swift(design, mascot),
         KOTLIN_OUT: render_kotlin(design, mascot),
     }
+
+    for path, content in targets.items():
+        if content.count("{") != content.count("}"):
+            print(
+                f"Token generator brace imbalance in {path.relative_to(ROOT)}",
+                file=sys.stderr,
+            )
+            return 1
 
     stale: list[Path] = []
     for path, content in targets.items():

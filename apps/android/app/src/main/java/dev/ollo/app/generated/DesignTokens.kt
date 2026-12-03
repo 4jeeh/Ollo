@@ -35,7 +35,6 @@ object OlloDesignTokens {
         const val NOTCH_EAR_RADIUS_DP: Float = 14.0f
         const val TOP_MARGIN_FLOATING_DP: Float = 8.0f
         const val MIN_TOUCH_TARGET_DP: Float = 44.0f
-}
     }
 
     object Spacing {

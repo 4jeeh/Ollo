@@ -3,9 +3,19 @@
 - **Status:** `Draft | Ready | In Progress | Done`
 - **Execution Mode:** `orca-workers | inline`
 - **Base Branch:** `main`
-- **Target Branch / Worktree:** `<misal: feat/nama-fitur atau phase0-coord>`
-- **Coordinator Model:** `Gemini 4 Neon` (atau `Gemini 4 Carbon` untuk spike OS/GPU & audit)
-- **Worker Split:** `<Single Agent | sol-a + sol-b paralel via codex>`
+- **Target Branch / Worktree:** `<misal: feat/nama-fitur atau phase1-coord>`
+
+---
+
+## Worker Assignments (Eksekutor & Model per Track)
+
+> Mengunci siapa **Eksekutor Utama / Koordinator** dan exact flags `--agent`, `--model`, `--effort` untuk tiap worker Orca (`gpt-6.2-sol` untuk 80% fitur rutin; `gpt-6.2-astra` + `Gemini 4 Carbon` untuk 20% spike GPU/OS & audit CWE).
+
+| Scope / Track | Role | `--agent` | `--model` | `--effort` | Worktree Name (`new-child`) | Tujuan Utama |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (atau `Gemini 4 Carbon`) | `high` | *(coord worktree)* | Shared contracts, dispatch, review, Merge Gate |
+| **Track A** | Worker A | `codex` | `gpt-6.2-sol` (atau `gpt-6.2-astra`) | `high` | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
+| **Track B** | Worker B | `codex` | `gpt-6.2-sol` | `high` | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
 
 ---
 
@@ -25,7 +35,7 @@
 
 ## File Ownership Boundaries
 
-- **Shared Contracts (Sequential — dikerjakan Koordinator dulu sebelum paralel):**
+- **Shared Contracts (Sequential: dikerjakan Koordinator dulu sebelum paralel):**
   - `<misal: tokens/*.json, crates/ollo-core/src/state/*, crates/ollo-ffi/src/lib.rs>`
 - **Track A (`sol-a`) Allowed Paths:**
   - `<path>`

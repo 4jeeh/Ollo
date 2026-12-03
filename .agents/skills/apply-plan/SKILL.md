@@ -39,16 +39,19 @@ Determine execution mode from the plan's `Execution Mode` / `Worker Assignments`
      `ORCA skills get orchestration` and `ORCA skills get orchestration --reference references/parallel-start.md`.
   2. Complete any **Pre-Flight** & **Sequential Shared Contract (`Step 0`)** tasks directly in the coordinator worktree first.
   3. If Orca is reachable (`ORCA status --json` -> `result.app.running: true`), **do NOT implement worker tracks inline**. Instead:
-     - Write one self-contained Task Brief `.md` file per independent Track (max **2 concurrent workers**), containing: objective, exact **Allowed Paths** / **Forbidden Paths**, required Codex `$skills` & MCPs, contracts/fallbacks, and local verification commands.
+     - Write one self-contained Task Brief `.md` file per independent Track (max **2 concurrent workers**), containing: objective, exact **Allowed Paths** / **Forbidden Paths**, required Codex `$skills` & MCPs, contracts/fallbacks, local verification commands, and clean-exit constraints (use `--no-daemon` for Gradle, avoid slow KB downloads like `android docs search`, stop any emulator/ADB/daemon holding pipes or worktree CWD before `worker_done`).
      - Spawn them in parallel in one shell command using `--spec-file` and the exact `--agent`, `--model`, `--effort`, and `--name` from the plan's `Worker Assignments` table (never heredocs):
        `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree new-child --name <worktree-name> --agent <agent> --model <model> --effort <effort>`
      - End your turn after spawning and checking receipts so Orca wakes you when workers send `question`, `escalation`, or `worker_done`.
-  4. When woken by `worker_done`, review each worker's diff (`ponytail-review` + `docs/os-capabilities-matrix.md`), integrate/merge cleanly, and run Section 4.
+  4. When woken by `worker_done`:
+     - Review each worker's diff (`ponytail-review` + `docs/os-capabilities-matrix.md`), integrate/merge cleanly, and run Section 4.
+     - Release each settled child worker (`ORCA orchestration worker-release --environment local --dispatch <dispatch_id> --json`) and clean up merged child worktrees (`ORCA worktree rm --environment local --worktree "path:<path>" --delete-branch --json`) so Orca UI never keeps stale `working` / `retained` worker tabs.
   - If Orca is unavailable (`ORCA status --json` fails or `running: false`), report the block and ask the user whether to open Orca or switch to inline execution.
 
 - **Mode B: `inline` (Single-Agent Execution or Inside a Dispatched Worker):**
   - Stay strictly inside your **Allowed Paths**.
   - Follow steps in order, updating `[x]` only after verification. Pair with `ponytail` minimalism and `test-driven-development` for non-trivial logic.
+  - Never leave hung shell tool calls, background daemons (`gradlew --no-daemon`, stop started emulators/`adb kill-server`), or open handles inside the worktree before ending a turn.
   - Escalate DX12 DirectComposition / Wayland / `NSPanel` / Android overlay focus / CWE security blocks to `Gemini 4 Carbon` or `gpt-6.2-astra`.
 
 ## 4. Mandatory Merge Gate & Handoff

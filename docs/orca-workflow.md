@@ -33,10 +33,10 @@ This repository is operated using a structured multi-model workflow in Orca:
 2. **Sol Worker (Execution in Worktree):**
    - Reads `AGENTS.md`, `docs/os-capabilities-matrix.md`, and referenced `ollo-core` traits before coding.
    - Implements small, cohesive modules (< 800 lines, zero production `.unwrap()`/`.expect()`).
-   - Runs the local Merge Gate commands (`check-guards`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`) and attaches exact command outputs to the handoff summary.
+   - Runs the local Merge Gate commands (`check-guards`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `gradlew --no-daemon`) and stops any started emulator/`adb`/daemon before `worker_done` so no live tool-call or directory lock stays open.
 3. **Neon (Review & Merge):**
    - Reviews diff against `AGENTS.md` anti-slop rules and `os-capabilities-matrix.md`.
-   - Re-runs full Merge Gate on the merged tree before deleting the worktree.
+   - Re-runs full Merge Gate on the merged tree, then releases settled child workers (`orca orchestration worker-release`) before deleting their worktrees.
 
 ---
 

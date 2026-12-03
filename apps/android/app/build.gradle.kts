@@ -16,7 +16,7 @@ android {
         versionName = "0.1.0"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
@@ -43,6 +43,8 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets["main"].java.srcDir("src/main/generated")
 }
 
 dependencies {
@@ -54,8 +56,14 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.material3)
 
-    // Required by UniFFI Kotlin bindings (`libollo_ffi.so` built via cargo-ndk)
-    implementation(libs.jna)
+    implementation(libs.jna) {
+        isTransitive = false
+        artifact {
+            name = "jna"
+            type = "aar"
+        }
+    }
 
+    testImplementation(libs.jna)
     testImplementation(libs.junit)
 }

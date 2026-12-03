@@ -2,6 +2,7 @@ package dev.ollo.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,24 +16,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.ollo.app.bridge.FallbackOlloCoreBridge
+import dev.ollo.app.bridge.OlloCoreBridge
+import dev.ollo.app.bridge.createOlloCoreBridge
 import dev.ollo.app.generated.OlloDesignTokens
 import dev.ollo.app.ui.OlloIslandOverlay
+import dev.ollo.app.ui.rememberOlloIslandState
 
 class MainActivity : ComponentActivity() {
+    private lateinit var bridge: OlloCoreBridge
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bridge = FallbackOlloCoreBridge()
+        bridge = createOlloCoreBridge()
 
         setContent {
-            var uiState by remember { mutableStateOf(bridge.currentState()) }
+            var uiState by rememberOlloIslandState(bridge)
 
             Column(
                 modifier = Modifier
@@ -44,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 OlloIslandOverlay(
                     uiState = uiState,
                     onToggleExpand = { uiState = bridge.toggleExpanded() },
+                    modifier = Modifier.padding(top = OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP.dp),
                 )
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
@@ -65,11 +69,19 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(onClick = {
-                    uiState = bridge.triggerVolumeHud(74)
+                    uiState = bridge.triggerVolumeHud(74, SystemClock.uptimeMillis())
                 }) {
                     Text("Preview Volume Peek")
                 }
             }
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            bridge.close()
+        } finally {
+            super.onDestroy()
         }
     }
 }

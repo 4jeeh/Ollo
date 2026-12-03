@@ -69,5 +69,5 @@ Every branch or worktree MUST pass all applicable checks before merging to `main
 ## 5. Plan Execution & Tooling Registry
 
 - Execution plans live in `plans/` (e.g., `plans/phase-0.md`, template at `plans/TEMPLATE.md`).
-- Project skill & MCP routing maps live in `.agents/tooling/` (`README.md`, `skills-plugins.md`, `mcp-servers.md`).
-- When the user asks to apply/run a plan (*"terapkan `plans/...`"*, *"apply plan"*), read `.agents/skills/apply-plan/SKILL.md` first, verify every listed **Skill**, **Plugin**, and **MCP Server** against `.agents/tooling/` for your active harness (`Antigravity` vs `Orca Codex`) before editing code, and flag any disabled or harness-specific tool upfront.
+- Project skill, model roster, & MCP routing maps live in `.agents/tooling/` (`README.md`, `skills-plugins.md`, `mcp-servers.md`).
+- When the user asks to apply/run a plan (*"terapkan `plans/...`"*, *"apply plan"*), read `.agents/skills/apply-plan/SKILL.md` first: verify the plan's **Worker Assignments** (Coordinator role plus exact `--agent`, `--model`, `--effort` flags) and every listed **Skill**, **Plugin**, and **MCP Server** against `.agents/tooling/` before editing code, and flag any disabled or mismatched tool upfront.

@@ -9,7 +9,7 @@ Saat membuka chat baru di Orca atau Antigravity, cukup tulis:
 - *"Terapkan `@plans/phase-0.md`"*
 - Atau untuk worker spesifik: *"Terapkan Track A dari `@plans/phase-0.md`"*
 
-Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL.md), membaca kebutuhan **Skills / Plugins / MCPs** di header plan, mengecek kesiapannya di [.agents/tooling/](../.agents/tooling/README.md), lalu mengeksekusi sesuai batas `AGENTS.md`.
+Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL.md), membaca tabel **Worker Assignments** (siapa Koordinator dan `--agent` / `--model` / `--effort` tiap worker) serta **Tooling Requirements** di header plan, mengecek kesiapannya di [.agents/tooling/](../.agents/tooling/README.md), lalu mengeksekusi sesuai batas `AGENTS.md`.
 
 ## Daftar Plan
 

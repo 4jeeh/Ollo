@@ -12,6 +12,9 @@ raw-window-handle.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
+ollo-renderer.workspace = true
+vello.workspace = true
+wgpu.workspace = true
 windows.workspace = true
 
 [lints]

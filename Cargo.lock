@@ -1069,8 +1069,11 @@ name = "ollo-platform-win"
 version = "0.1.0"
 dependencies = [
  "ollo-core",
+ "ollo-renderer",
  "raw-window-handle",
  "thiserror",
+ "vello",
+ "wgpu",
  "windows",
 ]
 

@@ -1,0 +1,86 @@
+name: Ollo CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  guards-and-tokens:
+    name: Guards & Design Tokens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify generated design tokens
+        run: python3 scripts/gen-tokens.py --check
+      - name: Run static guards
+        run: bash ./scripts/check-guards.sh
+
+  rust-matrix:
+    name: Rust Workspace (${{ matrix.os }})
+    needs: guards-and-tokens
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux desktop headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev pkg-config
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace unit tests
+        run: cargo test --workspace
+
+      - name: Run desktop selftest & offscreen preview smoke
+        run: |
+          cargo run -p ollo-desktop -- --selftest
+          cargo run -p ollo-desktop -- --render-preview .preview
+
+  macos-swift:
+    name: macOS Swift Package Check
+    needs: guards-and-tokens
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Swift package
+        working-directory: apps/macos
+        run: swift build
+
+  android-check:
+    name: Android Kotlin & Compose Check
+    needs: guards-and-tokens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Run unit tests & lint
+        working-directory: apps/android
+        run: gradle testDebugUnitTest lintDebug

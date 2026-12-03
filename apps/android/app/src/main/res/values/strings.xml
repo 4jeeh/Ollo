@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ollo</string>
+    <string name="accessibility_service_label">Ollo Overlay Shell</string>
+    <string name="accessibility_service_description">Renders the Ollo Dynamic Island overlay without reading app screen contents.</string>
+    <string name="notification_listener_label">Ollo Media &amp; Alerts Bridge</string>
+</resources>

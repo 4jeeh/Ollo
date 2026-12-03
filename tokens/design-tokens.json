@@ -1,0 +1,62 @@
+{
+  "$schema": "https://ollo.dev/schemas/design-tokens-v1.json",
+  "meta": {
+    "version": "0.1.0",
+    "description": "Single source of truth for Ollo UI palette, geometry, typography, and motion tokens."
+  },
+  "colors": {
+    "bg_obsidian": "#0A0B0E",
+    "bg_elevated": "#13151B",
+    "bg_glass_clear": "#0D0F14D9",
+    "border_subtle": "#FFFFFF1F",
+    "border_focus": "#5EEAD480",
+    "text_primary": "#F4F6F9",
+    "text_secondary": "#A1AAB8",
+    "text_muted": "#6E7787",
+    "accent_emerald": "#34D399",
+    "accent_amber": "#FBBF24",
+    "accent_crimson": "#F87171",
+    "accent_sky": "#38BDF8",
+    "mascot_aura": "#2DD4BF"
+  },
+  "geometry": {
+    "collapsed_width_dp": 126.0,
+    "collapsed_height_dp": 36.0,
+    "compact_width_dp": 248.0,
+    "compact_height_dp": 38.0,
+    "peek_width_dp": 324.0,
+    "peek_height_dp": 52.0,
+    "expanded_width_dp": 412.0,
+    "expanded_height_dp": 196.0,
+    "drag_target_width_dp": 340.0,
+    "drag_target_height_dp": 84.0,
+    "pill_corner_radius_dp": 19.0,
+    "card_corner_radius_dp": 28.0,
+    "notch_ear_radius_dp": 14.0,
+    "top_margin_floating_dp": 8.0,
+    "min_touch_target_dp": 44.0
+  },
+  "spacing": {
+    "xs_dp": 4.0,
+    "sm_dp": 8.0,
+    "md_dp": 12.0,
+    "lg_dp": 16.0,
+    "xl_dp": 24.0
+  },
+  "typography": {
+    "caption_sp": 11.0,
+    "body_sp": 13.0,
+    "title_sp": 15.0,
+    "headline_sp": 18.0
+  },
+  "motion": {
+    "spring_shell_stiffness": 340.0,
+    "spring_shell_damping": 28.0,
+    "spring_tab_stiffness": 420.0,
+    "spring_tab_damping": 32.0,
+    "spring_rest_epsilon": 0.05,
+    "hud_auto_dismiss_ms": 1800,
+    "auto_shrink_ms": 3000,
+    "idle_sleep_threshold_ms": 250
+  }
+}

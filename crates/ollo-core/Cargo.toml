@@ -1,0 +1,17 @@
+[package]
+name = "ollo-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+description = "OS-agnostic 3-layer state machine, Fluent i18n, config, and feature core for Ollo."
+
+[dependencies]
+fluent.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unic-langid.workspace = true
+
+[lints]
+workspace = true

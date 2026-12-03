@@ -1,0 +1,231 @@
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use ollo_core::{AppAction, LocaleId, OlloConfig, OlloCore, ShellMode};
+use ollo_renderer::{build_accesskit_tree, build_gpu_scene, render_offscreen_png};
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("--selftest") => run_selftest(),
+        Some("--render-preview") => {
+            let out_dir = args
+                .get(1)
+                .map_or_else(|| PathBuf::from(".preview"), PathBuf::from);
+            run_render_preview(&out_dir)
+        }
+        Some("--dump-state") => run_dump_state(),
+        Some("--help") | Some("-h") => {
+            print_usage();
+            ExitCode::SUCCESS
+        }
+        _ => run_platform_probe(),
+    }
+}
+
+fn print_usage() {
+    println!("ollo-desktop v{}", env!("CARGO_PKG_VERSION"));
+    println!("Usage:");
+    println!(
+        "  ollo-desktop --selftest              Run non-destructive core/renderer/i18n checks"
+    );
+    println!(
+        "  ollo-desktop --render-preview <dir>  Render offscreen CPU preview PNGs via vello_cpu"
+    );
+    println!("  ollo-desktop --dump-state            Print initial RenderSnapshot JSON");
+}
+
+fn run_selftest() -> ExitCode {
+    let mut core = match OlloCore::new(OlloConfig::default()) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("[FAIL] OlloCore init failed: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if core.t("ollo-app-name") != "Ollo" {
+        eprintln!("[FAIL] en-US localization mismatch");
+        return ExitCode::FAILURE;
+    }
+    core.dispatch(AppAction::SetLocale(LocaleId::IdId));
+    if core.t("ollo-tab-shelf") != "Rak File" {
+        eprintln!("[FAIL] id-ID localization mismatch");
+        return ExitCode::FAILURE;
+    }
+
+    core.dispatch(AppAction::TriggerHud {
+        key: "hud:volume".to_owned(),
+        metric: "Volume".to_owned(),
+        percent: 65,
+        now_ms: 100,
+        ttl_ms: 1800,
+    });
+    for i in 1..=65_u64 {
+        core.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 100 + i * 16,
+        });
+    }
+    let peek_snap = core.state.snapshot();
+    if peek_snap.shell_mode != ShellMode::Peek || peek_snap.is_animating {
+        eprintln!(
+            "[FAIL] spring did not settle cleanly in Peek mode (mode={:?}, animating={})",
+            peek_snap.shell_mode, peek_snap.is_animating
+        );
+        return ExitCode::FAILURE;
+    }
+
+    for i in 66..=200_u64 {
+        core.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 100 + i * 16,
+        });
+    }
+    let collapsed_snap = core.state.snapshot();
+    if collapsed_snap.shell_mode != ShellMode::Collapsed || collapsed_snap.is_animating {
+        eprintln!(
+            "[FAIL] HUD did not auto-dismiss and settle back to Collapsed (mode={:?}, animating={})",
+            collapsed_snap.shell_mode, collapsed_snap.is_animating
+        );
+        return ExitCode::FAILURE;
+    }
+
+    let scene = build_gpu_scene(&peek_snap, 520.0, 120.0);
+    if scene.encoding().is_empty() {
+        eprintln!("[FAIL] GPU scene encoding was unexpectedly empty");
+        return ExitCode::FAILURE;
+    }
+    if let Err(err) = render_offscreen_png(&peek_snap, 520, 120) {
+        eprintln!("[FAIL] offscreen vello_cpu render failed: {err}");
+        return ExitCode::FAILURE;
+    }
+    let tree = build_accesskit_tree(&peek_snap, &core.i18n);
+    if tree.nodes.is_empty() {
+        eprintln!("[FAIL] AccessKit tree update empty");
+        return ExitCode::FAILURE;
+    }
+
+    println!(
+        "SELFTEST PASSED: core 3-layer state, Fluent (en-US/id-ID), vello scene, vello_cpu PNG, and AccessKit tree verified."
+    );
+    ExitCode::SUCCESS
+}
+
+fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
+    if let Err(err) = std::fs::create_dir_all(out_dir) {
+        eprintln!("[FAIL] cannot create preview directory: {err}");
+        return ExitCode::FAILURE;
+    }
+    let mut core = match OlloCore::new(OlloConfig::default()) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("[FAIL] OlloCore init failed: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let states = [
+        ("collapsed", AppAction::SetShellMode(ShellMode::Collapsed)),
+        ("compact", AppAction::SetShellMode(ShellMode::Compact)),
+        ("peek", AppAction::SetShellMode(ShellMode::Peek)),
+        ("expanded", AppAction::SetShellMode(ShellMode::Expanded)),
+    ];
+
+    for (name, action) in states {
+        core.dispatch(action);
+        for _ in 0..120 {
+            core.dispatch(AppAction::Tick {
+                dt_ms: 16,
+                now_ms: 0,
+            });
+        }
+        let snap = core.state.snapshot();
+        match render_offscreen_png(&snap, 520, 260) {
+            Ok(bytes) => {
+                let path = out_dir.join(format!("ollo_{name}.png"));
+                if let Err(err) = std::fs::write(&path, bytes) {
+                    eprintln!("[FAIL] writing {}: {err}", path.display());
+                    return ExitCode::FAILURE;
+                }
+                println!("rendered {}", path.display());
+            }
+            Err(err) => {
+                eprintln!("[FAIL] rendering {name}: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_dump_state() -> ExitCode {
+    let core = match OlloCore::new(OlloConfig::default()) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("[FAIL] OlloCore init failed: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match serde_json::to_string_pretty(&core.state.snapshot()) {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("[FAIL] JSON serialize failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_platform_probe() -> ExitCode {
+    #[cfg(target_os = "windows")]
+    match ollo_platform_win::probe_capabilities() {
+        Ok(caps) => {
+            println!(
+                "Ollo Windows shell ready (DirectComposition={}, SMTC={}, ex_style=0x{:X})",
+                caps.supports_direct_composition,
+                caps.supports_smtc,
+                ollo_platform_win::non_activating_overlay_ex_style()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("Windows probe failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    match ollo_platform_linux::probe_capabilities() {
+        Ok(caps) => {
+            println!("Ollo Linux shell ready ({:?})", caps.backend);
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("Linux probe failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    match ollo_platform_mac::probe_capabilities() {
+        Ok(caps) => {
+            println!(
+                "Ollo macOS shell ready (NSPanel={})",
+                caps.supports_nonactivating_nspanel
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("macOS probe failed: {err}");
+            ExitCode::FAILURE
+        }
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        ExitCode::SUCCESS
+    }
+}

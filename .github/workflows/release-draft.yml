@@ -1,0 +1,63 @@
+name: Ollo Release Draft
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  desktop-release:
+    name: Desktop Binary (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: ollo-desktop-windows-x86_64.exe
+            bin: target/x86_64-pc-windows-msvc/release/ollo-desktop.exe
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: ollo-desktop-linux-x86_64
+            bin: target/x86_64-unknown-linux-gnu/release/ollo-desktop
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: ollo-desktop-macos-arm64
+            bin: target/aarch64-apple-darwin/release/ollo-desktop
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --release -p ollo-desktop --target ${{ matrix.target }}
+      - name: Upload release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.bin }}
+
+  android-apk-draft:
+    name: Android APK Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build debug APK (signed release requires keystore secrets)
+        working-directory: apps/android
+        run: gradle assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ollo-android-debug.apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk

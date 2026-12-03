@@ -1,0 +1,81 @@
+{
+  "$schema": "https://ollo.dev/schemas/mascot-spec-v1.json",
+  "meta": {
+    "version": "0.1.0",
+    "description": "Format-agnostic mascot state contract and motion/expression bounds for Ollo."
+  },
+  "bounds": {
+    "max_eye_offset_norm": 1.0,
+    "max_scale_pulse": 0.12,
+    "frame_budget_ms": 16,
+    "canvas_aspect_ratio": 1.0,
+    "max_speech_chars": 96,
+    "telemetry_max_level": 100
+  },
+  "moods": [
+    {
+      "id": "calm",
+      "valence": 0.25,
+      "arousal": 0.2,
+      "blink_interval_ms": 4200,
+      "bounce_amp_dp": 1.5,
+      "tint_token": "mascot_aura"
+    },
+    {
+      "id": "curious",
+      "valence": 0.45,
+      "arousal": 0.55,
+      "blink_interval_ms": 3000,
+      "bounce_amp_dp": 2.5,
+      "tint_token": "accent_sky"
+    },
+    {
+      "id": "focused",
+      "valence": 0.35,
+      "arousal": 0.4,
+      "blink_interval_ms": 5400,
+      "bounce_amp_dp": 0.8,
+      "tint_token": "accent_emerald"
+    },
+    {
+      "id": "sleepy",
+      "valence": 0.0,
+      "arousal": 0.08,
+      "blink_interval_ms": 6800,
+      "bounce_amp_dp": 0.4,
+      "tint_token": "text_secondary"
+    },
+    {
+      "id": "playful",
+      "valence": 0.85,
+      "arousal": 0.8,
+      "blink_interval_ms": 2400,
+      "bounce_amp_dp": 4.0,
+      "tint_token": "accent_emerald"
+    },
+    {
+      "id": "alert",
+      "valence": -0.35,
+      "arousal": 0.9,
+      "blink_interval_ms": 1800,
+      "bounce_amp_dp": 3.0,
+      "tint_token": "accent_amber"
+    },
+    {
+      "id": "proud",
+      "valence": 0.9,
+      "arousal": 0.65,
+      "blink_interval_ms": 2800,
+      "bounce_amp_dp": 3.5,
+      "tint_token": "accent_emerald"
+    }
+  ],
+  "activities": [
+    "idle",
+    "listening_music",
+    "working_focus",
+    "greeting",
+    "holding_file",
+    "thinking"
+  ]
+}

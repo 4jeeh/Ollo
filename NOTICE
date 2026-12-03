@@ -1,0 +1,17 @@
+Ollo
+Copyright 2026 Ollo Contributors
+
+This product includes software developed for the Ollo open-source project.
+
+License Summary:
+- Repository applications, desktop shells, Android client, and packaging:
+  Apache License, Version 2.0 (see LICENSE).
+- `crates/ollo-core` library crate:
+  Dual-licensed under `MIT OR Apache-2.0` (see `crates/ollo-core/LICENSE-MIT` and
+  `crates/ollo-core/LICENSE-APACHE`).
+
+Third-Party Boundary Notices:
+- `crates/ollo-ffi` isolates UniFFI (`uniffi`, MPL-2.0) bindings behind the FFI
+  crate boundary so `crates/ollo-core` remains `MIT OR Apache-2.0`.
+- `vello`, `vello_cpu`, `wgpu`, `parley`, `accesskit`, `fluent`, and `unic-langid`
+  are used under their respective upstream `Apache-2.0` / `MIT` terms.

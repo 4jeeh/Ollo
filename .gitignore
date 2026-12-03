@@ -1,0 +1,43 @@
+# Rust / Cargo
+/target/
+crates/*/target/
+apps/desktop/target/
+
+# Generated previews & local scratch
+.preview/
+.preview_baseline/
+.preview_latest/
+*.png.tmp
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+!apps/android/gradle/wrapper/gradle-wrapper.jar
+
+# macOS / Swift / Xcode
+apps/macos/.build/
+apps/macos/.swiftpm/
+DerivedData/
+*.xcuserstate
+*.xcodeproj/xcuserdata/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors & OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+Thumbs.db
+.DS_Store

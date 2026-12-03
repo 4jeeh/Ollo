@@ -1,0 +1,24 @@
+[package]
+name = "ollo-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Desktop application entrypoint and diagnostics runner for Ollo."
+
+[dependencies]
+ollo-core.workspace = true
+ollo-renderer.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+ollo-platform-win.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ollo-platform-linux.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ollo-platform-mac.workspace = true
+
+[lints]
+workspace = true

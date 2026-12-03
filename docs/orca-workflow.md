@@ -1,0 +1,92 @@
+# Ollo Orca Multi-Agent Workflow SOP
+
+This repository is operated using a structured multi-model workflow in Orca:
+- **Gemini 4 Neon (~80% Orchestration):** Owns planning, token changes, `ollo-core` contract merges, worktree coordination, code review, and Merge Gate enforcement.
+- **GPT-6.2 Sol (Parallel Workers, max 2 worktrees):** Implements well-scoped features in isolated git worktrees (`sol-a`, `sol-b`).
+- **Gemini 4 Carbon & GPT-6.2 Astra (~20% Escalation):** Reserved for Phase 0 GPU/overlay architecture spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
+
+---
+
+## 1. Worktree Isolation Rules
+
+1. **Max 2 Sol workers in parallel.**
+   - Branch naming: `feat/<topic>-sol-a` and `feat/<topic>-sol-b` branched from clean `main`.
+2. **Strict Disjoint File Ownership:**
+   - Every task brief MUST list **Allowed Paths** and **Forbidden Paths**.
+   - Never run two Sol workers touching the same crate or directory simultaneously.
+   - Shared contract files (`tokens/*`, `crates/ollo-core/src/state/*`, `crates/ollo-ffi/src/lib.rs`, `AGENTS.md`, `Cargo.toml`) are modified sequentially by Neon (or one single-owner task merged into `main` before workers rebase).
+3. **Escalation Triggers (Hand to Carbon / Astra):**
+   - Win32 DX12 DirectComposition black-background / device-lost (`DXGI_ERROR_DEVICE_REMOVED`) bugs.
+   - Wayland `zwlr_layer_shell_v1` input region or GNOME Shell extension sandbox issues.
+   - macOS `NSPanel` Space / fullscreen / notch geometry bugs.
+   - Android `AccessibilityService` overlay focus/touch-passthrough issues or JNI/UniFFI memory leaks.
+   - Pre-release CWE audit before tagging any milestone release.
+
+---
+
+## 2. Standard Handoff Protocol
+
+1. **Neon (Pre-flight):**
+   - Verifies `main` passes `check-guards` + `cargo test --workspace`.
+   - Updates `tokens/*.json` + runs `python scripts/gen-tokens.py` (if task needs new tokens) BEFORE spawning workers.
+   - Writes a Task Brief (template below) with unambiguous acceptance criteria and disjoint paths.
+2. **Sol Worker (Execution in Worktree):**
+   - Reads `AGENTS.md`, `docs/os-capabilities-matrix.md`, and referenced `ollo-core` traits before coding.
+   - Implements small, cohesive modules (< 800 lines, zero production `.unwrap()`/`.expect()`).
+   - Runs the local Merge Gate commands (`check-guards`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`) and attaches exact command outputs to the handoff summary.
+3. **Neon (Review & Merge):**
+   - Reviews diff against `AGENTS.md` anti-slop rules and `os-capabilities-matrix.md`.
+   - Re-runs full Merge Gate on the merged tree before deleting the worktree.
+
+---
+
+## 3. Worker Task Brief Template
+
+Copy and fill out every field before dispatching a `GPT-6.2 Sol` worker:
+
+```markdown
+### Task Brief: <Short Feature Name>
+- **Worktree / Branch:** `<worktree-name>` (`feat/<slug>`)
+- **Owner Role:** GPT-6.2 Sol (or Carbon/Astra for escalation)
+- **Phase / Milestone:** Phase <N>
+
+#### 1. Objective
+<1-3 sentences describing what this task implements and why.>
+
+#### 2. File Ownership Boundaries
+- **Allowed Paths (Read/Write):**
+  - `crates/ollo-platform-win/...`
+- **Read-Only Reference Paths:**
+  - `crates/ollo-core/src/state/...`
+  - `docs/os-capabilities-matrix.md`
+- **Forbidden Paths (Do Not Modify):**
+  - `tokens/*`, `crates/ollo-ffi/*`, `AGENTS.md`, other OS crates
+
+#### 3. Contracts & Edge Cases
+- Exact `ollo-core` traits / `FfiAction` variants to consume: `<list>`
+- Required fallback when OS capability/permission is absent: `<behavior>`
+- Focus-stealing & 0% idle CPU requirements: `<specify>`
+
+#### 4. Acceptance Criteria & Verification Commands
+- [ ] Unit/integration tests added for happy path + failure/fallback path
+- [ ] `python scripts/gen-tokens.py --check` passes
+- [ ] `check-guards.ps1` / `check-guards.sh` passes
+- [ ] `cargo fmt --all --check` passes
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings` passes
+- [ ] `cargo test --workspace` passes
+- [ ] Platform-specific checks (`--selftest` / `./gradlew testDebugUnitTest` / `swift test`) pass
+```
+
+---
+
+## 4. Pre-Release Security & CWE Audit Checklist (Carbon / Astra Gate)
+
+Before tagging `v0.1` or any public release:
+
+- [ ] **CWE-22 (Path Traversal — File Shelf):** All dropped/shared filenames and paths pass canonicalization and stay strictly confined inside Ollo's managed shelf sandbox directory; symlinks escaping the sandbox are rejected.
+- [ ] **CWE-78 (OS Command Injection):** No shell interpolation (`sh -c`, `cmd /C`, PowerShell strings) with user data, media titles, or filenames; app launchers use direct `Command::new` with argument arrays and allowlisted schemes.
+- [ ] **CWE-248 (Uncaught Panic Across FFI / COM):** UniFFI calls (`ollo-ffi`), Win32 `WndProc`/COM callbacks, and macOS/Linux FFI callbacks catch/convert panics and contain zero `.unwrap()` / `.expect()`.
+- [ ] **CWE-312 / CWE-311 (Cleartext Secrets & Sensitive Data):** Optional API keys or tokens use OS secure vaults (Windows DPAPI/Credential Manager, macOS Keychain, Linux Secret Service, Android Keystore) — never plaintext `config.json`.
+- [ ] **CWE-200 (Information Exposure):** Smart notifications redaction works during screen-share/lock; logs never print clipboard contents, OTPs, or secrets; optional Wi-Fi QR local transfer binds strictly to explicitly initiated session tokens with short expiry and LAN validation.
+- [ ] **CWE-400 (Resource Exhaustion):** LRCLIB HTTP client enforces strict timeouts and max response size caps; image decoding (album art / shelf thumbnails) enforces pixel dimension caps; background worker pools cap inflight tasks.
+- [ ] **Permissions Minimization:** Android `ollo_accessibility_service.xml` keeps `canRetrieveWindowContent="false"`, and optional runtime permissions (`RECORD_AUDIO`, `WRITE_SETTINGS`) degrade gracefully when denied.

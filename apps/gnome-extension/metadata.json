@@ -1,0 +1,13 @@
+{
+  "uuid": "ollo-bridge@ollo.dev",
+  "name": "Ollo Shell Bridge",
+  "description": "Thin geometry and input-region D-Bus bridge for Ollo Dynamic Island on GNOME Shell 45+.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49"
+  ],
+  "url": "https://github.com/ollo-project/ollo"
+}

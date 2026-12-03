@@ -28,12 +28,23 @@ Inspect the plan's **Tooling Requirements** (`Skills`, `Plugins`, `MCPs`, `Targe
 
 ## 3. Execute Plan
 
-Choose mode based on your role in the plan:
+Determine execution mode from the plan's `Execution Mode` / `Worker Split` metadata (unless the user explicitly overrides with *"inline"* or *"kerjakan sendiri"*):
 
-- **Single-Agent Inline Execution:** Follow steps in order, updating checklist items (`[x]`) only after verifying each step. Pair with `ponytail` (no bloat) and `test-driven-development` for non-trivial state/logic.
-- **Orchestrator Execution (`Neon` / `Carbon` in Orca):**
-  - Handle shared contracts (`tokens/*`, `crates/ollo-core/src/state/*`, `crates/ollo-ffi/*`, `Cargo.toml`) sequentially BEFORE dispatching parallel workers.
-  - Dispatch at most **2 concurrent workers** (`sol-a`, `sol-b`) using the Task Brief format in `docs/orca-workflow.md` with strict **Allowed Paths** and **Forbidden Paths**.
+- **Mode A — `orca-workers` (Coordinator in Orca):**
+  1. Resolve the Orca executable (`ORCA_CLI_COMMAND` env var if set, else `orca`) and load Orca's live orchestration guide once:
+     `ORCA skills get orchestration` and `ORCA skills get orchestration --reference references/parallel-start.md`.
+  2. Complete any **Pre-Flight** & **Sequential Shared Contract (`Step 0`)** tasks directly in the coordinator worktree first.
+  3. If Orca is reachable (`ORCA status --json` -> `result.app.running: true`), **do NOT implement worker tracks inline**. Instead:
+     - Write one self-contained Task Brief `.md` file per independent Track (max **2 concurrent workers**: `sol-a`, `sol-b`), containing: objective, exact **Allowed Paths** / **Forbidden Paths**, required Codex `$skills` & MCPs, contracts/fallbacks, and local verification commands.
+     - Spawn them in parallel in one shell command using `--spec-file` (never heredocs):
+       `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree new-child --name <worker-name> --agent codex`
+     - End your turn after spawning and checking receipts so Orca wakes you when workers send `question`, `escalation`, or `worker_done`.
+  4. When woken by `worker_done`, review each worker's diff (`ponytail-review` + `docs/os-capabilities-matrix.md`), integrate/merge cleanly, and run Section 4.
+  - If Orca is unavailable (`ORCA status --json` fails or `running: false`), report the block and ask the user whether to open Orca or switch to inline execution.
+
+- **Mode B — `inline` (Single-Agent Execution or Inside a Dispatched Worker):**
+  - Stay strictly inside your **Allowed Paths**.
+  - Follow steps in order, updating `[x]` only after verification. Pair with `ponytail` minimalism and `test-driven-development` for non-trivial logic.
   - Escalate DX12 DirectComposition / Wayland / `NSPanel` / Android overlay focus / CWE security blocks to `Carbon` or `Astra`.
 
 ## 4. Mandatory Merge Gate & Handoff

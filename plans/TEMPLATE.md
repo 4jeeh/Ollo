@@ -1,10 +1,11 @@
 # Plan: <Judul Fase atau Fitur>
 
 - **Status:** `Draft | Ready | In Progress | Done`
+- **Execution Mode:** `orca-workers | inline`
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `<misal: feat/nama-fitur atau phase0-coord>`
 - **Coordinator Model:** `Gemini 4 Neon` (atau `Gemini 4 Carbon` untuk spike OS/GPU & audit)
-- **Worker Split:** `<Single Agent | sol-a + sol-b paralel>`
+- **Worker Split:** `<Single Agent | sol-a + sol-b paralel via codex>`
 
 ---
 

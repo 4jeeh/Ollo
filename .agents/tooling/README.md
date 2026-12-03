@@ -18,5 +18,10 @@ This folder is the shared map of installed **skills**, **plugins**, and **MCP se
 
 | Tier | Coordinator (Antigravity Chat) | Worker (`orca orchestration worker-start`) | Verified `--model` Slugs (`Codex`) | When to Use |
 | --- | --- | --- | --- | --- |
-| **80% Reguler** | `Gemini 4 Neon` | `--agent codex --model gpt-6.2-sol --effort high` | `gpt-6.2-sol` (`low..ultra`) | Fitur Phase 1–3, UI/tokens/i18n rutin, integration wiring |
-| **20% Berat / Audit** | `Gemini 4 Carbon` | `--agent codex --model gpt-6.2-astra --effort high` (atau `xhigh`) | `gpt-6.2-astra` (`low..ultra`) | Spike GPU/compositor DX12/Wayland/NSPanel, bug deadlock/FFI, CWE Security Audit |
+| **80% Reguler (Default)** | `Gemini 4 Neon` (`xhigh`) | `--agent codex --model gpt-6.2-sol --effort xhigh` | `gpt-6.2-sol` (`low..ultra`) | Fitur Phase 1–3, HUD/media/shelf/UI/tokens/i18n rutin, integration wiring |
+| **20% Eskalasi & Audit** | `Gemini 4 Carbon` (`xhigh` / `high`) | `--agent codex --model gpt-6.2-astra --effort xhigh` | `gpt-6.2-astra` (`low..ultra`) | Spike GPU/compositor, bug sulit yang mentok di `Sol`, CWE Security Audit |
+
+### Kapan Pakai `Carbon` vs `Astra`
+
+- **Pakai `Gemini 4 Carbon` (Koordinator):** saat fase/fitur membuka arsitektur baru lintas-crate/lintas-OS, spike GPU/overlay (`DX12` / `Metal` / `Wayland`), bug sinkronisasi/`wgpu` device-lost yang rumit, atau review sign-off audit keamanan pra-rilis. Untuk koordinasi fitur harian Phase 1–3, cukup pakai `Gemini 4 Neon` (`xhigh`).
+- **Pakai `gpt-6.2-astra` (Worker `--model gpt-6.2-astra --effort xhigh`):** saat Track menyentuh DirectComposition DX12 / `zwlr_layer_shell_v1` / `NSPanel` / Android `AccessibilityService` passthrough / leak JNI-UniFFI, eskalasi kalau `gpt-6.2-sol` mentok, atau saat menjalankan checklist CWE Security Audit di `docs/orca-workflow.md` Section 4.

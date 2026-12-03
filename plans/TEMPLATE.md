@@ -9,13 +9,14 @@
 
 ## Worker Assignments (Eksekutor & Model per Track)
 
-> Mengunci siapa **Eksekutor Utama / Koordinator** dan exact flags `--agent`, `--model`, `--effort` untuk tiap worker Orca (`gpt-6.2-sol` untuk 80% fitur rutin; `gpt-6.2-astra` + `Gemini 4 Carbon` untuk 20% spike GPU/OS & audit CWE).
+> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `codex / gpt-6.2-sol / xhigh`**.
+> Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator untuk arsitektur lintas-OS/spike GPU/review audit pra-rilis, dan **`gpt-6.2-astra` (`xhigh`)** sebagai Worker untuk bug compositor/DX12/Wayland/`NSPanel`/JNI sulit atau saat CWE Security Audit (`docs/orca-workflow.md`).
 
 | Scope / Track | Role | `--agent` | `--model` | `--effort` | Worktree Name (`new-child`) | Tujuan Utama |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (atau `Gemini 4 Carbon`) | `high` | *(coord worktree)* | Shared contracts, dispatch, review, Merge Gate |
-| **Track A** | Worker A | `codex` | `gpt-6.2-sol` (atau `gpt-6.2-astra`) | `high` | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
-| **Track B** | Worker B | `codex` | `gpt-6.2-sol` | `high` | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
+| **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (`Carbon` jika spike/audit) | `xhigh` | *(coord worktree)* | Shared contracts, dispatch, review, Merge Gate |
+| **Track A** | Worker A | `codex` | `gpt-6.2-sol` (`gpt-6.2-astra` jika spike/audit) | `xhigh` | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
+| **Track B** | Worker B | `codex` | `gpt-6.2-sol` | `xhigh` | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
 
 ---
 

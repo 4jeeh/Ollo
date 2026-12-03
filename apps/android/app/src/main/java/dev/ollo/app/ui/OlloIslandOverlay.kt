@@ -1,8 +1,5 @@
 package dev.ollo.app.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,28 +33,16 @@ fun OlloIslandOverlay(
     onToggleExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animatedWidth by animateDpAsState(
-        targetValue = uiState.widthDp.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "olloWidth",
-    )
-    val animatedHeight by animateDpAsState(
-        targetValue = uiState.heightDp.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "olloHeight",
-    )
     val shape = RoundedCornerShape(uiState.cornerRadiusDp.dp)
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP.dp),
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Row(
             modifier = Modifier
-                .width(animatedWidth)
-                .height(animatedHeight)
+                .width(uiState.widthDp.dp)
+                .height(uiState.heightDp.dp)
                 .clip(shape)
                 .background(Color(OlloDesignTokens.Colors.BG_OBSIDIAN))
                 .border(1.dp, Color(OlloDesignTokens.Colors.BORDER_SUBTLE), shape)

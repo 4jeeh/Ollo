@@ -1,12 +1,12 @@
 package dev.ollo.app.bridge
 
 import dev.ollo.app.generated.OlloDesignTokens
+import java.util.logging.Level
+import java.util.logging.Logger
+import uniffi.ollo_ffi.FfiLocale
+import uniffi.ollo_ffi.FfiPlacement
+import uniffi.ollo_ffi.OlloCoreHandle
 
-/**
- * Snapshot state rendered by Compose UI.
- * In Phase 0 native UniFFI integration (`cargo ndk` + `uniffi-bindgen`),
- * [OlloCoreBridge] delegates directly to `uniffi.ollo_ffi.OlloCoreHandle`.
- */
 data class OlloIslandUiState(
     val widthDp: Float = OlloDesignTokens.Geometry.COLLAPSED_WIDTH_DP,
     val heightDp: Float = OlloDesignTokens.Geometry.COLLAPSED_HEIGHT_DP,
@@ -15,20 +15,39 @@ data class OlloIslandUiState(
     val isExpanded: Boolean = false,
     val isAnimating: Boolean = false,
     val localeTag: String = "en-US",
+    val nextTickAtMs: Long? = null,
 )
 
-interface OlloCoreBridge {
+interface OlloCoreBridge : AutoCloseable {
     fun currentState(): OlloIslandUiState
     fun toggleExpanded(): OlloIslandUiState
-    fun triggerVolumeHud(percent: Int): OlloIslandUiState
+    fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState
     fun setLocale(localeTag: String): OlloIslandUiState
+    fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState
 }
 
-/**
- * Safe fallback bridge used until `libollo_ffi.so` is compiled for Android ABIs.
- */
-class FallbackOlloCoreBridge : OlloCoreBridge {
-    private var state = OlloIslandUiState()
+fun createOlloCoreBridge(localeTag: String = "en-US"): OlloCoreBridge {
+    val locale = localeTag.toFfiLocale()
+    return runCatching<OlloCoreBridge> {
+        NativeOlloCoreBridge(OlloCoreHandle(locale, FfiPlacement.FLOATING_CAPSULE))
+    }.getOrElse { failure ->
+        if (failure !is Exception && failure !is LinkageError) throw failure
+        Logger.getLogger("dev.ollo.app.bridge").log(Level.WARNING, "Ollo native core unavailable", failure)
+        FallbackOlloCoreBridge(locale.tag)
+    }
+}
+
+internal fun String.toFfiLocale(): FfiLocale =
+    if (substringBefore('-').equals("id", ignoreCase = true)) FfiLocale.ID_ID else FfiLocale.EN_US
+
+internal val FfiLocale.tag: String
+    get() = when (this) {
+        FfiLocale.EN_US -> "en-US"
+        FfiLocale.ID_ID -> "id-ID"
+    }
+
+internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
+    private var state = OlloIslandUiState(localeTag = localeTag)
 
     override fun currentState(): OlloIslandUiState = state
 
@@ -55,7 +74,7 @@ class FallbackOlloCoreBridge : OlloCoreBridge {
         return state
     }
 
-    override fun triggerVolumeHud(percent: Int): OlloIslandUiState {
+    override fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState {
         val clamped = percent.coerceIn(0, 100)
         state = state.copy(
             widthDp = OlloDesignTokens.Geometry.PEEK_WIDTH_DP,
@@ -66,8 +85,13 @@ class FallbackOlloCoreBridge : OlloCoreBridge {
     }
 
     override fun setLocale(localeTag: String): OlloIslandUiState {
-        val summary = if (localeTag.startsWith("id")) "Siap" else "Ready"
-        state = state.copy(localeTag = localeTag, summaryText = summary)
+        val locale = localeTag.toFfiLocale()
+        val summary = if (locale == FfiLocale.ID_ID) "Siap" else "Ready"
+        state = state.copy(localeTag = locale.tag, summaryText = summary)
         return state
     }
+
+    override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState = state
+
+    override fun close() = Unit
 }

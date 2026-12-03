@@ -5,10 +5,11 @@ import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -17,9 +18,10 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import dev.ollo.app.bridge.FallbackOlloCoreBridge
 import dev.ollo.app.bridge.OlloCoreBridge
+import dev.ollo.app.bridge.createOlloCoreBridge
 import dev.ollo.app.ui.OlloIslandOverlay
+import dev.ollo.app.ui.rememberOlloIslandState
 
 /**
  * Non-focus-stealing Android overlay host using TYPE_ACCESSIBILITY_OVERLAY.
@@ -31,8 +33,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     private val savedStateController = SavedStateRegistryController.create(this)
     private var windowManager: WindowManager? = null
     private var overlayView: ComposeView? = null
-    private val bridge: OlloCoreBridge = FallbackOlloCoreBridge()
-    private var uiState by mutableStateOf(bridge.currentState())
+    private lateinit var bridge: OlloCoreBridge
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -40,19 +41,25 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateController.savedStateRegistry
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
+    override fun onCreate() {
+        super.onCreate()
+        bridge = createOlloCoreBridge()
         savedStateController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        if (overlayView != null) return
 
         val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return
-        windowManager = wm
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
+        val initialBounds = overlayBoundsPx(bridge.currentState(), resources.displayMetrics.density)
+        var appliedBounds = initialBounds
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            initialBounds.width,
+            initialBounds.height,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -60,6 +67,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = initialBounds.topMargin
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
@@ -68,32 +76,44 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             setViewTreeLifecycleOwner(this@OlloAccessibilityService)
             setViewTreeSavedStateRegistryOwner(this@OlloAccessibilityService)
             setContent {
+                var uiState by rememberOlloIslandState(bridge)
+                val bounds = overlayBoundsPx(uiState, LocalDensity.current.density)
+                SideEffect {
+                    if (bounds != appliedBounds) {
+                        params.width = bounds.width
+                        params.height = bounds.height
+                        params.y = bounds.topMargin
+                        wm.updateViewLayout(this, params)
+                        appliedBounds = bounds
+                    }
+                }
                 OlloIslandOverlay(
                     uiState = uiState,
                     onToggleExpand = { uiState = bridge.toggleExpanded() },
                 )
             }
         }
-        overlayView = view
         wm.addView(view, params)
+        windowManager = wm
+        overlayView = view
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Phase 0: Intentionally passive until explicit opt-in triggers are added.
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
-    override fun onInterrupt() {
-        // Required override.
-    }
+    override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        overlayView?.let { view ->
-            windowManager?.removeViewImmediate(view)
+        try {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+            overlayView?.let { windowManager?.removeViewImmediate(it) }
+        } finally {
+            overlayView = null
+            windowManager = null
+            try {
+                bridge.close()
+            } finally {
+                super.onDestroy()
+            }
         }
-        overlayView = null
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        super.onDestroy()
     }
 }

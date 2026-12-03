@@ -1,6 +1,6 @@
 # Plan: Phase 0 Foundation & Overlay Spikes
 
-- **Status:** `Completed (Host Verified; macOS/Linux CI Ready)`
+- **Status:** `Completed (All Host & GitHub Actions CI Passed)`
 - **Execution Mode:** `orca-workers` (Koordinator menjalankan Pre-Flight & Step 0 di `phase0-coord`, lalu men-spawn worker paralel lewat `ORCA orchestration worker-start --worktree new-child` memakai `--agent`, `--model`, dan `--effort` persis dari tabel di bawah)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase0-coord` (`4jeeh/phase0-coord`)
@@ -104,4 +104,4 @@ Belum selesai di Phase 0:
 - [x] `cargo run -p ollo-desktop -- --selftest`
 - [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`) bila renderer berubah
 - [x] Track B: unit test & lint Android (`gradle testDebugUnitTest lintDebug`)
-- [ ] Track C: status CI `.github/workflows/ci.yml` (`guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`) — menunggu push/PR ke GitHub Actions untuk runner Linux/macOS native
+- [x] Track C: status CI `.github/workflows/ci.yml` (`guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`) — seluruh 6 job lulus di GitHub Actions Run `47064121870` (`ubuntu-latest`, `macos-latest`, `windows-latest`)

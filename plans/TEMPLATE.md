@@ -9,14 +9,15 @@
 
 ## Worker Assignments (Eksekutor & Model per Track)
 
-> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `codex / gpt-6.2-sol / xhigh`**.
-> Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator untuk arsitektur lintas-OS/spike GPU/review audit pra-rilis, dan **`gpt-6.2-astra` (`xhigh`)** sebagai Worker untuk bug compositor/DX12/Wayland/`NSPanel`/JNI sulit atau saat CWE Security Audit (`docs/orca-workflow.md`).
+> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `--agent opencode`** (tanpa `--model`/`--effort` saat `worker-start`, agar Orca membuat `--worktree new-child` dalam 1 langkah dan memakai default `~/.config/opencode/opencode.json`: `openai/gpt-6.2-sol` + `variant: "xhigh"`).
+> Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator untuk arsitektur lintas-OS/spike GPU/review audit pra-rilis, dan **`--agent opencode --model openai/gpt-6.2-astra`** (2 langkah: `orca worktree create` dulu lalu `worker-start --worktree "path:<path>"` tanpa `--effort`, atau lewat tab Chat `OpenCode` pilih `GPT-6.2 Astra` + `Xhigh`) untuk bug compositor/DX12/Wayland/`NSPanel`/JNI sulit atau saat CWE Security Audit (`docs/orca-workflow.md`).
+> *(Catatan: gunakan `--agent codex --model gpt-6.2-sol --effort xhigh` hanya bila `codex` CLI sedang login ke akun ChatGPT Plus.)*
 
 | Scope / Track | Role | `--agent` | `--model` | `--effort` | Worktree Name (`new-child`) | Tujuan Utama |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (`Carbon` jika spike/audit) | `xhigh` | *(coord worktree)* | Shared contracts, dispatch, review, Merge Gate |
-| **Track A** | Worker A | `codex` | `gpt-6.2-sol` (`gpt-6.2-astra` jika spike/audit) | `xhigh` | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
-| **Track B** | Worker B | `codex` | `gpt-6.2-sol` | `xhigh` | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
+| **Track A** | Worker A (`sol-a`) | `opencode` | `config default` (`openai/gpt-6.2-sol`, atau `--model openai/gpt-6.2-astra` 2-step jika spike/audit) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
+| **Track B** | Worker B (`sol-b`) | `opencode` | `config default` (`openai/gpt-6.2-sol`) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
 
 ---
 
@@ -26,11 +27,11 @@
 
 | Kategori | Nama Tool | Wajib / Opsional | Harness | Tujuan di Plan Ini |
 | --- | --- | --- | --- | --- |
-| **Skills** | `apply-plan`, `ponytail`, `verification-before-completion` | Wajib | Antigravity + Codex | Eksekusi terstruktur, anti-bloat, verifikasi akhir |
-| **Skills** | `<misal: test-driven-development, systematic-debugging>` | Opsional | Antigravity + Codex | `<alasan>` |
-| **Plugins** | `<misal: android-cli-plugin / coderabbit>` | Opsional | `<Antigravity / Codex>` | `<alasan>` |
-| **MCP Servers** | `rust-anything`, `codegraph`, `ast-grep`, `context7` | Wajib | Antigravity + Codex | Analisis Rust, call-graph, pencarian AST, docs API |
-| **MCP Servers** | `<misal: figcraft / rive / earshot / coderabbit>` | `<Wajib / Opsional>` | Antigravity Only | Jika saat ini jalan di Codex, beritahu user atau kerjakan di Antigravity Chat |
+| **Skills** | `apply-plan`, `ponytail`, `verification-before-completion` | Wajib | Antigravity + OpenCode | Eksekusi terstruktur, anti-bloat, verifikasi akhir |
+| **Skills** | `<misal: test-driven-development, systematic-debugging>` | Opsional | Antigravity + OpenCode | `<alasan>` |
+| **Plugins** | `<misal: android-cli-plugin / coderabbit>` | Opsional | `<Antigravity / OpenCode>` | `<alasan>` |
+| **MCP Servers** | `rust-anything`, `codegraph`, `ast-grep`, `context7` | Wajib | Antigravity + OpenCode | Analisis Rust, call-graph, pencarian AST, docs API |
+| **MCP Servers** | `<misal: rive / earshot / effectcraft>` | `<Wajib / Opsional>` | Antigravity Only | Jika tidak aktif di OpenCode/worker, beritahu user atau kerjakan di Antigravity Chat |
 
 ---
 
@@ -50,7 +51,8 @@
 ## Pre-Flight Checklist
 
 - [ ] Working tree bersih dan `main` lulus `check-guards` + `cargo test --workspace`
-- [ ] Semua MCP wajib di tabel Tooling Requirements terverifikasi aktif di harness yang dipakai
+- [ ] `~/.config/opencode/opencode.json` tetap mengunci `"model": { "providerID": "openai", "model": "gpt-6.2-sol", "variant": "xhigh" }` sebelum dispatch worker `--agent opencode`
+- [ ] Semua MCP wajib di tabel Tooling Requirements terverifikasi aktif di harness yang dipakai (`opencode.cmd mcp list` / Antigravity)
 - [ ] Skill relevan sudah dibaca sebelum menulis kode
 
 ---

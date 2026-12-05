@@ -20,11 +20,14 @@ Inspect the plan's **Worker Assignments** and **Tooling Requirements** tables:
 1. **Executor & Model Check:**
    - Confirm who the plan assigns as **Coordinator / Eksekutor Utama** (for example `Gemini 4 Neon` for regular phases vs `Gemini 4 Carbon` for OS/GPU spikes or CWE audits) and which `--agent` / `--model` / `--effort` each Track uses.
    - If your current Coordinator session clearly differs from a heavy requirement (e.g. plan says `Gemini 4 Carbon` for a critical GPU/security gate while running on a light model), flag this to the user before proceeding.
-   - Always pass explicit `--agent`, `--model`, and `--effort` from the plan's `Worker Assignments` table (`--effort` requires `--model` in Orca CLI; omit both only if the plan explicitly says `default`).
+   - Follow the plan's `Worker Assignments` table cleanly:
+     - When `--agent` is `opencode` and the table specifies `config default` (`openai/gpt-6.2-sol` + `variant: "xhigh"`): verify `~/.config/opencode/opencode.json` still pins `openai/gpt-6.2-sol` + `variant: "xhigh"` (and run `opencode.cmd debug config` if changed recently), then **omit `--model` and `--effort`** on `worker-start` so Orca creates `--worktree new-child` in 1 step and OpenCode uses the configured `xhigh` default.
+     - When `--agent` is `opencode` with an explicit escalation `--model` (such as `openai/gpt-6.2-astra`): Orca requires an **existing worktree** and rejects `--effort` (`effort is unsupported`). Create the child worktree first (`ORCA worktree create --name <worktree-name> --parent-worktree current --json`), then omit `--effort` on `worker-start --worktree "path:<path>"`.
+     - For `codex` (only if `codex` is on ChatGPT Plus) or other agents that take CLI flags, pass explicit `--agent`, `--model`, and `--effort` (`--effort` requires `--model` in Orca CLI).
 2. **Skills:** Load (`read_file`) every skill needed for the active step so its instructions are followed, not guessed.
    - Keep `Ollo/AGENTS.md` as higher priority if any skill guideline conflicts (for example, `ponytail` simplicity must never bypass `ollo-core` isolation, Fluent `.ftl`, `tokens/*.json`, or 800/1000-line limits).
-3. **MCP Servers & Plugins:** Check availability in the current harness (`Antigravity` vs `Orca Codex`).
-   - If a required MCP/plugin is `disabled: true` / `enabled = false` or Antigravity-only while you are inside Codex:
+3. **MCP Servers & Plugins:** Check availability in the current harness (`Antigravity`, `OpenCode` via `~/.config/opencode/opencode.json`, or `Orca Codex`).
+   - If a required MCP/plugin is `disabled: true` / `enabled = false` or unavailable in the worker harness:
      - **Do not fake or silently skip** the step.
      - Tell the user which MCP/plugin needs to be enabled (or route that step to `Antigravity Chat`).
 4. **Git / Worktree Safety:**
@@ -39,9 +42,14 @@ Determine execution mode from the plan's `Execution Mode` / `Worker Assignments`
      `ORCA skills get orchestration` and `ORCA skills get orchestration --reference references/parallel-start.md`.
   2. Complete any **Pre-Flight** & **Sequential Shared Contract (`Step 0`)** tasks directly in the coordinator worktree first.
   3. If Orca is reachable (`ORCA status --json` -> `result.app.running: true`), **do NOT implement worker tracks inline**. Instead:
-     - Write one self-contained Task Brief `.md` file per independent Track (max **2 concurrent workers**), containing: objective, exact **Allowed Paths** / **Forbidden Paths**, required Codex `$skills` & MCPs, contracts/fallbacks, local verification commands, and clean-exit constraints (use `--no-daemon` for Gradle, avoid slow KB downloads like `android docs search`, stop any emulator/ADB/daemon holding pipes or worktree CWD before `worker_done`).
-     - Spawn them in parallel in one shell command using `--spec-file` and the exact `--agent`, `--model`, `--effort`, and `--name` from the plan's `Worker Assignments` table (never heredocs):
-       `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree new-child --name <worktree-name> --agent <agent> --model <model> --effort <effort>`
+     - Write one self-contained Task Brief `.md` file per independent Track (max **2 concurrent workers**), containing: objective, exact **Allowed Paths** / **Forbidden Paths**, required skills & MCPs, contracts/fallbacks, local verification commands, and clean-exit constraints (use `--no-daemon` for Gradle, avoid slow KB downloads like `android docs search`, stop any emulator/ADB/daemon holding pipes or worktree CWD before `worker_done`).
+     - Spawn workers in parallel in one shell command using `--spec-file` (never heredocs), matching the table in `Worker Assignments`:
+       - **Default `--agent opencode` (`config default` = `openai/gpt-6.2-sol`, `variant: "xhigh"`):**
+         `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree new-child --name <worktree-name> --agent opencode`
+       - **Escalation `--agent opencode --model openai/gpt-6.2-astra` (2-step existing worktree, no `--effort`):**
+         `ORCA worktree create --name <worktree-name> --parent-worktree current --json` then `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree "path:<worktree-path>" --agent opencode --model openai/gpt-6.2-astra`
+       - **If using `--agent codex` (only when Codex has Plus):**
+         `ORCA orchestration worker-start --environment local --spec-file <brief.md> --worktree new-child --name <worktree-name> --agent <agent> --model <model> --effort <effort>`
      - End your turn after spawning and checking receipts so Orca wakes you when workers send `question`, `escalation`, or `worker_done`.
   4. When woken by `worker_done`:
      - Review each worker's diff (`ponytail-review` + `docs/os-capabilities-matrix.md`), integrate/merge cleanly, and run Section 4.
@@ -52,7 +60,7 @@ Determine execution mode from the plan's `Execution Mode` / `Worker Assignments`
   - Stay strictly inside your **Allowed Paths**.
   - Follow steps in order, updating `[x]` only after verification. Pair with `ponytail` minimalism and `test-driven-development` for non-trivial logic.
   - Never leave hung shell tool calls, background daemons (`gradlew --no-daemon`, stop started emulators/`adb kill-server`), or open handles inside the worktree before ending a turn.
-  - Escalate DX12 DirectComposition / Wayland / `NSPanel` / Android overlay focus / CWE security blocks to `Gemini 4 Carbon` or `gpt-6.2-astra`.
+  - Escalate DX12 DirectComposition / Wayland / `NSPanel` / Android overlay focus / CWE security blocks to `Gemini 4 Carbon` or `openai/gpt-6.2-astra`.
 
 ## 4. Mandatory Merge Gate & Handoff
 

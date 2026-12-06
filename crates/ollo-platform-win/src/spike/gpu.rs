@@ -4,8 +4,8 @@ use std::sync::{Arc, mpsc};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, Thread};
 
-use ollo_core::RenderSnapshot;
 use ollo_core::generated_tokens::colors;
+use ollo_core::{I18nCatalog, RenderSnapshot};
 use ollo_renderer::{build_gpu_scene, build_surface_config, transparent_instance_descriptor};
 use vello::kurbo::Affine;
 use vello::peniko::Color;
@@ -213,6 +213,7 @@ impl CompositionSurface {
         &mut self,
         gpu: &mut Gpu,
         snapshot: &RenderSnapshot,
+        i18n: &I18nCatalog,
         (width, height): (u32, u32),
         scale: f64,
         settings: bool,
@@ -251,6 +252,7 @@ impl CompositionSurface {
         };
         let logical_scene = build_gpu_scene(
             snapshot,
+            i18n,
             f64::from(width) / scale,
             f64::from(height) / scale,
         );

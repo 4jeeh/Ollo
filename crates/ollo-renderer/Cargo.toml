@@ -10,6 +10,7 @@ description = "Shared desktop GPU renderer (vello/wgpu + vello_cpu fallback) and
 accesskit.workspace = true
 ollo-core.workspace = true
 raw-window-handle.workspace = true
+skrifa.workspace = true
 thiserror.workspace = true
 vello.workspace = true
 vello_cpu.workspace = true

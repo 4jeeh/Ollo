@@ -4,6 +4,7 @@ use unic_langid::LanguageIdentifier;
 
 use crate::OlloError;
 use crate::config::LocaleId;
+use crate::state::queue::{SlotItem, SlotPayload};
 
 const EN_US_FTL: &str = include_str!("../locales/en-US/main.ftl");
 const ID_ID_FTL: &str = include_str!("../locales/id-ID/main.ftl");
@@ -80,6 +81,91 @@ impl I18nCatalog {
             return fallback;
         }
         key.to_owned()
+    }
+
+    /// Formats a localized transient HUD label (`volume`, `brightness`, `battery`, `network`) with fallback.
+    #[must_use]
+    pub fn format_hud_label(&self, locale: LocaleId, metric: &str, percent: u8) -> String {
+        let clamped = percent.min(100);
+        let key = match metric.trim().to_ascii_lowercase().as_str() {
+            "volume" | "hud:volume" | "audio" => Some("ollo-hud-volume"),
+            "brightness" | "hud:brightness" | "display" => Some("ollo-hud-brightness"),
+            "battery" | "hud:battery" | "power" => Some("ollo-hud-battery"),
+            "network" | "hud:network" | "wifi" => Some("ollo-hud-network"),
+            _ => None,
+        };
+
+        if let Some(key) = key {
+            return self.text_with_number(locale, key, "percent", i64::from(clamped));
+        }
+
+        let trimmed = metric.trim();
+        if trimmed.is_empty() {
+            format!("{clamped}%")
+        } else {
+            format!("{trimmed} {clamped}%")
+        }
+    }
+
+    /// Formats a localized privacy sensor status label, appending the active app name when provided.
+    #[must_use]
+    pub fn format_privacy_label(
+        &self,
+        locale: LocaleId,
+        mic_active: bool,
+        cam_active: bool,
+        app_name: Option<&str>,
+    ) -> String {
+        let base = match (mic_active, cam_active) {
+            (true, true) => self.text(locale, "ollo-hud-mic-cam-active"),
+            (false, true) => self.text(locale, "ollo-hud-cam-active"),
+            (true, false) => self.text(locale, "ollo-hud-mic-active"),
+            (false, false) => self.text(locale, "ollo-status-idle"),
+        };
+        if (mic_active || cam_active)
+            && let Some(app) = app_name.map(str::trim).filter(|s| !s.is_empty())
+        {
+            return format!("{base} ({app})");
+        }
+        base
+    }
+
+    /// Formats a localized summary for an active slot (or idle status when absent).
+    #[must_use]
+    pub fn format_slot_summary(&self, locale: LocaleId, slot: Option<&SlotItem>) -> String {
+        match slot.map(|item| &item.payload) {
+            Some(SlotPayload::Media(media)) => {
+                if media.artist.is_empty() {
+                    media.title.clone()
+                } else {
+                    format!("{} — {}", media.title, media.artist)
+                }
+            }
+            Some(SlotPayload::Hud { metric, percent }) => {
+                self.format_hud_label(locale, metric, *percent)
+            }
+            Some(SlotPayload::Timer {
+                label,
+                remaining_secs,
+                ..
+            }) => format!(
+                "{label} {:02}:{:02}",
+                remaining_secs / 60,
+                remaining_secs % 60
+            ),
+            Some(SlotPayload::Call { caller, .. }) => caller.clone(),
+            Some(SlotPayload::Privacy {
+                mic_active,
+                cam_active,
+                app_name,
+            }) => self.format_privacy_label(locale, *mic_active, *cam_active, app_name.as_deref()),
+            Some(SlotPayload::Notification { title, .. }) => title.clone(),
+            Some(SlotPayload::DragDrop { file_count }) => {
+                self.text_with_number(locale, "ollo-shelf-count", "count", i64::from(*file_count))
+            }
+            Some(SlotPayload::Ambient { clock_label, .. }) => clock_label.clone(),
+            None => self.text(locale, "ollo-status-idle"),
+        }
     }
 }
 

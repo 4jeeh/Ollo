@@ -4,7 +4,7 @@ mod window;
 
 use std::time::Instant;
 
-use ollo_core::{AppAction, OlloConfig, OlloCore, RenderSnapshot};
+use ollo_core::{AppAction, I18nCatalog, OlloConfig, OlloCore, RenderSnapshot};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::UI::HiDpi::{
@@ -89,13 +89,21 @@ struct Panel {
 }
 
 impl Panel {
-    fn render(&mut self, gpu: &mut Gpu, snapshot: &RenderSnapshot, settings: bool) -> Result<bool> {
+    fn render(
+        &mut self,
+        gpu: &mut Gpu,
+        snapshot: &RenderSnapshot,
+        i18n: &I18nCatalog,
+        settings: bool,
+    ) -> Result<bool> {
         if unsafe { IsIconic(self.window.hwnd) }.as_bool() {
             return Ok(false);
         }
         let size = self.window.client_size()?;
         let scale = dpi_scale(self.window.dpi);
-        let presented = self.surface.render(gpu, snapshot, size, scale, settings)?;
+        let presented = self
+            .surface
+            .render(gpu, snapshot, i18n, size, scale, settings)?;
         if !settings && presented {
             self.window
                 .set_hit_rect(PillRect::from_snapshot(snapshot, size.0, scale), scale)?;
@@ -125,7 +133,13 @@ impl Settings {
         self.0 = None;
     }
 
-    fn update(&mut self, gpu: &mut Gpu, snapshot: &RenderSnapshot, redraw: bool) -> Result<bool> {
+    fn update(
+        &mut self,
+        gpu: &mut Gpu,
+        snapshot: &RenderSnapshot,
+        i18n: &I18nCatalog,
+        redraw: bool,
+    ) -> Result<bool> {
         let Some(panel) = &mut self.0 else {
             return Ok(false);
         };
@@ -136,7 +150,7 @@ impl Settings {
         }
         panel.window.apply_display_events(events)?;
         if redraw || events.redraw || events.display_changed || events.dpi_change.is_some() {
-            return panel.render(gpu, snapshot, true);
+            return panel.render(gpu, snapshot, i18n, true);
         }
         Ok(false)
     }
@@ -193,21 +207,27 @@ impl Spike<'_> {
             || events.display_changed
             || events.dpi_change.is_some()
         {
-            update.overlay_presented = self.overlay.render(&mut self.gpu, &self.snapshot, false)?;
+            update.overlay_presented =
+                self.overlay
+                    .render(&mut self.gpu, &self.snapshot, &self.core.i18n, false)?;
         }
 
         if events.open_settings && !self.settings.is_open() {
             self.settings
                 .open(self.class, &self.gpu, &self.core.t("ollo-settings-title"))?;
             update.settings_presented =
-                self.settings.update(&mut self.gpu, &self.snapshot, true)?;
+                self.settings
+                    .update(&mut self.gpu, &self.snapshot, &self.core.i18n, true)?;
             if let Some(settings) = &self.settings.0 {
                 settings.window.show(!self.smoke)?;
             }
         } else {
-            update.settings_presented =
-                self.settings
-                    .update(&mut self.gpu, &self.snapshot, snapshot_changed)?;
+            update.settings_presented = self.settings.update(
+                &mut self.gpu,
+                &self.snapshot,
+                &self.core.i18n,
+                snapshot_changed,
+            )?;
         }
         Ok(update)
     }
@@ -229,7 +249,7 @@ pub(super) fn run(smoke: bool) -> Result<()> {
         last_frame: None,
     };
     let mut overlay = Panel { surface, window };
-    let presented = overlay.render(&mut gpu, &snapshot, false)?;
+    let presented = overlay.render(&mut gpu, &snapshot, &core.i18n, false)?;
     overlay.window.show(false)?;
 
     let mut spike = Spike {

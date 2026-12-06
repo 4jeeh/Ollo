@@ -136,6 +136,21 @@ impl PrioritySlotQueue {
             .max_by_key(|item| (item.kind, item.updated_at_ms))
     }
 
+    /// Returns a queued slot matching `key`, if present.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&SlotItem> {
+        self.items.iter().find(|item| item.key == key)
+    }
+
+    /// Returns the earliest `expires_at_ms` deadline across all queued slots.
+    #[must_use]
+    pub fn next_expiry_ms(&self) -> Option<u64> {
+        self.items
+            .iter()
+            .filter_map(|item| item.expires_at_ms)
+            .min()
+    }
+
     /// Returns count of queued slots.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -211,5 +226,50 @@ mod tests {
             });
         }
         assert_eq!(queue.len(), 1);
+    }
+
+    #[test]
+    fn next_expiry_ms_tracks_earliest_deadline_and_clears_after_prune() {
+        let mut queue = PrioritySlotQueue::new();
+        assert_eq!(queue.next_expiry_ms(), None);
+
+        queue.upsert(SlotItem {
+            key: "media:active".to_owned(),
+            kind: SlotKind::MediaLive,
+            payload: SlotPayload::Media(MediaSnapshot::default()),
+            updated_at_ms: 100,
+            expires_at_ms: None,
+        });
+        assert_eq!(queue.next_expiry_ms(), None);
+
+        queue.upsert(SlotItem {
+            key: "hud:volume".to_owned(),
+            kind: SlotKind::TransientHud,
+            payload: SlotPayload::Hud {
+                metric: "volume".to_owned(),
+                percent: 40,
+            },
+            updated_at_ms: 200,
+            expires_at_ms: Some(2000),
+        });
+        queue.upsert(SlotItem {
+            key: "notif:1".to_owned(),
+            kind: SlotKind::SmartNotification,
+            payload: SlotPayload::Notification {
+                app_name: "Mail".to_owned(),
+                title: "Hi".to_owned(),
+                body: "Body".to_owned(),
+                redacted: false,
+            },
+            updated_at_ms: 210,
+            expires_at_ms: Some(1500),
+        });
+        assert_eq!(queue.next_expiry_ms(), Some(1500));
+
+        assert!(queue.prune_expired(1500));
+        assert_eq!(queue.next_expiry_ms(), Some(2000));
+
+        assert!(queue.prune_expired(2000));
+        assert_eq!(queue.next_expiry_ms(), None);
     }
 }

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use ollo_core::{
     ActiveTab, AppAction, LocaleId, MascotActivity, MascotMood, MediaSnapshot, OlloConfig,
-    OlloCore, RenderSnapshot, ShellMode, ShellPlacement,
+    OlloCore, RenderSnapshot, ShellMode, ShellPlacement, SlotKind, SlotPayload,
 };
 use thiserror::Error;
 
@@ -135,6 +135,33 @@ impl From<ActiveTab> for FfiActiveTab {
             ActiveTab::Focus => Self::Focus,
             ActiveTab::Alerts => Self::Alerts,
             ActiveTab::Companion => Self::Companion,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiSlotKind {
+    AmbientIdle,
+    FocusTimer,
+    MediaLive,
+    SmartNotification,
+    TransientHud,
+    DragHover,
+    PrivacyAlert,
+    CriticalCall,
+}
+
+impl From<SlotKind> for FfiSlotKind {
+    fn from(value: SlotKind) -> Self {
+        match value {
+            SlotKind::AmbientIdle => Self::AmbientIdle,
+            SlotKind::FocusTimer => Self::FocusTimer,
+            SlotKind::MediaLive => Self::MediaLive,
+            SlotKind::SmartNotification => Self::SmartNotification,
+            SlotKind::TransientHud => Self::TransientHud,
+            SlotKind::DragHover => Self::DragHover,
+            SlotKind::PrivacyAlert => Self::PrivacyAlert,
+            SlotKind::CriticalCall => Self::CriticalCall,
         }
     }
 }
@@ -350,7 +377,12 @@ pub struct FfiSnapshot {
     pub corner_radius_dp: f32,
     pub content_opacity: f32,
     pub is_animating: bool,
+    pub next_expiry_ms: Option<u64>,
     pub active_slot_key: Option<String>,
+    pub slot_kind: Option<FfiSlotKind>,
+    pub hud_percent: Option<u8>,
+    pub privacy_mic_active: bool,
+    pub privacy_cam_active: bool,
     pub active_summary: String,
     pub mascot: FfiMascotIntent,
     pub pomodoro_remaining_secs: u32,
@@ -374,47 +406,21 @@ impl OlloCoreHandle {
 
     fn build_snapshot(core: &OlloCore, snap: RenderSnapshot) -> FfiSnapshot {
         let active_slot_key = snap.active_slot.as_ref().map(|slot| slot.key.clone());
-        let active_summary = match snap.active_slot.as_ref().map(|s| &s.payload) {
-            Some(ollo_core::SlotPayload::Media(m)) => {
-                if m.artist.is_empty() {
-                    m.title.clone()
-                } else {
-                    format!("{} — {}", m.title, m.artist)
-                }
-            }
-            Some(ollo_core::SlotPayload::Hud { metric, percent }) => {
-                format!("{metric}: {percent}%")
-            }
-            Some(ollo_core::SlotPayload::Timer {
-                label,
-                remaining_secs,
-                ..
-            }) => format!(
-                "{label} {:02}:{:02}",
-                remaining_secs / 60,
-                remaining_secs % 60
-            ),
-            Some(ollo_core::SlotPayload::Call { caller, .. }) => caller.clone(),
-            Some(ollo_core::SlotPayload::Privacy {
-                mic_active,
-                cam_active,
-                ..
-            }) => match (mic_active, cam_active) {
-                (_, true) => core.t("ollo-hud-cam-active"),
-                (true, false) => core.t("ollo-hud-mic-active"),
-                _ => core.t("ollo-status-idle"),
-            },
-            Some(ollo_core::SlotPayload::Notification { title, .. }) => title.clone(),
-            Some(ollo_core::SlotPayload::DragDrop { file_count }) => core.i18n.text_with_number(
-                snap.locale,
-                "ollo-shelf-count",
-                "count",
-                i64::from(*file_count),
-            ),
-            Some(ollo_core::SlotPayload::Ambient { clock_label, .. }) => clock_label.clone(),
-            None => core.t("ollo-status-idle"),
+        let slot_kind = snap.active_slot.as_ref().map(|slot| slot.kind.into());
+        let hud_percent = match snap.active_slot.as_ref().map(|s| &s.payload) {
+            Some(SlotPayload::Hud { percent, .. }) => Some(*percent),
+            _ => None,
         };
-
+        let (privacy_mic_active, privacy_cam_active) =
+            match core.state.queue.get("privacy:sensors").map(|s| &s.payload) {
+                Some(SlotPayload::Privacy {
+                    mic_active,
+                    cam_active,
+                    ..
+                }) => (*mic_active, *cam_active),
+                _ => (false, false),
+            };
+        let active_summary = core.format_slot_summary(snap.active_slot.as_ref());
         let speech_text = snap.mascot.speech_key.as_deref().map(|key| core.t(key));
 
         FfiSnapshot {
@@ -427,7 +433,12 @@ impl OlloCoreHandle {
             corner_radius_dp: snap.corner_radius_dp,
             content_opacity: snap.content_opacity,
             is_animating: snap.is_animating,
+            next_expiry_ms: snap.next_expiry_ms,
             active_slot_key,
+            slot_kind,
+            hud_percent,
+            privacy_mic_active,
+            privacy_cam_active,
             active_summary,
             mascot: FfiMascotIntent {
                 mood: snap.mascot.mood.into(),
@@ -526,6 +537,23 @@ impl OlloCoreHandle {
         Self::build_snapshot(&core, snap)
     }
 
+    pub fn update_privacy(
+        &self,
+        now_ms: u64,
+        mic_active: bool,
+        cam_active: bool,
+        app_name: Option<String>,
+    ) -> FfiSnapshot {
+        let mut core = self.lock_recovered();
+        let snap = core.dispatch(AppAction::UpdatePrivacy {
+            now_ms,
+            mic_active,
+            cam_active,
+            app_name,
+        });
+        Self::build_snapshot(&core, snap)
+    }
+
     pub fn toggle_pomodoro(&self) -> FfiSnapshot {
         let mut core = self.lock_recovered();
         let snap = core.dispatch(AppAction::TogglePomodoro);
@@ -561,6 +589,39 @@ mod tests {
             ttl_ms: 1800,
         });
         assert_eq!(after_hud.shell_mode, FfiShellMode::Peek);
-        assert_eq!(after_hud.active_summary, "Volume: 72%");
+        assert_eq!(after_hud.active_summary, "Volume 72%");
+        assert_eq!(after_hud.next_expiry_ms, Some(1900));
+        assert_eq!(after_hud.slot_kind, Some(FfiSlotKind::TransientHud));
+        assert_eq!(after_hud.hud_percent, Some(72));
+        assert!(!after_hud.privacy_mic_active);
+        assert!(!after_hud.privacy_cam_active);
+
+        let brightness = handle.trigger_hud(
+            "hud:brightness".to_owned(),
+            "brightness".to_owned(),
+            50,
+            200,
+            1800,
+        );
+        assert_eq!(brightness.active_summary, "Kecerahan 50%");
+        assert_eq!(brightness.hud_percent, Some(50));
+
+        let expired = handle.tick(16, 2100);
+        assert_eq!(expired.shell_mode, FfiShellMode::Collapsed);
+        assert_eq!(expired.next_expiry_ms, None);
+        assert_eq!(expired.slot_kind, None);
+        assert_eq!(expired.hud_percent, None);
+
+        let privacy = handle.update_privacy(2200, true, true, Some("Meet".to_owned()));
+        assert_eq!(privacy.shell_mode, FfiShellMode::Peek);
+        assert_eq!(privacy.slot_kind, Some(FfiSlotKind::PrivacyAlert));
+        assert!(privacy.privacy_mic_active);
+        assert!(privacy.privacy_cam_active);
+        assert_eq!(privacy.active_summary, "Mikrofon & Kamera aktif (Meet)");
+
+        let cleared = handle.update_privacy(2300, false, false, None);
+        assert_eq!(cleared.shell_mode, FfiShellMode::Collapsed);
+        assert!(!cleared.privacy_mic_active);
+        assert!(!cleared.privacy_cam_active);
     }
 }

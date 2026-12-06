@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ollo_core::{AppAction, LocaleId, OlloConfig, OlloCore, ShellMode};
+use ollo_core::{ActiveTab, AppAction, LocaleId, MediaSnapshot, OlloConfig, OlloCore, ShellMode};
 use ollo_renderer::{build_accesskit_tree, build_gpu_scene, render_offscreen_png};
 
 fn main() -> ExitCode {
@@ -128,12 +128,12 @@ fn run_selftest() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let scene = build_gpu_scene(&peek_snap, 520.0, 120.0);
+    let scene = build_gpu_scene(&peek_snap, &core.i18n, 520.0, 120.0);
     if scene.encoding().is_empty() {
         eprintln!("[FAIL] GPU scene encoding was unexpectedly empty");
         return ExitCode::FAILURE;
     }
-    if let Err(err) = render_offscreen_png(&peek_snap, 520, 120) {
+    if let Err(err) = render_offscreen_png(&peek_snap, &core.i18n, 520, 120) {
         eprintln!("[FAIL] offscreen vello_cpu render failed: {err}");
         return ExitCode::FAILURE;
     }
@@ -154,31 +154,85 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
         eprintln!("[FAIL] cannot create preview directory: {err}");
         return ExitCode::FAILURE;
     }
-    let mut core = match OlloCore::new(OlloConfig::default()) {
-        Ok(c) => c,
-        Err(err) => {
-            eprintln!("[FAIL] OlloCore init failed: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
 
-    let states = [
-        ("collapsed", AppAction::SetShellMode(ShellMode::Collapsed)),
-        ("compact", AppAction::SetShellMode(ShellMode::Compact)),
-        ("peek", AppAction::SetShellMode(ShellMode::Peek)),
-        ("expanded", AppAction::SetShellMode(ShellMode::Expanded)),
+    let previews: [(&str, Vec<AppAction>); 6] = [
+        ("collapsed", vec![]),
+        (
+            "compact",
+            vec![AppAction::UpdateMedia {
+                now_ms: 100,
+                media: Some(MediaSnapshot {
+                    title: "Midnight City".to_owned(),
+                    artist: "M83".to_owned(),
+                    is_playing: true,
+                    spectrum_bands: [0.35, 0.72, 0.95, 0.62, 0.84, 0.45],
+                    ..MediaSnapshot::default()
+                }),
+            }],
+        ),
+        (
+            "peek",
+            vec![AppAction::TriggerHud {
+                key: "hud:volume".to_owned(),
+                metric: "volume".to_owned(),
+                percent: 72,
+                now_ms: 100,
+                ttl_ms: 1800,
+            }],
+        ),
+        (
+            "peek_privacy",
+            vec![AppAction::UpdatePrivacy {
+                now_ms: 100,
+                mic_active: true,
+                cam_active: true,
+                app_name: Some("Meet".to_owned()),
+            }],
+        ),
+        (
+            "expanded",
+            vec![
+                AppAction::UpdateMedia {
+                    now_ms: 100,
+                    media: Some(MediaSnapshot {
+                        title: "Midnight City".to_owned(),
+                        artist: "M83".to_owned(),
+                        is_playing: true,
+                        spectrum_bands: [0.35, 0.72, 0.95, 0.62, 0.84, 0.45],
+                        ..MediaSnapshot::default()
+                    }),
+                },
+                AppAction::SelectTab(ActiveTab::Media),
+            ],
+        ),
+        (
+            "expanded_focus",
+            vec![
+                AppAction::TogglePomodoro,
+                AppAction::SelectTab(ActiveTab::Focus),
+            ],
+        ),
     ];
 
-    for (name, action) in states {
-        core.dispatch(action);
+    for (name, actions) in previews {
+        let mut preview_core = match OlloCore::new(OlloConfig::default()) {
+            Ok(c) => c,
+            Err(err) => {
+                eprintln!("[FAIL] OlloCore init failed: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        for action in actions {
+            preview_core.dispatch(action);
+        }
         for _ in 0..120 {
-            core.dispatch(AppAction::Tick {
+            preview_core.dispatch(AppAction::Tick {
                 dt_ms: 16,
-                now_ms: 0,
+                now_ms: 500,
             });
         }
-        let snap = core.state.snapshot();
-        match render_offscreen_png(&snap, 520, 260) {
+        let snap = preview_core.state.snapshot();
+        match render_offscreen_png(&snap, &preview_core.i18n, 520, 260) {
             Ok(bytes) => {
                 let path = out_dir.join(format!("ollo_{name}.png"));
                 if let Err(err) = std::fs::write(&path, bytes) {

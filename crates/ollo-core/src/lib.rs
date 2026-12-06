@@ -44,6 +44,20 @@ impl OlloCore {
     pub fn t(&self, key: &str) -> String {
         self.i18n.text(self.state.config.locale, key)
     }
+
+    /// Formats a localized transient HUD label (`volume`, `brightness`, `battery`, `network`) with fallback.
+    #[must_use]
+    pub fn format_hud_label(&self, metric: &str, percent: u8) -> String {
+        self.i18n
+            .format_hud_label(self.state.config.locale, metric, percent)
+    }
+
+    /// Formats a concise localized summary for the active slot (or idle status if none).
+    #[must_use]
+    pub fn format_slot_summary(&self, slot: Option<&SlotItem>) -> String {
+        self.i18n
+            .format_slot_summary(self.state.config.locale, slot)
+    }
 }
 
 #[cfg(test)]
@@ -56,5 +70,25 @@ mod tests {
         assert_eq!(core.t("ollo-app-name"), "Ollo");
         core.dispatch(AppAction::SetLocale(LocaleId::IdId));
         assert_eq!(core.t("ollo-tab-focus"), "Fokus");
+    }
+
+    #[test]
+    fn formats_localized_hud_labels_with_clean_fallback() {
+        let mut core = OlloCore::new(OlloConfig::default()).expect("core init");
+        assert_eq!(core.format_hud_label("volume", 72), "Volume 72%");
+        assert_eq!(core.format_hud_label("Brightness", 50), "Brightness 50%");
+        assert_eq!(core.format_hud_label("battery", 105), "Battery 100%");
+        assert_eq!(core.format_hud_label("network", 88), "Network 88%");
+        assert_eq!(core.format_hud_label("Custom", 42), "Custom 42%");
+        assert_eq!(core.t("ollo-mode-collapsed"), "Collapsed");
+        assert_eq!(core.t("ollo-mode-expanded"), "Expanded");
+
+        core.dispatch(AppAction::SetLocale(LocaleId::IdId));
+        assert_eq!(core.format_hud_label("volume", 72), "Volume 72%");
+        assert_eq!(core.format_hud_label("brightness", 50), "Kecerahan 50%");
+        assert_eq!(core.format_hud_label("battery", 85), "Baterai 85%");
+        assert_eq!(core.format_hud_label("network", 60), "Jaringan 60%");
+        assert_eq!(core.t("ollo-mode-collapsed"), "Ringkas");
+        assert_eq!(core.t("ollo-mode-expanded"), "Diperluas");
     }
 }

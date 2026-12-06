@@ -30,8 +30,6 @@ import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
-import android.os.Build
-import androidx.annotation.RequiresApi
 import java.util.concurrent.atomic.AtomicBoolean
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
@@ -404,7 +402,7 @@ internal inline fun<T, reified E: Throwable> uniffiTraitInterfaceCallWithError(
         }
     }
 }
-// Initial value and increment amount for handles.
+// Initial value and increment amount for handles. 
 // These ensure that Kotlin-generated handles always have the lowest bit set
 private const val UNIFFI_HANDLEMAP_INITIAL = 1.toLong()
 private const val UNIFFI_HANDLEMAP_DELTA = 2.toLong()
@@ -414,7 +412,7 @@ private const val UNIFFI_HANDLEMAP_DELTA = 2.toLong()
 // This is used pass an opaque 64-bit handle representing a foreign object to the Rust code.
 internal class UniffiHandleMap<T: Any> {
     private val map = ConcurrentHashMap<Long, T>()
-    // Start
+    // Start 
     private val counter = java.util.concurrent.atomic.AtomicLong(UNIFFI_HANDLEMAP_INITIAL)
 
     val size: Int
@@ -757,64 +755,68 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media(
     ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_update_privacy(
+    ): Int
     external fun uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new(
     ): Int
     external fun ffi_ollo_ffi_uniffi_contract_version(
     ): Int
 
-
+        
 }
 
 internal object UniffiLib {
-
+    
     // The Cleaner for the whole library
     internal val CLEANER: UniffiCleaner by lazy {
         UniffiCleaner.create()
     }
-
+    
 
     init {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "ollo_ffi"))
         uniffiEnsureInitialized()
-
+        
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_ollo_ffi_fn_clone_ollocorehandle(`handle`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_clone_ollocorehandle(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_ollo_ffi_fn_free_ollocorehandle(`handle`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_free_ollocorehandle(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_ollo_ffi_fn_constructor_ollocorehandle_new(`locale`: RustBuffer.ByValue,`placement`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_constructor_ollocorehandle_new(`locale`: RustBuffer.ByValue,`placement`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_dispatch(`ptr`: Long,`action`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_dispatch(`ptr`: Long,`action`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_localize(`ptr`: Long,`key`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_localize(`ptr`: Long,`key`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_pet_mascot(`ptr`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_pet_mascot(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_select_tab(`ptr`: Long,`tab`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_select_tab(`ptr`: Long,`tab`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_set_locale(`ptr`: Long,`locale`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_set_locale(`ptr`: Long,`locale`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_snapshot(`ptr`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_snapshot(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_tick(`ptr`: Long,`dtMs`: Int,`nowMs`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_tick(`ptr`: Long,`dtMs`: Int,`nowMs`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_expanded(`ptr`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_expanded(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_pomodoro(`ptr`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_pomodoro(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_trigger_hud(`ptr`: Long,`key`: RustBuffer.ByValue,`metric`: RustBuffer.ByValue,`percent`: Byte,`nowMs`: Long,`ttlMs`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_trigger_hud(`ptr`: Long,`key`: RustBuffer.ByValue,`metric`: RustBuffer.ByValue,`percent`: Byte,`nowMs`: Long,`ttlMs`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_media(`ptr`: Long,`nowMs`: Long,`media`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_media(`ptr`: Long,`nowMs`: Long,`media`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_ollo_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer,
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_privacy(`ptr`: Long,`nowMs`: Long,`micActive`: Byte,`camActive`: Byte,`appName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_ollo_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_ollo_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun ffi_ollo_ffi_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun ffi_ollo_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_ollo_ffi_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -822,7 +824,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_u8(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_u8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_ollo_ffi_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -830,7 +832,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_i8(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_i8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Byte
     external fun ffi_ollo_ffi_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -838,7 +840,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_u16(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_u16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_ollo_ffi_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -846,7 +848,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_i16(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_i16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Short
     external fun ffi_ollo_ffi_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -854,7 +856,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_u32(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_u32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_ollo_ffi_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -862,7 +864,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_i32(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_i32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_ollo_ffi_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -870,7 +872,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_u64(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_u64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun ffi_ollo_ffi_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -878,7 +880,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_i64(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_i64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun ffi_ollo_ffi_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -886,7 +888,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_f32(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_f32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Float
     external fun ffi_ollo_ffi_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -894,7 +896,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_f64(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_f64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Double
     external fun ffi_ollo_ffi_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -902,7 +904,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_rust_buffer(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_ollo_ffi_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -910,10 +912,10 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_ollo_ffi_rust_future_free_void(`handle`: Long,
     ): Unit
-    external fun ffi_ollo_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: Pointer,
+    external fun ffi_ollo_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
 
-
+        
 }
 
 private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
@@ -958,6 +960,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media() and 0xFFFF) != 16484) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_privacy() and 0xFFFF) != 29104) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new() and 0xFFFF) != 49010) {
@@ -1038,7 +1043,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
         }
     }
 
-/**
+/** 
  * Placeholder object used to signal that we're constructing an interface with a FFI handle.
  *
  * This is the first argument for interface constructors that input a raw handle. It exists is that
@@ -1049,7 +1054,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * */
 object UniffiWithHandle
 
-/**
+/** 
  * Used to instantiate an interface without an actual pointer, for fakes in tests, mostly.
  *
  * @suppress
@@ -1094,28 +1099,28 @@ private class UniffiJnaCleanable(
 // using Android or not.
 // There are further runtime checks to chose the correct implementation
 // of the cleaner.
-
-
 private fun UniffiCleaner.Companion.create(): UniffiCleaner =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        AndroidSystemCleaner()
-    } else {
+    try {
+        // For safety's sake: if the library hasn't been run in android_cleaner = true
+        // mode, but is being run on Android, then we still need to think about
+        // Android API versions.
+        // So we check if java.lang.ref.Cleaner is there, and use that…
+        java.lang.Class.forName("java.lang.ref.Cleaner")
+        JavaLangRefCleaner()
+    } catch (e: ClassNotFoundException) {
+        // … otherwise, fallback to the JNA cleaner.
         UniffiJnaCleaner()
     }
 
-// The SystemCleaner, available from API Level 33.
-// Some API Level 33 OSes do not support using it, so we require API Level 34.
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-private class AndroidSystemCleaner : UniffiCleaner {
-    val cleaner = android.system.SystemCleaner.cleaner()
+private class JavaLangRefCleaner : UniffiCleaner {
+    val cleaner = java.lang.ref.Cleaner.create()
 
     override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
-        AndroidSystemCleanable(cleaner.register(value, cleanUpTask))
+        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
 }
 
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-private class AndroidSystemCleanable(
-    private val cleanable: java.lang.ref.Cleaner.Cleanable,
+private class JavaLangRefCleanable(
+    val cleanable: java.lang.ref.Cleaner.Cleanable
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
 }
@@ -1396,29 +1401,31 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
  * Thread-safe handle held by Kotlin (Android) or Swift (macOS).
  */
 public interface OlloCoreHandleInterface {
-
+    
     fun `dispatch`(`action`: FfiAction): FfiSnapshot
-
+    
     fun `localize`(`key`: kotlin.String): kotlin.String
-
+    
     fun `petMascot`(): FfiSnapshot
-
+    
     fun `selectTab`(`tab`: FfiActiveTab): FfiSnapshot
-
+    
     fun `setLocale`(`locale`: FfiLocale): FfiSnapshot
-
+    
     fun `snapshot`(): FfiSnapshot
-
+    
     fun `tick`(`dtMs`: kotlin.UInt, `nowMs`: kotlin.ULong): FfiSnapshot
-
+    
     fun `toggleExpanded`(): FfiSnapshot
-
+    
     fun `togglePomodoro`(): FfiSnapshot
-
+    
     fun `triggerHud`(`key`: kotlin.String, `metric`: kotlin.String, `percent`: kotlin.UByte, `nowMs`: kotlin.ULong, `ttlMs`: kotlin.ULong): FfiSnapshot
-
+    
     fun `updateMedia`(`nowMs`: kotlin.ULong, `media`: FfiMediaInput?): FfiSnapshot
-
+    
+    fun `updatePrivacy`(`nowMs`: kotlin.ULong, `micActive`: kotlin.Boolean, `camActive`: kotlin.Boolean, `appName`: kotlin.String?): FfiSnapshot
+    
     companion object
 }
 
@@ -1450,11 +1457,11 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
         this.cleanable = null
     }
     constructor(`locale`: FfiLocale, `placement`: FfiPlacement) :
-        this(UniffiWithHandle,
+        this(UniffiWithHandle, 
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_constructor_ollocorehandle_new(
-
-
+    
+        
         FfiConverterTypeFfiLocale.lower(`locale`),
         FfiConverterTypeFfiPlacement.lower(`placement`),_status)
 }
@@ -1547,13 +1554,13 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_dispatch(
         it,
-
+        
         FfiConverterTypeFfiAction.lower(`action`),_status)
 }
     }
     )
     }
-
+    
 
     override fun `localize`(`key`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -1561,13 +1568,13 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_localize(
         it,
-
+        
         FfiConverterString.lower(`key`),_status)
 }
     }
     )
     }
-
+    
 
     override fun `petMascot`(): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1580,7 +1587,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     )
     }
-
+    
 
     override fun `selectTab`(`tab`: FfiActiveTab): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1588,13 +1595,13 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_select_tab(
         it,
-
+        
         FfiConverterTypeFfiActiveTab.lower(`tab`),_status)
 }
     }
     )
     }
-
+    
 
     override fun `setLocale`(`locale`: FfiLocale): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1602,13 +1609,13 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_set_locale(
         it,
-
+        
         FfiConverterTypeFfiLocale.lower(`locale`),_status)
 }
     }
     )
     }
-
+    
 
     override fun `snapshot`(): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1621,7 +1628,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     )
     }
-
+    
 
     override fun `tick`(`dtMs`: kotlin.UInt, `nowMs`: kotlin.ULong): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1629,14 +1636,14 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_tick(
         it,
-
+        
         FfiConverterUInt.lower(`dtMs`),
         FfiConverterULong.lower(`nowMs`),_status)
 }
     }
     )
     }
-
+    
 
     override fun `toggleExpanded`(): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1649,7 +1656,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     )
     }
-
+    
 
     override fun `togglePomodoro`(): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1662,7 +1669,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     )
     }
-
+    
 
     override fun `triggerHud`(`key`: kotlin.String, `metric`: kotlin.String, `percent`: kotlin.UByte, `nowMs`: kotlin.ULong, `ttlMs`: kotlin.ULong): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1670,7 +1677,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_trigger_hud(
         it,
-
+        
         FfiConverterString.lower(`key`),
         FfiConverterString.lower(`metric`),
         FfiConverterUByte.lower(`percent`),
@@ -1680,7 +1687,7 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     )
     }
-
+    
 
     override fun `updateMedia`(`nowMs`: kotlin.ULong, `media`: FfiMediaInput?): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
@@ -1688,27 +1695,44 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_update_media(
         it,
-
+        
         FfiConverterULong.lower(`nowMs`),
         FfiConverterOptionalTypeFfiMediaInput.lower(`media`),_status)
 }
     }
     )
     }
+    
+
+    override fun `updatePrivacy`(`nowMs`: kotlin.ULong, `micActive`: kotlin.Boolean, `camActive`: kotlin.Boolean, `appName`: kotlin.String?): FfiSnapshot {
+            return FfiConverterTypeFfiSnapshot.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_update_privacy(
+        it,
+        
+        FfiConverterULong.lower(`nowMs`),
+        FfiConverterBoolean.lower(`micActive`),
+        FfiConverterBoolean.lower(`camActive`),
+        FfiConverterOptionalString.lower(`appName`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
 
 
-
-
-
-
-
-
-
+    
+    
     /**
      * @suppress
      */
     companion object
-
+    
 }
 
 
@@ -1739,25 +1763,25 @@ public object FfiConverterTypeOlloCoreHandle: FfiConverter<OlloCoreHandle, Long>
 
 data class FfiMascotIntent (
     var `mood`: FfiMascotMood
-    ,
+    , 
     var `activity`: FfiMascotActivity
-    ,
+    , 
     var `gazeXNorm`: kotlin.Float
-    ,
+    , 
     var `gazeYNorm`: kotlin.Float
-    ,
+    , 
     var `bounceDp`: kotlin.Float
-    ,
+    , 
     var `scalePulse`: kotlin.Float
-    ,
+    , 
     var `speechText`: kotlin.String?
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -1802,27 +1826,27 @@ public object FfiConverterTypeFfiMascotIntent: FfiConverterRustBuffer<FfiMascotI
 
 data class FfiMediaInput (
     var `title`: kotlin.String
-    ,
+    , 
     var `artist`: kotlin.String
-    ,
+    , 
     var `album`: kotlin.String
-    ,
+    , 
     var `sourceApp`: kotlin.String
-    ,
+    , 
     var `positionMs`: kotlin.ULong
-    ,
+    , 
     var `durationMs`: kotlin.ULong
-    ,
+    , 
     var `isPlaying`: kotlin.Boolean
-    ,
+    , 
     var `lyricLine`: kotlin.String?
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -1870,41 +1894,51 @@ public object FfiConverterTypeFfiMediaInput: FfiConverterRustBuffer<FfiMediaInpu
 
 data class FfiSnapshot (
     var `locale`: FfiLocale
-    ,
+    , 
     var `placement`: FfiPlacement
-    ,
+    , 
     var `shellMode`: FfiShellMode
-    ,
+    , 
     var `activeTab`: FfiActiveTab
-    ,
+    , 
     var `widthDp`: kotlin.Float
-    ,
+    , 
     var `heightDp`: kotlin.Float
-    ,
+    , 
     var `cornerRadiusDp`: kotlin.Float
-    ,
+    , 
     var `contentOpacity`: kotlin.Float
-    ,
+    , 
     var `isAnimating`: kotlin.Boolean
-    ,
+    , 
+    var `nextExpiryMs`: kotlin.ULong?
+    , 
     var `activeSlotKey`: kotlin.String?
-    ,
+    , 
+    var `slotKind`: FfiSlotKind?
+    , 
+    var `hudPercent`: kotlin.UByte?
+    , 
+    var `privacyMicActive`: kotlin.Boolean
+    , 
+    var `privacyCamActive`: kotlin.Boolean
+    , 
     var `activeSummary`: kotlin.String
-    ,
+    , 
     var `mascot`: FfiMascotIntent
-    ,
+    , 
     var `pomodoroRemainingSecs`: kotlin.UInt
-    ,
+    , 
     var `pomodoroRunning`: kotlin.Boolean
-    ,
+    , 
     var `shelfCount`: kotlin.UInt
-
+    
 ){
+    
 
+    
 
-
-
-
+    
     companion object
 }
 
@@ -1923,7 +1957,12 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeFfiSlotKind.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
             FfiConverterTypeFfiMascotIntent.read(buf),
             FfiConverterUInt.read(buf),
@@ -1942,7 +1981,12 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterFloat.allocationSize(value.`cornerRadiusDp`) +
             FfiConverterFloat.allocationSize(value.`contentOpacity`) +
             FfiConverterBoolean.allocationSize(value.`isAnimating`) +
+            FfiConverterOptionalULong.allocationSize(value.`nextExpiryMs`) +
             FfiConverterOptionalString.allocationSize(value.`activeSlotKey`) +
+            FfiConverterOptionalTypeFfiSlotKind.allocationSize(value.`slotKind`) +
+            FfiConverterOptionalUByte.allocationSize(value.`hudPercent`) +
+            FfiConverterBoolean.allocationSize(value.`privacyMicActive`) +
+            FfiConverterBoolean.allocationSize(value.`privacyCamActive`) +
             FfiConverterString.allocationSize(value.`activeSummary`) +
             FfiConverterTypeFfiMascotIntent.allocationSize(value.`mascot`) +
             FfiConverterUInt.allocationSize(value.`pomodoroRemainingSecs`) +
@@ -1960,7 +2004,12 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterFloat.write(value.`cornerRadiusDp`, buf)
             FfiConverterFloat.write(value.`contentOpacity`, buf)
             FfiConverterBoolean.write(value.`isAnimating`, buf)
+            FfiConverterOptionalULong.write(value.`nextExpiryMs`, buf)
             FfiConverterOptionalString.write(value.`activeSlotKey`, buf)
+            FfiConverterOptionalTypeFfiSlotKind.write(value.`slotKind`, buf)
+            FfiConverterOptionalUByte.write(value.`hudPercent`, buf)
+            FfiConverterBoolean.write(value.`privacyMicActive`, buf)
+            FfiConverterBoolean.write(value.`privacyCamActive`, buf)
             FfiConverterString.write(value.`activeSummary`, buf)
             FfiConverterTypeFfiMascotIntent.write(value.`mascot`, buf)
             FfiConverterUInt.write(value.`pomodoroRemainingSecs`, buf)
@@ -1975,126 +2024,126 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
  * Coarse-grained action contract across the UniFFI boundary (`dispatch` -> `FfiSnapshot`).
  */
 sealed class FfiAction {
-
+    
     data class Tick(
-        val `dtMs`: kotlin.UInt,
+        val `dtMs`: kotlin.UInt, 
         val `nowMs`: kotlin.ULong) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class SetShellMode(
         val `mode`: uniffi.ollo_ffi.FfiShellMode) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     object ToggleExpanded : FfiAction()
-
-
+    
+    
     data class SelectTab(
         val `tab`: uniffi.ollo_ffi.FfiActiveTab) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class SetLocale(
         val `locale`: uniffi.ollo_ffi.FfiLocale) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class SetPlacement(
-        val `placement`: uniffi.ollo_ffi.FfiPlacement,
+        val `placement`: uniffi.ollo_ffi.FfiPlacement, 
         val `physicalNotchWidthDp`: kotlin.Float) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class SetFullscreenSuppressed(
         val `suppressed`: kotlin.Boolean) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class UpdateMedia(
-        val `nowMs`: kotlin.ULong,
+        val `nowMs`: kotlin.ULong, 
         val `media`: uniffi.ollo_ffi.FfiMediaInput?) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class TriggerHud(
-        val `key`: kotlin.String,
-        val `metric`: kotlin.String,
-        val `percent`: kotlin.UByte,
-        val `nowMs`: kotlin.ULong,
+        val `key`: kotlin.String, 
+        val `metric`: kotlin.String, 
+        val `percent`: kotlin.UByte, 
+        val `nowMs`: kotlin.ULong, 
         val `ttlMs`: kotlin.ULong) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class UpdatePrivacy(
-        val `nowMs`: kotlin.ULong,
-        val `micActive`: kotlin.Boolean,
-        val `camActive`: kotlin.Boolean,
+        val `nowMs`: kotlin.ULong, 
+        val `micActive`: kotlin.Boolean, 
+        val `camActive`: kotlin.Boolean, 
         val `appName`: kotlin.String?) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     data class SetDragHover(
-        val `active`: kotlin.Boolean,
-        val `fileCount`: kotlin.UInt,
+        val `active`: kotlin.Boolean, 
+        val `fileCount`: kotlin.UInt, 
         val `nowMs`: kotlin.ULong) : FfiAction()
-
+        
     {
-
+        
 
         companion object
     }
-
+    
     object TogglePomodoro : FfiAction()
-
-
+    
+    
     object ResetPomodoro : FfiAction()
-
-
+    
+    
     object PetMascot : FfiAction()
+    
+    
 
+    
 
-
-
-
-
-
+    
+    
 
 
     companion object
@@ -2355,14 +2404,14 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
 
 
 enum class FfiActiveTab {
-
+    
     MEDIA,
     SHELF,
     FOCUS,
     ALERTS,
     COMPANION;
 
-
+    
 
 
     companion object
@@ -2393,32 +2442,32 @@ public object FfiConverterTypeFfiActiveTab: FfiConverterRustBuffer<FfiActiveTab>
 
 
 sealed class FfiException: kotlin.Exception() {
-
+    
     class InitFailed(
-
-        val `detail`: kotlin.String
+        
+        val `message`: kotlin.String
         ) : FfiException() {
         override val message
-            get() = "detail=${ `detail` }"
+            get() = "message=${ `message` }"
     }
-
+    
     class InvalidLocale(
-
+        
         val `tag`: kotlin.String
         ) : FfiException() {
         override val message
             get() = "tag=${ `tag` }"
     }
+    
 
-
-
+    
 
 
     companion object ErrorHandler : UniffiRustCallStatusErrorHandler<FfiException> {
         override fun lift(error_buf: RustBuffer.ByValue): FfiException = FfiConverterTypeFfiError.lift(error_buf)
     }
 
-
+    
 }
 
 /**
@@ -2426,7 +2475,7 @@ sealed class FfiException: kotlin.Exception() {
  */
 public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
     override fun read(buf: ByteBuffer): FfiException {
-
+        
 
         return when(buf.getInt()) {
             1 -> FfiException.InitFailed(
@@ -2444,7 +2493,7 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
             is FfiException.InitFailed -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`detail`)
+                + FfiConverterString.allocationSize(value.`message`)
             )
             is FfiException.InvalidLocale -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -2458,7 +2507,7 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
         when(value) {
             is FfiException.InitFailed -> {
                 buf.putInt(1)
-                FfiConverterString.write(value.`detail`, buf)
+                FfiConverterString.write(value.`message`, buf)
                 Unit
             }
             is FfiException.InvalidLocale -> {
@@ -2475,11 +2524,11 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
 
 
 enum class FfiLocale {
-
+    
     EN_US,
     ID_ID;
 
-
+    
 
 
     companion object
@@ -2509,7 +2558,7 @@ public object FfiConverterTypeFfiLocale: FfiConverterRustBuffer<FfiLocale> {
 
 
 enum class FfiMascotActivity {
-
+    
     IDLE,
     LISTENING_MUSIC,
     WORKING_FOCUS,
@@ -2517,7 +2566,7 @@ enum class FfiMascotActivity {
     HOLDING_FILE,
     THINKING;
 
-
+    
 
 
     companion object
@@ -2547,7 +2596,7 @@ public object FfiConverterTypeFfiMascotActivity: FfiConverterRustBuffer<FfiMasco
 
 
 enum class FfiMascotMood {
-
+    
     CALM,
     CURIOUS,
     FOCUSED,
@@ -2556,7 +2605,7 @@ enum class FfiMascotMood {
     ALERT,
     PROUD;
 
-
+    
 
 
     companion object
@@ -2586,12 +2635,12 @@ public object FfiConverterTypeFfiMascotMood: FfiConverterRustBuffer<FfiMascotMoo
 
 
 enum class FfiPlacement {
-
+    
     NOTCH_ATTACHED,
     FLOATING_CAPSULE,
     NOTCH_SPLIT;
 
-
+    
 
 
     companion object
@@ -2621,7 +2670,7 @@ public object FfiConverterTypeFfiPlacement: FfiConverterRustBuffer<FfiPlacement>
 
 
 enum class FfiShellMode {
-
+    
     HIDDEN,
     COLLAPSED,
     COMPACT,
@@ -2629,7 +2678,7 @@ enum class FfiShellMode {
     EXPANDED,
     DRAG_TARGET;
 
-
+    
 
 
     companion object
@@ -2654,6 +2703,110 @@ public object FfiConverterTypeFfiShellMode: FfiConverterRustBuffer<FfiShellMode>
 }
 
 
+
+
+
+
+enum class FfiSlotKind {
+    
+    AMBIENT_IDLE,
+    FOCUS_TIMER,
+    MEDIA_LIVE,
+    SMART_NOTIFICATION,
+    TRANSIENT_HUD,
+    DRAG_HOVER,
+    PRIVACY_ALERT,
+    CRITICAL_CALL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSlotKind: FfiConverterRustBuffer<FfiSlotKind> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiSlotKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiSlotKind) = 4UL
+
+    override fun write(value: FfiSlotKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
+    override fun read(buf: ByteBuffer): kotlin.UByte? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUByte.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UByte?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUByte.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UByte?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
+    override fun read(buf: ByteBuffer): kotlin.ULong? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterULong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ULong?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterULong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ULong?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterULong.write(value, buf)
+        }
+    }
+}
 
 
 
@@ -2718,3 +2871,36 @@ public object FfiConverterOptionalTypeFfiMediaInput: FfiConverterRustBuffer<FfiM
         }
     }
 }
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiSlotKind: FfiConverterRustBuffer<FfiSlotKind?> {
+    override fun read(buf: ByteBuffer): FfiSlotKind? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiSlotKind.read(buf)
+    }
+
+    override fun allocationSize(value: FfiSlotKind?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiSlotKind.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiSlotKind?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiSlotKind.write(value, buf)
+        }
+    }
+}
+

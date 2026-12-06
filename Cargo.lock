@@ -1084,6 +1084,7 @@ dependencies = [
  "accesskit",
  "ollo-core",
  "raw-window-handle",
+ "skrifa",
  "thiserror",
  "vello",
  "vello_cpu",

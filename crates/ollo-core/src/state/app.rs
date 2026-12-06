@@ -77,6 +77,7 @@ pub struct RenderSnapshot {
     pub corner_radius_dp: f32,
     pub content_opacity: f32,
     pub is_animating: bool,
+    pub next_expiry_ms: Option<u64>,
     pub active_slot: Option<SlotItem>,
     pub mascot: MascotFrameIntent,
     pub pomodoro: PomodoroState,
@@ -206,7 +207,10 @@ impl OlloAppState {
                     self.queue.upsert(SlotItem {
                         key,
                         kind: SlotKind::TransientHud,
-                        payload: SlotPayload::Hud { metric, percent },
+                        payload: SlotPayload::Hud {
+                            metric,
+                            percent: percent.min(100),
+                        },
                         updated_at_ms: now_ms,
                         expires_at_ms: Some(now_ms.saturating_add(ttl_ms.max(250))),
                     });
@@ -361,6 +365,7 @@ impl OlloAppState {
             corner_radius_dp: self.geometry.corner_radius.value,
             content_opacity: self.geometry.content_opacity.value,
             is_animating: self.geometry.is_animating(),
+            next_expiry_ms: self.queue.next_expiry_ms(),
             active_slot,
             mascot,
             pomodoro: self.pomodoro.clone(),
@@ -395,5 +400,83 @@ mod tests {
             now_ms: 800,
         });
         assert_eq!(app.snapshot().shell_mode, ShellMode::Compact);
+    }
+
+    #[test]
+    fn snapshot_exposes_next_expiry_ms_and_extends_on_burst_upsert() {
+        let mut app = OlloAppState::default();
+        assert_eq!(app.snapshot().next_expiry_ms, None);
+
+        app.dispatch(AppAction::TriggerHud {
+            key: "hud:volume".to_owned(),
+            metric: "volume".to_owned(),
+            percent: 20,
+            now_ms: 1000,
+            ttl_ms: 1800,
+        });
+        assert_eq!(app.snapshot().next_expiry_ms, Some(2800));
+        assert_eq!(app.queue.len(), 1);
+
+        // Burst update deduplicates in place and extends the deadline.
+        app.dispatch(AppAction::TriggerHud {
+            key: "hud:volume".to_owned(),
+            metric: "volume".to_owned(),
+            percent: 80,
+            now_ms: 1500,
+            ttl_ms: 1800,
+        });
+        assert_eq!(app.queue.len(), 1);
+        assert_eq!(app.snapshot().next_expiry_ms, Some(3300));
+
+        app.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 3300,
+        });
+        assert_eq!(app.snapshot().next_expiry_ms, None);
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+    }
+
+    #[test]
+    fn fullscreen_suppression_hides_hud_and_media_but_allows_privacy_alert() {
+        let mut app = OlloAppState::default();
+        app.dispatch(AppAction::SetFullscreenSuppressed(true));
+
+        app.dispatch(AppAction::UpdateMedia {
+            now_ms: 100,
+            media: Some(MediaSnapshot {
+                title: "Track".to_owned(),
+                is_playing: true,
+                ..MediaSnapshot::default()
+            }),
+        });
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+
+        app.dispatch(AppAction::TriggerHud {
+            key: "hud:volume".to_owned(),
+            metric: "volume".to_owned(),
+            percent: 55,
+            now_ms: 200,
+            ttl_ms: 1800,
+        });
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+
+        app.dispatch(AppAction::UpdatePrivacy {
+            now_ms: 300,
+            mic_active: true,
+            cam_active: false,
+            app_name: Some("Meet".to_owned()),
+        });
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Peek);
+
+        app.dispatch(AppAction::UpdatePrivacy {
+            now_ms: 400,
+            mic_active: false,
+            cam_active: false,
+            app_name: None,
+        });
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+
+        app.dispatch(AppAction::SetFullscreenSuppressed(false));
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Peek);
     }
 }

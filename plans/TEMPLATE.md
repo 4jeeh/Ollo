@@ -5,6 +5,14 @@
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `<misal: feat/nama-fitur atau phase1-coord>`
 
+### Cara Buka Chat Baru di Orca (Isi Sebelum Mulai)
+- **Nama Worktree / Tab Chat Koordinator:** `<misal: phase2-coord>` (buat dari `main`)
+- **Pilih Model Koordinator di Chat UI:** `Gemini 4 Neon` (`xhigh`) *(ganti `Gemini 4 Carbon` hanya bila fase butuh arsitektur lintas-OS/spike GPU/audit pra-rilis)*
+- **Worker Otomatis yang Dipanggil:**
+  - Track A: `<phase>-<scope>-a` -> `--agent opencode` (`openai/gpt-6.2-sol`, `xhigh` dari `~/.config/opencode/opencode.json`)
+  - Track B: `<phase>-<scope>-b` -> `--agent opencode` (`openai/gpt-6.2-sol`, `xhigh` dari `~/.config/opencode/opencode.json`)
+- **Prompt Awal:** `Terapkan @plans/<nama-file>.md`
+
 ---
 
 ## Worker Assignments (Eksekutor & Model per Track)

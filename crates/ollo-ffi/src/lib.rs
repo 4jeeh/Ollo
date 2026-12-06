@@ -13,8 +13,8 @@ uniffi::setup_scaffolding!();
 
 #[derive(Debug, Error, uniffi::Error)]
 pub enum FfiError {
-    #[error("core initialization failed: {message}")]
-    InitFailed { message: String },
+    #[error("core initialization failed: {detail}")]
+    InitFailed { detail: String },
     #[error("invalid locale tag: {tag}")]
     InvalidLocale { tag: String },
 }
@@ -466,7 +466,7 @@ impl OlloCoreHandle {
             ..OlloConfig::default()
         };
         let core = OlloCore::new(cfg).map_err(|err| FfiError::InitFailed {
-            message: err.to_string(),
+            detail: err.to_string(),
         })?;
         Ok(Arc::new(Self {
             core: Mutex::new(core),

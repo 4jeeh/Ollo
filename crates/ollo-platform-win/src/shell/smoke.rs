@@ -1,0 +1,324 @@
+use std::ptr;
+
+use ollo_core::{ActiveTab, MascotMood, ShellMode};
+use ollo_renderer::{LogicalRect, ShellLayoutRegions};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowRect, HTCLIENT, HTTRANSPARENT, IsWindow, IsWindowVisible,
+    MA_NOACTIVATE, SendMessageW, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONUP,
+    WM_MOUSEACTIVATE, WM_NCHITTEST, WM_RBUTTONUP,
+};
+
+use super::watchers::hud;
+use super::window::dpi_scale;
+use super::{Result, Shell, Update, win32};
+use crate::WinPlatformError;
+
+#[derive(Default)]
+pub(super) struct SmokeRun {
+    stage: Stage,
+    ticks: u32,
+    presented: u32,
+    peek_idle: bool,
+    expiry_fired: bool,
+}
+
+#[derive(Default)]
+enum Stage {
+    #[default]
+    Expand,
+    Collapse,
+    Hud,
+}
+
+impl SmokeRun {
+    pub fn start(&mut self, shell: &mut Shell<'_>, presented: bool) -> Result<()> {
+        require(presented, "initial overlay frame was not presented")?;
+        let overlay = &shell.overlay.window;
+        let hwnd = overlay.hwnd;
+        require(
+            unsafe { IsWindowVisible(hwnd) }.as_bool(),
+            "overlay HWND is hidden",
+        )?;
+        require(
+            unsafe { GetForegroundWindow() } != hwnd,
+            "showing the overlay activated it",
+        )?;
+        require(
+            send(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE as isize,
+            "WM_MOUSEACTIVATE did not return MA_NOACTIVATE",
+        )?;
+
+        let pill = overlay.hit_rect();
+        let inside = POINT {
+            x: pill.left,
+            y: pill.top,
+        };
+        let outside = POINT {
+            x: pill.left - 1,
+            y: pill.top,
+        };
+        expect_hit(hwnd, inside, HTCLIENT as isize)?;
+        expect_hit(hwnd, outside, HTTRANSPARENT as isize)?;
+        click(
+            hwnd,
+            POINT {
+                x: (pill.left + pill.right) / 2,
+                y: (pill.top + pill.bottom) / 2,
+            },
+        );
+        shell.advance()?;
+        require(
+            shell.snapshot.shell_mode == ShellMode::Expanded
+                && shell.snapshot.is_animating
+                && shell.timers.last_frame.is_some(),
+            "pill click did not start the expand animation and frame timer",
+        )
+    }
+
+    pub fn check_frame(&mut self, shell: &mut Shell<'_>, update: Update) -> Result<bool> {
+        self.ticks += u32::from(update.ticked);
+        self.presented += u32::from(update.ticked && update.overlay_presented);
+        self.expiry_fired |= update.expired;
+        if shell.snapshot.is_animating {
+            require(self.ticks < 240, "shell spring exceeded 240 frame ticks")?;
+            return Ok(false);
+        }
+        match self.stage {
+            Stage::Expand => {
+                require(
+                    self.presented > 1
+                        && update.overlay_presented
+                        && shell.timers.last_frame.is_none(),
+                    "expand spring did not present its final frame with the frame timer stopped",
+                )?;
+                self.verify_resize(shell)?;
+                self.verify_settings(shell)?;
+                self.verify_controls(shell)?;
+                self.stage = Stage::Collapse;
+            }
+            Stage::Collapse => {
+                require(
+                    shell.snapshot.shell_mode == ShellMode::Collapsed,
+                    "collapse did not settle",
+                )?;
+                shell.dispatch(hud("volume", 65, shell.now_ms()));
+                shell.advance()?;
+                require(
+                    shell.snapshot.shell_mode == ShellMode::Peek
+                        && shell.snapshot.next_expiry_ms.is_some()
+                        && shell.snapshot.next_expiry_ms == shell.timers.expiry_deadline,
+                    "TriggerHud did not enter Peek and arm the expiry timer",
+                )?;
+                self.stage = Stage::Hud;
+            }
+            Stage::Hud if shell.snapshot.shell_mode == ShellMode::Peek => {
+                require(
+                    shell.timers.last_frame.is_none() && shell.timers.expiry_deadline.is_some(),
+                    "settled Peek did not leave only the one-shot expiry timer armed",
+                )?;
+                self.peek_idle = true;
+            }
+            Stage::Hud => {
+                require(
+                    self.peek_idle
+                        && self.expiry_fired
+                        && shell.snapshot.shell_mode == ShellMode::Collapsed
+                        && shell.snapshot.active_slot.is_none()
+                        && shell.snapshot.next_expiry_ms.is_none()
+                        && shell.timers.last_frame.is_none()
+                        && shell.timers.expiry_deadline.is_none(),
+                    "the expiry timer did not auto-dismiss Peek and leave both timers stopped",
+                )?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn verify_resize(&self, shell: &mut Shell<'_>) -> Result<()> {
+        let hwnd = shell.overlay.window.hwnd;
+        let original_dpi = shell.overlay.window.dpi;
+        let original_extent = shell.overlay.surface.extent();
+        let mut original_rect = RECT::default();
+        unsafe { GetWindowRect(hwnd, &mut original_rect) }
+            .map_err(|err| win32("GetWindowRect (smoke)", err))?;
+        let test_dpi = original_dpi + 24;
+        send_dpi(hwnd, test_dpi, &original_rect);
+        let updated = shell.advance()?;
+        let resized = shell.overlay.window.client_size()?;
+        require(
+            shell.overlay.window.dpi == test_dpi
+                && updated.overlay_presented
+                && shell.overlay.surface.extent() == Some(resized)
+                && Some(resized) != original_extent,
+            "WM_DPICHANGED did not resize and reconfigure the overlay swapchain",
+        )?;
+
+        send(hwnd, WM_DISPLAYCHANGE, 0, 0);
+        let restored = shell.advance()?;
+        require(
+            shell.overlay.window.dpi == original_dpi
+                && restored.overlay_presented
+                && shell.overlay.surface.extent() == original_extent,
+            "WM_DISPLAYCHANGE did not restore the monitor DPI and swapchain extent",
+        )
+    }
+
+    fn verify_settings(&self, shell: &mut Shell<'_>) -> Result<()> {
+        require(!shell.settings.is_open(), "Settings were already open")?;
+        let pill = shell.overlay.window.hit_rect();
+        send(
+            shell.overlay.window.hwnd,
+            WM_RBUTTONUP,
+            0,
+            point_param(POINT {
+                x: pill.left,
+                y: pill.top,
+            }),
+        );
+        let opened = shell.advance()?;
+        let panel = shell
+            .settings
+            .0
+            .as_ref()
+            .ok_or(WinPlatformError::Smoke("Settings did not open"))?;
+        let hwnd = panel.window.hwnd;
+        require(
+            opened.settings_presented
+                && panel.surface.extent().is_some()
+                && unsafe { IsWindowVisible(hwnd) }.as_bool(),
+            "Settings did not create a swapchain and present the live preview",
+        )?;
+        send(hwnd, WM_CLOSE, 0, 0);
+        shell.advance()?;
+        require(
+            !shell.settings.is_open() && !unsafe { IsWindow(Some(hwnd)) }.as_bool(),
+            "Settings HWND or surface remained open after WM_CLOSE",
+        )
+    }
+
+    fn verify_controls(&self, shell: &mut Shell<'_>) -> Result<()> {
+        let overlay = &shell.overlay.window;
+        let hwnd = overlay.hwnd;
+        let bounds = overlay.hit_rect();
+        let outside = POINT {
+            x: bounds.left - 1,
+            y: bounds.top,
+        };
+        expect_hit(hwnd, outside, HTTRANSPARENT as isize)?;
+        let before = shell.snapshot.clone();
+        click(hwnd, outside);
+        shell.advance()?;
+        require(
+            shell.snapshot == before,
+            "outside click changed the shell state",
+        )?;
+
+        click_region(shell, |regions| regions.tab_rect(ActiveTab::Focus))?;
+        require(
+            shell.snapshot.active_tab == ActiveTab::Focus,
+            "Focus tab click did not select Focus",
+        )?;
+        click_region(shell, |regions| {
+            regions.primary_action.map(|(_, rect)| rect)
+        })?;
+        require(
+            shell.snapshot.pomodoro.is_running,
+            "Focus button did not start Pomodoro",
+        )?;
+        click_region(shell, |regions| {
+            regions.primary_action.map(|(_, rect)| rect)
+        })?;
+        require(
+            !shell.snapshot.pomodoro.is_running,
+            "Focus button did not stop Pomodoro",
+        )?;
+
+        click_region(shell, |regions| regions.tab_rect(ActiveTab::Companion))?;
+        require(
+            shell.snapshot.active_tab == ActiveTab::Companion,
+            "Companion tab click did not select Companion",
+        )?;
+        click_region(shell, |regions| {
+            regions.primary_action.map(|(_, rect)| rect)
+        })?;
+        require(
+            shell.snapshot.mascot.mood == MascotMood::Playful,
+            "Companion button did not pet the mascot",
+        )?;
+
+        click_region(shell, |regions| regions.collapse_button)?;
+        require(
+            shell.snapshot.shell_mode == ShellMode::Collapsed
+                && shell.snapshot.is_animating
+                && unsafe { GetForegroundWindow() } != hwnd,
+            "collapse button did not start a non-activating collapse",
+        )
+    }
+}
+
+fn click_region(
+    shell: &mut Shell<'_>,
+    region: impl FnOnce(&ShellLayoutRegions) -> Option<LogicalRect>,
+) -> Result<()> {
+    let overlay = &shell.overlay.window;
+    let scale = dpi_scale(overlay.dpi);
+    let (width, _) = overlay.client_size()?;
+    let regions = ShellLayoutRegions::compute(&shell.snapshot, f64::from(width) / scale);
+    let rect = region(&regions).ok_or(WinPlatformError::Smoke(
+        "Expanded control has no hit region",
+    ))?;
+    let point = POINT {
+        x: (rect.center_x() * scale).round() as i32,
+        y: (rect.center_y() * scale).round() as i32,
+    };
+    expect_hit(overlay.hwnd, point, HTCLIENT as isize)?;
+    click(overlay.hwnd, point);
+    shell.advance()?;
+    Ok(())
+}
+
+fn click(hwnd: HWND, point: POINT) {
+    send(hwnd, WM_LBUTTONUP, 0, point_param(point));
+}
+
+fn require(condition: bool, what: &'static str) -> Result<()> {
+    if condition {
+        Ok(())
+    } else {
+        Err(WinPlatformError::Smoke(what))
+    }
+}
+
+fn expect_hit(hwnd: HWND, mut point: POINT, expected: isize) -> Result<()> {
+    if !unsafe { ClientToScreen(hwnd, &mut point) }.as_bool() {
+        return Err(win32(
+            "ClientToScreen (smoke)",
+            windows::core::Error::from_thread(),
+        ));
+    }
+    require(
+        send(hwnd, WM_NCHITTEST, 0, point_param(point)) == expected,
+        "WM_NCHITTEST did not match the pill bounds",
+    )
+}
+
+fn send(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isize {
+    unsafe { SendMessageW(hwnd, msg, Some(WPARAM(wp)), Some(LPARAM(lp))) }.0
+}
+
+fn point_param(point: POINT) -> isize {
+    ((point.x as u16 as u32) | ((point.y as u16 as u32) << 16)) as isize
+}
+
+fn send_dpi(hwnd: HWND, dpi: u32, suggested: &RECT) {
+    // SendMessageW invokes the WndProc synchronously, while suggested is alive.
+    send(
+        hwnd,
+        WM_DPICHANGED,
+        (dpi | (dpi << 16)) as usize,
+        ptr::from_ref(suggested) as isize,
+    );
+}

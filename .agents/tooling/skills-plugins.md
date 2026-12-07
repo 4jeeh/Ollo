@@ -47,4 +47,4 @@ Only skills and plugins relevant to **Ollo** (Rust core/renderer, Windows/macOS/
 | `earshot` / `real-sound` | Antigravity home ONLY | Generating organic UI/notification/mascot SFX without raw synth oscillators | Save reusable assets per global audio rules. |
 | `context7-mcp` | Antigravity + Codex | Looking up exact APIs for `wgpu`, `vello`, `accesskit`, `uniffi`, `windows-rs`, Compose | Requires `context7` MCP (`ON` in both). |
 | `craft-anything` | Antigravity home ONLY | Clean-room behavioral/binary research when checking OS internals | Uses `craft-anything` MCP (Antigravity only). |
-| `humanizer` | Antigravity home ONLY | Polishing README, release notes, user-facing docs, and copywriting | Keep technical identifiers exact. |
+| `humanizer` | Antigravity + OpenCode + Codex (Global & Orca) | Polishing README, release notes, user-facing docs, and copywriting | Keep technical identifiers exact. |

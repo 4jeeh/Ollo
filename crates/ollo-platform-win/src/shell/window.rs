@@ -1,9 +1,9 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::mem::size_of;
 use std::rc::Rc;
 
-use ollo_core::ShellMode;
 use ollo_core::generated_tokens::geometry;
+use ollo_core::{AppAction, RenderSnapshot, ShellMode};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CreateRectRgn, DeleteObject, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO,
@@ -14,11 +14,13 @@ use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::{FRAME_TIMER_ID, Result, win32};
-use crate::hit_test::PillRect;
+use super::timers::{EXPIRY_TIMER_ID, FRAME_TIMER_ID};
+use super::watchers::{WM_FULLSCREEN_CHANGED, power_setting_changed};
+use super::{Result, win32};
+use crate::hit_test::{HitLayout, PillRect};
 use crate::{WinPlatformError, non_activating_overlay_ex_style};
 
-const CLASS_NAME: PCWSTR = w!("Ollo.CompositionSpike");
+const CLASS_NAME: PCWSTR = w!("Ollo.DynamicIsland");
 const SETTINGS_STYLE: WINDOW_STYLE = WS_OVERLAPPEDWINDOW;
 const SETTINGS_EX_STYLE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
 const ESCAPE_KEY: usize = 0x1b;
@@ -65,12 +67,15 @@ impl Drop for WindowClass {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Default, PartialEq)]
 pub(super) struct Events {
     pub close: bool,
-    pub toggle_expanded: bool,
+    pub action: Option<AppAction>,
     pub open_settings: bool,
     pub frame: bool,
+    pub expiry: bool,
+    pub fullscreen: bool,
+    pub power: bool,
     pub redraw: bool,
     pub display_changed: bool,
     pub dpi_change: Option<(u32, RECT)>,
@@ -79,12 +84,13 @@ pub(super) struct Events {
 struct WindowState {
     overlay: bool,
     hit_rect: Cell<PillRect>,
+    hit_layout: RefCell<Option<HitLayout>>,
     events: Cell<Events>,
 }
 
 impl WindowState {
     fn signal(&self, hwnd: HWND, update: impl FnOnce(&mut Events)) {
-        let mut events = self.events.get();
+        let mut events = self.events.take();
         let needs_wake = events == Events::default();
         update(&mut events);
         self.events.set(events);
@@ -106,6 +112,7 @@ impl Window {
         let state = Rc::new(WindowState {
             overlay,
             hit_rect: Cell::default(),
+            hit_layout: RefCell::default(),
             events: Cell::default(),
         });
         let title: Vec<_> = title.encode_utf16().chain([0]).collect();
@@ -174,7 +181,7 @@ impl Window {
             .map_err(|err| win32("SetWindowPos (show)", err))
     }
 
-    pub fn apply_display_events(&mut self, events: Events) -> Result<()> {
+    pub fn apply_display_events(&mut self, events: &Events) -> Result<()> {
         if let Some((dpi, suggested)) = events.dpi_change {
             self.dpi = dpi;
             self.set_bounds(suggested)?;
@@ -274,10 +281,18 @@ impl Window {
         self.state.hit_rect.get()
     }
 
-    pub fn set_hit_rect(&self, rect: PillRect, scale: f64) -> Result<()> {
-        if rect == self.hit_rect() {
-            return Ok(());
+    pub fn set_hit_layout(&self, snapshot: &RenderSnapshot, width: u32, scale: f64) -> Result<()> {
+        let rect = PillRect::from_snapshot(snapshot, width, scale);
+        if rect != self.hit_rect() {
+            self.set_hit_rect(rect, scale)?;
         }
+        self.state
+            .hit_layout
+            .replace(Some(HitLayout::new(snapshot, width, scale)));
+        Ok(())
+    }
+
+    fn set_hit_rect(&self, rect: PillRect, scale: f64) -> Result<()> {
         // Include concave notch ears (14dp) and blur halo (8dp) so DWM never clips visual edges,
         // while WM_NCHITTEST keeps exact PillRect bounds.
         let ear_pad = ((f64::from(geometry::NOTCH_EAR_RADIUS_DP) + 8.0) * scale).ceil() as i32;
@@ -356,13 +371,21 @@ fn handle_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     HTTRANSPARENT as isize
                 });
             }
-            WM_LBUTTONUP | WM_RBUTTONUP if state.overlay => {
+            WM_LBUTTONUP if state.overlay => {
+                let point = message_point(lp);
+                let action = state
+                    .hit_layout
+                    .borrow()
+                    .as_ref()
+                    .and_then(|layout| layout.action(point.x, point.y));
+                if let Some(action) = action {
+                    state.signal(hwnd, |events| events.action = Some(action));
+                }
+            }
+            WM_RBUTTONUP if state.overlay => {
                 let point = message_point(lp);
                 if state.hit_rect.get().contains(point.x, point.y) {
-                    state.signal(hwnd, |events| {
-                        events.toggle_expanded |= msg == WM_LBUTTONUP;
-                        events.open_settings |= msg == WM_RBUTTONUP;
-                    });
+                    state.signal(hwnd, |events| events.open_settings = true);
                 }
             }
             WM_DPICHANGED => {
@@ -382,6 +405,19 @@ fn handle_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             WM_TIMER if state.overlay && wp.0 == FRAME_TIMER_ID => {
                 state.signal(hwnd, |events| events.frame = true);
+            }
+            WM_TIMER if state.overlay && wp.0 == EXPIRY_TIMER_ID => {
+                state.signal(hwnd, |events| events.expiry = true);
+            }
+            WM_FULLSCREEN_CHANGED if state.overlay => {
+                state.signal(hwnd, |events| events.fullscreen = true)
+            }
+            WM_POWERBROADCAST if state.overlay => {
+                // SAFETY: The power broadcast helper reads the header only for PBT_POWERSETTINGCHANGE.
+                if unsafe { power_setting_changed(wp, lp) } {
+                    state.signal(hwnd, |events| events.power = true);
+                }
+                return LRESULT(1);
             }
             WM_CLOSE => state.signal(hwnd, |events| events.close = true),
             WM_KEYDOWN if wp.0 == ESCAPE_KEY => state.signal(hwnd, |events| events.close = true),

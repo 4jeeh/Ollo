@@ -7,7 +7,13 @@ use thiserror::Error;
 #[cfg(any(target_os = "windows", test))]
 mod hit_test;
 #[cfg(target_os = "windows")]
-mod spike;
+mod shell;
+
+// The windows-rs COM implementation macro resolves its runtime at ::windows_core.
+#[cfg(target_os = "windows")]
+extern crate self as windows_core;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::core::*;
 
 #[derive(Debug, Error)]
 pub enum WinPlatformError {
@@ -30,10 +36,10 @@ pub enum WinPlatformError {
 }
 
 /// Opens the Windows overlay. Smoke mode verifies the live pipeline and exits.
-pub fn run_overlay_spike(smoke: bool) -> Result<(), WinPlatformError> {
+pub fn run_overlay_spike(smoke: bool) -> std::result::Result<(), WinPlatformError> {
     #[cfg(target_os = "windows")]
     {
-        spike::run(smoke)
+        shell::run(smoke)
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -89,7 +95,7 @@ pub const fn accepts_window_handle(handle: RawWindowHandle) -> bool {
 }
 
 /// Queries live Windows shell readiness without side effects.
-pub fn probe_capabilities() -> Result<WinCapabilities, WinPlatformError> {
+pub fn probe_capabilities() -> std::result::Result<WinCapabilities, WinPlatformError> {
     #[cfg(target_os = "windows")]
     {
         Ok(WinCapabilities::default())
@@ -135,5 +141,96 @@ mod tests {
         } else {
             assert!(res.is_err());
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn expiry_delay_handles_absent_due_and_distant_deadlines() {
+        use crate::shell::timers::expiry_delay;
+
+        assert_eq!(expiry_delay(None, 1_000), None);
+        assert_eq!(expiry_delay(Some(1_015), 1_000), Some(15));
+        assert_eq!(expiry_delay(Some(990), 1_000), Some(10));
+        assert_eq!(expiry_delay(Some(1_000), 1_000), Some(10));
+        assert_eq!(expiry_delay(Some(u64::MAX), 1_000), Some(0x7fff_ffff));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn privacy_requires_an_open_usage_interval() {
+        use crate::shell::watchers::privacy::is_active;
+
+        assert!(is_active(Some(1), Some(0)));
+        assert!(!is_active(Some(0), Some(0)));
+        assert!(!is_active(Some(1), Some(2)));
+        assert!(!is_active(Some(1), None));
+        assert!(!is_active(None, Some(0)));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn fullscreen_requires_every_edge_of_the_target_monitor() {
+        use crate::shell::watchers::fullscreen::covers_monitor;
+        use windows::Win32::Foundation::RECT;
+
+        let monitor = RECT {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        assert!(covers_monitor(monitor, monitor));
+        assert!(covers_monitor(
+            RECT {
+                left: -1930,
+                right: 10,
+                ..monitor
+            },
+            monitor
+        ));
+        assert!(!covers_monitor(
+            RECT {
+                bottom: 1040,
+                ..monitor
+            },
+            monitor
+        ));
+        assert!(!covers_monitor(
+            RECT {
+                left: 0,
+                right: 1920,
+                ..monitor
+            },
+            monitor
+        ));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn scaled_expanded_hits_dispatch_controls_only() {
+        use crate::hit_test::HitLayout;
+        use ollo_core::{ActiveTab, AppAction, OlloAppState, ShellMode};
+
+        let mut snapshot = OlloAppState::default().snapshot();
+        snapshot.shell_mode = ShellMode::Expanded;
+        snapshot.placement = ShellPlacement::NotchAttached;
+        snapshot.width_dp = 400.0;
+        snapshot.height_dp = 200.0;
+        snapshot.active_tab = ActiveTab::Focus;
+        let layout = HitLayout::new(&snapshot, 750, 1.5);
+        assert_eq!(
+            layout.action(375, 85),
+            Some(AppAction::SelectTab(ActiveTab::Focus))
+        );
+        assert_eq!(layout.action(540, 195), Some(AppAction::TogglePomodoro));
+        assert_eq!(layout.action(630, 35), Some(AppAction::ToggleExpanded));
+        assert_eq!(layout.action(375, 15), None);
+        assert_eq!(layout.action(0, 0), None);
+
+        snapshot.active_tab = ActiveTab::Companion;
+        assert_eq!(
+            HitLayout::new(&snapshot, 750, 1.5).action(540, 195),
+            Some(AppAction::PetMascot)
+        );
     }
 }

@@ -1,5 +1,9 @@
+#[cfg(target_os = "windows")]
+use ollo_core::AppAction;
 use ollo_core::generated_tokens::geometry;
 use ollo_core::{RenderSnapshot, ShellMode, ShellPlacement};
+#[cfg(target_os = "windows")]
+use ollo_renderer::{ShellHitAction, ShellLayoutRegions};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct PillRect {
@@ -7,6 +11,38 @@ pub(super) struct PillRect {
     pub top: i32,
     pub right: i32,
     pub bottom: i32,
+}
+
+#[cfg(target_os = "windows")]
+pub(super) struct HitLayout {
+    regions: ShellLayoutRegions,
+    mode: ShellMode,
+    scale: f64,
+}
+
+#[cfg(target_os = "windows")]
+impl HitLayout {
+    pub fn new(snapshot: &RenderSnapshot, canvas_width: u32, scale: f64) -> Self {
+        Self {
+            regions: ShellLayoutRegions::compute(snapshot, f64::from(canvas_width) / scale),
+            mode: snapshot.shell_mode,
+            scale,
+        }
+    }
+
+    pub fn action(&self, x: i32, y: i32) -> Option<AppAction> {
+        let action = self.regions.hit_test(
+            f64::from(x) / self.scale,
+            f64::from(y) / self.scale,
+            self.mode,
+        )?;
+        Some(match action {
+            ShellHitAction::ToggleExpanded => AppAction::ToggleExpanded,
+            ShellHitAction::SelectTab(tab) => AppAction::SelectTab(tab),
+            ShellHitAction::TogglePomodoro => AppAction::TogglePomodoro,
+            ShellHitAction::PetMascot => AppAction::PetMascot,
+        })
+    }
 }
 
 impl PillRect {

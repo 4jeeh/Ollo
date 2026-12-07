@@ -289,9 +289,6 @@ impl CompositionSurface {
             .copy(&gpu.device, &mut encoder, &frame.intermediate, &view);
         gpu.queue.submit([encoder.finish()]);
         gpu.queue.present(texture);
-        if !snapshot.is_animating {
-            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        }
         gpu.check_error("present composition frame")?;
         Ok(true)
     }

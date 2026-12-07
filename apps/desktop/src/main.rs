@@ -15,6 +15,7 @@ fn main() -> ExitCode {
             run_render_preview(&out_dir)
         }
         Some("--dump-state") => run_dump_state(),
+        Some("--run") => run_windows_shell(false, "--run"),
         Some("--overlay-spike") => run_overlay_spike(&args[1..]),
         Some("--help") | Some("-h") => {
             print_usage();
@@ -34,6 +35,7 @@ fn print_usage() {
         "  ollo-desktop --render-preview <dir>  Render offscreen CPU preview PNGs via vello_cpu"
     );
     println!("  ollo-desktop --dump-state            Print initial RenderSnapshot JSON");
+    println!("  ollo-desktop --run                   Run the live Windows shell");
     println!("  ollo-desktop --overlay-spike [--smoke]  Run the Windows DirectComposition overlay");
 }
 
@@ -47,19 +49,23 @@ fn run_overlay_spike(args: &[String]) -> ExitCode {
         }
     };
 
+    run_windows_shell(smoke, "--overlay-spike")
+}
+
+fn run_windows_shell(smoke: bool, entrypoint: &str) -> ExitCode {
     #[cfg(target_os = "windows")]
     {
         match ollo_platform_win::run_overlay_spike(smoke) {
             Ok(()) => {
                 if smoke {
                     println!(
-                        "OVERLAY SMOKE PASSED: DX12 presentation, non-activation, hit testing, spring timer shutdown, DPI/resize, and Settings teardown verified."
+                        "OVERLAY SMOKE PASSED: DX12 presentation, non-activation, click-through, Expanded controls, one-shot HUD expiry, timer shutdown, DPI/resize, and Settings teardown verified."
                     );
                 }
                 ExitCode::SUCCESS
             }
             Err(err) => {
-                eprintln!("[FAIL] {err}");
+                eprintln!("[FAIL] {entrypoint}: {err}");
                 ExitCode::FAILURE
             }
         }
@@ -67,7 +73,7 @@ fn run_overlay_spike(args: &[String]) -> ExitCode {
     #[cfg(not(target_os = "windows"))]
     {
         let _ = smoke;
-        eprintln!("[FAIL] --overlay-spike requires Windows");
+        eprintln!("[FAIL] {entrypoint} requires Windows");
         ExitCode::FAILURE
     }
 }

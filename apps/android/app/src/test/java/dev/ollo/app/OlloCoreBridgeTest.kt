@@ -7,6 +7,7 @@ import dev.ollo.app.bridge.toUiState
 import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.ollo_ffi.FfiActiveTab
@@ -16,6 +17,7 @@ import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
 import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShellMode
+import uniffi.ollo_ffi.FfiSlotKind
 import uniffi.ollo_ffi.FfiSnapshot
 
 class OlloCoreBridgeTest {
@@ -41,10 +43,42 @@ class OlloCoreBridgeTest {
     fun fallbackClampsHudAndChangesLocale() {
         createOlloCoreBridge().use { bridge ->
             val hud = bridge.triggerVolumeHud(120, nowMs = 10)
-            assertEquals("Volume: 100%", hud.summaryText)
+            assertEquals("Volume 100%", hud.summaryText)
+            assertEquals(100u.toUByte(), hud.hudPercent)
             assertEquals(Geometry.PEEK_WIDTH_DP, hud.widthDp, 0f)
             assertEquals(Geometry.PEEK_HEIGHT_DP, hud.heightDp, 0f)
-            assertEquals("Siap", bridge.setLocale("id-ID").summaryText)
+            assertEquals("Siap", bridge.setLocale("id-ID").let { bridge.localize("ollo-status-idle") })
+        }
+    }
+
+    @Test
+    fun batteryHudExpiresAtItsDeadlineAndPrivacyRemainsUntilCleared() {
+        FallbackOlloCoreBridge("id-ID").use { bridge ->
+            val battery = bridge.triggerBatteryHud(15, nowMs = 200)
+            assertEquals("Baterai 15%", battery.summaryText)
+            assertEquals("hud:battery", battery.activeSlotKey)
+            assertEquals(2000L, battery.nextTickAtMs)
+            assertEquals(FfiShellMode.PEEK, bridge.tick(0u, 1999).shellMode)
+
+            val privacy = bridge.updatePrivacy(1999, micActive = true, camActive = true, appName = null)
+            assertEquals(FfiSlotKind.PRIVACY_ALERT, privacy.slotKind)
+            assertTrue(privacy.privacyMicActive && privacy.privacyCamActive)
+            assertNull(privacy.hudPercent)
+            assertNull(bridge.tick(0u, 2000).nextTickAtMs)
+            assertEquals(FfiShellMode.COLLAPSED, bridge.updatePrivacy(2001, false, false, null).shellMode)
+        }
+    }
+
+    @Test
+    fun fallbackActionsSelectTabsAndUpdateFocusAndMascotState() {
+        FallbackOlloCoreBridge("id-ID").use { bridge ->
+            val focus = bridge.selectTab(FfiActiveTab.FOCUS)
+            assertTrue(focus.isExpanded)
+            assertEquals(FfiActiveTab.FOCUS, focus.activeTab)
+            assertEquals("Mulai Fokus", bridge.localize("ollo-action-focus-start"))
+            assertTrue(bridge.togglePomodoro().pomodoroRunning)
+            assertFalse(bridge.togglePomodoro().pomodoroRunning)
+            assertEquals(FfiMascotMood.PLAYFUL, bridge.petMascot().mascot.mood)
         }
     }
 
@@ -54,24 +88,52 @@ class OlloCoreBridgeTest {
             locale = FfiLocale.ID_ID,
             placement = FfiPlacement.FLOATING_CAPSULE,
             shellMode = FfiShellMode.EXPANDED,
-            activeTab = FfiActiveTab.MEDIA,
+            activeTab = FfiActiveTab.FOCUS,
             widthDp = 173.25f,
             heightDp = 54.5f,
             cornerRadiusDp = 21.5f,
-            contentOpacity = 1f,
+            contentOpacity = 0.75f,
             isAnimating = true,
-            activeSlotKey = null,
+            nextExpiryMs = 1200uL,
+            activeSlotKey = "hud:brightness",
+            slotKind = FfiSlotKind.TRANSIENT_HUD,
+            hudPercent = 62u,
+            privacyMicActive = true,
+            privacyCamActive = false,
             activeSummary = "Siap",
             mascot = FfiMascotIntent(FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null),
-            pomodoroRemainingSecs = 0u,
-            pomodoroRunning = false,
-            shelfCount = 0u,
+            pomodoroRemainingSecs = 42u,
+            pomodoroRunning = true,
+            shelfCount = 3u,
         )
 
         assertEquals(
-            OlloIslandUiState(173.25f, 54.5f, 21.5f, "Siap", true, true, "id-ID"),
+            OlloIslandUiState(
+                widthDp = 173.25f,
+                heightDp = 54.5f,
+                cornerRadiusDp = 21.5f,
+                summaryText = "Siap",
+                shellMode = FfiShellMode.EXPANDED,
+                isAnimating = true,
+                localeTag = "id-ID",
+                contentOpacity = 0.75f,
+                nextTickAtMs = 1200L,
+                activeSlotKey = "hud:brightness",
+                slotKind = FfiSlotKind.TRANSIENT_HUD,
+                hudPercent = 62u,
+                privacyMicActive = true,
+                activeTab = FfiActiveTab.FOCUS,
+                pomodoroRemainingSecs = 42u,
+                pomodoroRunning = true,
+                shelfCount = 3u,
+                mascot = snapshot.mascot,
+            ),
             snapshot.toUiState(),
         )
-        assertFalse(snapshot.copy(shellMode = FfiShellMode.PEEK).toUiState().isExpanded)
+        val peek = snapshot.copy(shellMode = FfiShellMode.PEEK, nextExpiryMs = null, privacyCamActive = true)
+            .toUiState()
+        assertFalse(peek.isExpanded)
+        assertTrue(peek.privacyCamActive)
+        assertNull(peek.nextTickAtMs)
     }
 }

@@ -3,25 +3,52 @@ package dev.ollo.app.bridge
 import dev.ollo.app.generated.OlloDesignTokens
 import java.util.logging.Level
 import java.util.logging.Logger
+import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiLocale
+import uniffi.ollo_ffi.FfiMascotActivity
+import uniffi.ollo_ffi.FfiMascotIntent
+import uniffi.ollo_ffi.FfiMascotMood
 import uniffi.ollo_ffi.FfiPlacement
+import uniffi.ollo_ffi.FfiShellMode
+import uniffi.ollo_ffi.FfiSlotKind
 import uniffi.ollo_ffi.OlloCoreHandle
 
 data class OlloIslandUiState(
     val widthDp: Float = OlloDesignTokens.Geometry.COLLAPSED_WIDTH_DP,
     val heightDp: Float = OlloDesignTokens.Geometry.COLLAPSED_HEIGHT_DP,
     val cornerRadiusDp: Float = OlloDesignTokens.Geometry.PILL_CORNER_RADIUS_DP,
-    val summaryText: String = "Ollo",
-    val isExpanded: Boolean = false,
+    val summaryText: String = "",
+    val shellMode: FfiShellMode = FfiShellMode.COLLAPSED,
     val isAnimating: Boolean = false,
     val localeTag: String = "en-US",
+    val contentOpacity: Float = 1f,
     val nextTickAtMs: Long? = null,
-)
+    val activeSlotKey: String? = null,
+    val slotKind: FfiSlotKind? = null,
+    val hudPercent: UByte? = null,
+    val privacyMicActive: Boolean = false,
+    val privacyCamActive: Boolean = false,
+    val activeTab: FfiActiveTab = FfiActiveTab.MEDIA,
+    val pomodoroRemainingSecs: UInt = 0u,
+    val pomodoroRunning: Boolean = false,
+    val shelfCount: UInt = 0u,
+    val mascot: FfiMascotIntent = FfiMascotIntent(
+        FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null,
+    ),
+) {
+    val isExpanded: Boolean get() = shellMode == FfiShellMode.EXPANDED
+}
 
 interface OlloCoreBridge : AutoCloseable {
     fun currentState(): OlloIslandUiState
     fun toggleExpanded(): OlloIslandUiState
+    fun selectTab(tab: FfiActiveTab): OlloIslandUiState
+    fun togglePomodoro(): OlloIslandUiState
+    fun petMascot(): OlloIslandUiState
+    fun updatePrivacy(nowMs: Long, micActive: Boolean, camActive: Boolean, appName: String?): OlloIslandUiState
     fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState
+    fun triggerBatteryHud(percent: Int, nowMs: Long): OlloIslandUiState
+    fun localize(key: String): String
     fun setLocale(localeTag: String): OlloIslandUiState
     fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState
 }
@@ -46,52 +73,3 @@ internal val FfiLocale.tag: String
         FfiLocale.ID_ID -> "id-ID"
     }
 
-internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
-    private var state = OlloIslandUiState(localeTag = localeTag)
-
-    override fun currentState(): OlloIslandUiState = state
-
-    override fun toggleExpanded(): OlloIslandUiState {
-        val nextExpanded = !state.isExpanded
-        state = state.copy(
-            isExpanded = nextExpanded,
-            widthDp = if (nextExpanded) {
-                OlloDesignTokens.Geometry.EXPANDED_WIDTH_DP
-            } else {
-                OlloDesignTokens.Geometry.COLLAPSED_WIDTH_DP
-            },
-            heightDp = if (nextExpanded) {
-                OlloDesignTokens.Geometry.EXPANDED_HEIGHT_DP
-            } else {
-                OlloDesignTokens.Geometry.COLLAPSED_HEIGHT_DP
-            },
-            cornerRadiusDp = if (nextExpanded) {
-                OlloDesignTokens.Geometry.CARD_CORNER_RADIUS_DP
-            } else {
-                OlloDesignTokens.Geometry.PILL_CORNER_RADIUS_DP
-            },
-        )
-        return state
-    }
-
-    override fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState {
-        val clamped = percent.coerceIn(0, 100)
-        state = state.copy(
-            widthDp = OlloDesignTokens.Geometry.PEEK_WIDTH_DP,
-            heightDp = OlloDesignTokens.Geometry.PEEK_HEIGHT_DP,
-            summaryText = "Volume: $clamped%",
-        )
-        return state
-    }
-
-    override fun setLocale(localeTag: String): OlloIslandUiState {
-        val locale = localeTag.toFfiLocale()
-        val summary = if (locale == FfiLocale.ID_ID) "Siap" else "Ready"
-        state = state.copy(localeTag = locale.tag, summaryText = summary)
-        return state
-    }
-
-    override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState = state
-
-    override fun close() = Unit
-}

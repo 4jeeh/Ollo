@@ -169,6 +169,9 @@ impl OlloAppState {
             }
             AppAction::SetFullscreenSuppressed(suppressed) => {
                 self.fullscreen_suppressed = suppressed;
+                if suppressed && self.config.auto_shrink_fullscreen {
+                    self.user_expanded = false;
+                }
                 self.recompute_target_mode();
             }
             AppAction::UpdateMedia { now_ms, media } => {
@@ -439,7 +442,11 @@ mod tests {
     #[test]
     fn fullscreen_suppression_hides_hud_and_media_but_allows_privacy_alert() {
         let mut app = OlloAppState::default();
+        app.dispatch(AppAction::ToggleExpanded);
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Expanded);
+
         app.dispatch(AppAction::SetFullscreenSuppressed(true));
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
 
         app.dispatch(AppAction::UpdateMedia {
             now_ms: 100,

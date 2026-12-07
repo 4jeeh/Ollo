@@ -169,9 +169,13 @@ mod tests {
 
     #[cfg(target_os = "windows")]
     #[test]
-    fn fullscreen_requires_every_edge_of_the_target_monitor() {
-        use crate::shell::watchers::fullscreen::covers_monitor;
+    fn fullscreen_requires_every_edge_of_the_target_monitor_and_ignores_desktop_hosts() {
+        use crate::shell::watchers::fullscreen::{covers_monitor, is_desktop_class};
         use windows::Win32::Foundation::RECT;
+
+        assert!(is_desktop_class("Progman"));
+        assert!(is_desktop_class("WorkerW"));
+        assert!(!is_desktop_class("Chrome_WidgetWin_1"));
 
         let monitor = RECT {
             left: -1920,
@@ -203,6 +207,37 @@ mod tests {
             },
             monitor
         ));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn power_watcher_triggers_on_percent_or_ac_change_and_ignores_no_battery() {
+        use crate::shell::watchers::power::{PowerReading, power_hud_percent};
+        use windows::Win32::System::Power::SYSTEM_POWER_STATUS;
+
+        let desktop = PowerReading::from_status(SYSTEM_POWER_STATUS {
+            ACLineStatus: 1,
+            BatteryFlag: 128,
+            BatteryLifePercent: 255,
+            ..Default::default()
+        });
+        assert_eq!(desktop, None);
+
+        let on_battery = PowerReading::from_status(SYSTEM_POWER_STATUS {
+            ACLineStatus: 0,
+            BatteryFlag: 1,
+            BatteryLifePercent: 72,
+            ..Default::default()
+        });
+        let plugged_same_pct = PowerReading::from_status(SYSTEM_POWER_STATUS {
+            ACLineStatus: 1,
+            BatteryFlag: 9,
+            BatteryLifePercent: 72,
+            ..Default::default()
+        });
+        assert_eq!(power_hud_percent(on_battery, on_battery), None);
+        assert_eq!(power_hud_percent(on_battery, plugged_same_pct), Some(72));
+        assert_eq!(power_hud_percent(None, plugged_same_pct), None);
     }
 
     #[cfg(target_os = "windows")]

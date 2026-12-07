@@ -2,7 +2,6 @@ package dev.ollo.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ollo.app.bridge.OlloIslandUiState
@@ -76,10 +74,10 @@ internal fun IslandPeekContent(state: OlloIslandUiState, localize: (String) -> S
                 overflow = TextOverflow.Ellipsis,
             )
             if (privacy && state.privacyMicActive) {
-                PrivacyPill("Mic", localize("ollo-hud-mic-active"), Color(Colors.ACCENT_AMBER))
+                PrivacyDot(localize("ollo-hud-mic-active"), Color(Colors.ACCENT_AMBER))
             }
             if (privacy && state.privacyCamActive) {
-                PrivacyPill("Cam", localize("ollo-hud-cam-active"), Color(Colors.ACCENT_CRIMSON))
+                PrivacyDot(localize("ollo-hud-cam-active"), Color(Colors.ACCENT_CRIMSON))
             }
         }
         if (!privacy && percent != null) {
@@ -98,17 +96,15 @@ internal fun IslandPeekContent(state: OlloIslandUiState, localize: (String) -> S
 }
 
 @Composable
-private fun PrivacyPill(label: String, description: String, accent: Color) {
-    Text(
-        label,
-        Modifier.background(Color(Colors.BG_ELEVATED), CircleShape)
-            .border(Dp.Hairline, accent, CircleShape)
-            .padding(horizontal = Spacing.SM_DP.dp, vertical = Spacing.XS_DP.dp)
+private fun PrivacyDot(description: String, accent: Color) {
+    Box(
+        Modifier.size(Spacing.MD_DP.dp)
+            .background(accent.copy(alpha = 0.22f), CircleShape)
             .clearAndSetSemantics { contentDescription = description },
-        color = accent,
-        fontSize = Typography.CAPTION_SP.sp,
-        maxLines = 1,
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(Spacing.SM_DP.dp).background(accent, CircleShape))
+    }
 }
 
 @Composable

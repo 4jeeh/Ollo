@@ -1,6 +1,6 @@
 mod audio;
 pub(crate) mod fullscreen;
-mod power;
+pub(crate) mod power;
 pub(crate) mod privacy;
 
 use std::sync::Arc;

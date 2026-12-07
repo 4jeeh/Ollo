@@ -22,16 +22,22 @@ internal fun rememberOlloIslandState(
             while (state.value.isAnimating) {
                 val nowMs = withFrameMillis { SystemClock.uptimeMillis() }
                 if (!state.value.isAnimating) break
-                state.value = bridge.tick((nowMs - lastFrameMs).toUInt(), nowMs)
+                val dtMs = (nowMs - lastFrameMs).coerceAtLeast(0L).toUInt()
+                state.value = bridge.tick(dtMs, nowMs)
                 lastFrameMs = nowMs
             }
         }
     }
     state.value.nextTickAtMs?.let { deadline ->
         LaunchedEffect(bridge, state, deadline) {
-            delay((deadline - SystemClock.uptimeMillis()).coerceAtLeast(0))
-            if (state.value.nextTickAtMs == deadline) {
-                state.value = bridge.tick(0u, SystemClock.uptimeMillis())
+            while (state.value.nextTickAtMs == deadline) {
+                val remainingMs = deadline - SystemClock.uptimeMillis()
+                if (remainingMs > 0L) {
+                    delay(remainingMs)
+                } else {
+                    state.value = bridge.tick(0u, SystemClock.uptimeMillis())
+                    if (state.value.nextTickAtMs == deadline) break
+                }
             }
         }
     }

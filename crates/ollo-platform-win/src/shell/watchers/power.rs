@@ -20,14 +20,41 @@ pub(in crate::shell) unsafe fn power_setting_changed(wp: WPARAM, lp: LPARAM) -> 
     guid == GUID_BATTERY_PERCENTAGE_REMAINING || guid == GUID_ACDC_POWER_SOURCE
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PowerReading {
+    pub percent: u8,
+    pub ac_line_status: u8,
+}
+
+impl PowerReading {
+    pub(crate) fn from_status(status: SYSTEM_POWER_STATUS) -> Option<Self> {
+        const NO_BATTERY: u8 = 128;
+        // An unknown battery flag (255) includes NO_BATTERY; an unknown percentage is also 255.
+        (status.BatteryFlag & NO_BATTERY == 0 && status.BatteryLifePercent <= 100).then_some(Self {
+            percent: status.BatteryLifePercent,
+            ac_line_status: status.ACLineStatus,
+        })
+    }
+}
+
+pub(crate) fn power_hud_percent(
+    previous: Option<PowerReading>,
+    current: Option<PowerReading>,
+) -> Option<u8> {
+    match (previous, current) {
+        (Some(before), Some(after)) if before != after => Some(after.percent),
+        _ => None,
+    }
+}
+
 pub(super) struct Power {
     _registrations: [Option<Registration>; 2],
-    percent: Option<u8>,
+    reading: Option<PowerReading>,
 }
 
 impl Power {
     pub fn new(hwnd: HWND) -> Self {
-        let percent = battery_percent();
+        let reading = current_power();
         let registrations =
             [GUID_BATTERY_PERCENTAGE_REMAINING, GUID_ACDC_POWER_SOURCE].map(|guid| {
                 unsafe {
@@ -42,27 +69,21 @@ impl Power {
             });
         Self {
             _registrations: registrations,
-            percent,
+            reading,
         }
     }
 
     pub fn changed(&mut self) -> Option<u8> {
-        let previous = self.percent;
-        self.percent = battery_percent();
-        match (previous, self.percent) {
-            (Some(before), Some(after)) if before != after => Some(after),
-            _ => None,
-        }
+        let previous = self.reading;
+        self.reading = current_power();
+        power_hud_percent(previous, self.reading)
     }
 }
 
-fn battery_percent() -> Option<u8> {
-    const NO_BATTERY: u8 = 128;
+fn current_power() -> Option<PowerReading> {
     let mut status = SYSTEM_POWER_STATUS::default();
     unsafe { GetSystemPowerStatus(&mut status) }.ok()?;
-    // An unknown battery flag (255) includes NO_BATTERY; an unknown percentage is also 255.
-    (status.BatteryFlag & NO_BATTERY == 0 && status.BatteryLifePercent <= 100)
-        .then_some(status.BatteryLifePercent)
+    PowerReading::from_status(status)
 }
 
 struct Registration(HPOWERNOTIFY);

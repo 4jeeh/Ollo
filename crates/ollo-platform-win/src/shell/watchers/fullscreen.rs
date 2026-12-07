@@ -8,9 +8,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CHILDID_SELF, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, GetDesktopWindow,
-    GetForegroundWindow, GetShellWindow, GetWindowRect, IsIconic, IsWindowVisible, OBJID_WINDOW,
-    PostMessageW, WINEVENT_OUTOFCONTEXT, WM_APP,
+    CHILDID_SELF, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, GetClassNameW,
+    GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect, IsIconic,
+    IsWindowVisible, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT, WM_APP,
 };
 
 pub(in crate::shell) const WM_FULLSCREEN_CHANGED: u32 = WM_APP + 1;
@@ -107,6 +107,7 @@ fn is_fullscreen(overlay: HWND) -> bool {
         || foreground == overlay
         || foreground == unsafe { GetDesktopWindow() }
         || foreground == unsafe { GetShellWindow() }
+        || is_desktop_shell_window(foreground)
         || unsafe { IsIconic(foreground) }.as_bool()
         || !unsafe { IsWindowVisible(foreground) }.as_bool()
     {
@@ -134,6 +135,20 @@ fn is_fullscreen(overlay: HWND) -> bool {
         return false;
     }
     covers_monitor(bounds, info.rcMonitor)
+}
+
+fn is_desktop_shell_window(hwnd: HWND) -> bool {
+    let mut buf = [0u16; 32];
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
+    if len <= 0 {
+        return false;
+    }
+    let class_name = String::from_utf16_lossy(&buf[..len as usize]);
+    is_desktop_class(&class_name)
+}
+
+pub(crate) fn is_desktop_class(class_name: &str) -> bool {
+    matches!(class_name, "Progman" | "WorkerW")
 }
 
 pub(crate) fn covers_monitor(window: RECT, monitor: RECT) -> bool {

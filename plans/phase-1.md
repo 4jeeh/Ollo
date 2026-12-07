@@ -1,6 +1,6 @@
 # Plan: Phase 1 Core Shell & Transient HUD
 
-- **Status:** `Done (Merged to main @ 6ec9f2f; Local Merge Gate Passed)`
+- **Status:** `Completed (All Host & GitHub Actions CI Passed)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase1-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase1-coord`
@@ -193,5 +193,5 @@ Yang sudah selesai di Phase 0 (`main`):
 - [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
 - [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
 - [x] Android: `gradle --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
-- [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
+- [x] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`) — seluruh 6 job lulus di GitHub Actions Run `47751024941`
 - [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

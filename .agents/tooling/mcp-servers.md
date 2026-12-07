@@ -2,6 +2,7 @@
 
 Verified against workstation configs on this Windows host:
 - **Antigravity MCP config:** `C:\Users\Administrator\.gemini\config\mcp_config.json` (+ Antigravity plugin MCPs)
+- **Ollo OpenCode MCP override:** `Ollo/opencode.json` menonaktifkan MCP non-Ollo (`figcraft`, `coderabbit`, `craft-anything`, `dart-mcp-server`, `supabase`, `railway`) agar worker OpenCode di Ollo hanya memuat 4 MCP Section 1 di bawah ini.
 - **Orca Codex MCP config:** `C:\Users\Administrator\AppData\Roaming\orca\codex-runtime-home\home\config.toml`
 
 ## 1. Active in Both Antigravity & Orca Codex (Default ON)

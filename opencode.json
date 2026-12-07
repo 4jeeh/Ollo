@@ -1,0 +1,49 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "figcraft": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\Administrator\\AppData\\Local\\Programs\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+          "mcp"
+        ],
+        "disabled": true
+      },
+      "dart-mcp-server": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\Administrator\\develop\\flutter\\bin\\cache\\dart-sdk\\bin\\dart.exe",
+          "mcp-server"
+        ],
+        "environment": {
+          "AGENT_PLUGIN": "opencode"
+        },
+        "disabled": true
+      },
+      "craft-anything": {
+        "type": "local",
+        "command": [
+          "C:\\Program Files\\Craft Anything\\craft-anything-cli.exe",
+          "mcp"
+        ],
+        "disabled": true
+      },
+      "supabase": {
+        "type": "remote",
+        "url": "https://mcp.supabase.com/mcp",
+        "disabled": true
+      },
+      "railway": {
+        "type": "remote",
+        "url": "https://mcp.railway.com",
+        "disabled": true
+      },
+      "coderabbit": {
+        "type": "remote",
+        "url": "https://mcp.coderabbit.ai/",
+        "disabled": true
+      }
+    }
+  }
+}

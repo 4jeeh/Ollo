@@ -12,18 +12,23 @@ import dev.ollo.app.bridge.OlloIslandUiState
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun rememberOlloIslandState(bridge: OlloCoreBridge): MutableState<OlloIslandUiState> {
-    val state = remember(bridge) { mutableStateOf(bridge.currentState()) }
-    LaunchedEffect(bridge, state.value.isAnimating) {
-        var lastFrameMs = SystemClock.uptimeMillis()
-        while (state.value.isAnimating) {
-            val nowMs = withFrameMillis { SystemClock.uptimeMillis() }
-            state.value = bridge.tick((nowMs - lastFrameMs).toUInt(), nowMs)
-            lastFrameMs = nowMs
+internal fun rememberOlloIslandState(
+    bridge: OlloCoreBridge,
+    state: MutableState<OlloIslandUiState> = remember(bridge) { mutableStateOf(bridge.currentState()) },
+): MutableState<OlloIslandUiState> {
+    if (state.value.isAnimating) {
+        LaunchedEffect(bridge, state) {
+            var lastFrameMs = SystemClock.uptimeMillis()
+            while (state.value.isAnimating) {
+                val nowMs = withFrameMillis { SystemClock.uptimeMillis() }
+                if (!state.value.isAnimating) break
+                state.value = bridge.tick((nowMs - lastFrameMs).toUInt(), nowMs)
+                lastFrameMs = nowMs
+            }
         }
     }
     state.value.nextTickAtMs?.let { deadline ->
-        LaunchedEffect(bridge, deadline) {
+        LaunchedEffect(bridge, state, deadline) {
             delay((deadline - SystemClock.uptimeMillis()).coerceAtLeast(0))
             if (state.value.nextTickAtMs == deadline) {
                 state.value = bridge.tick(0u, SystemClock.uptimeMillis())

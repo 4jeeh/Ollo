@@ -2,45 +2,52 @@ package dev.ollo.app.bridge
 
 import dev.ollo.app.generated.OlloDesignTokens
 import uniffi.ollo_ffi.FfiAction
-import uniffi.ollo_ffi.FfiShellMode
+import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiSnapshot
 import uniffi.ollo_ffi.OlloCoreHandle
 
 internal class NativeOlloCoreBridge(private val handle: OlloCoreHandle) : OlloCoreBridge {
-    private var hudExpiresAtMs: Long? = null
-
-    override fun currentState(): OlloIslandUiState = mapSnapshot(handle.snapshot())
+    override fun currentState(): OlloIslandUiState = handle.snapshot().toUiState()
 
     override fun toggleExpanded(): OlloIslandUiState = dispatch(FfiAction.ToggleExpanded)
 
-    override fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState {
-        val ttlMs = OlloDesignTokens.Motion.HUD_AUTO_DISMISS_MS
-        hudExpiresAtMs = nowMs + ttlMs
-        return dispatch(
+    override fun selectTab(tab: FfiActiveTab): OlloIslandUiState = dispatch(FfiAction.SelectTab(tab))
+
+    override fun togglePomodoro(): OlloIslandUiState = dispatch(FfiAction.TogglePomodoro)
+
+    override fun petMascot(): OlloIslandUiState = dispatch(FfiAction.PetMascot)
+
+    override fun updatePrivacy(nowMs: Long, micActive: Boolean, camActive: Boolean, appName: String?) =
+        handle.updatePrivacy(nowMs.toULong(), micActive, camActive, appName).toUiState()
+
+    override fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState =
+        triggerHud("volume", percent, nowMs)
+
+    override fun triggerBatteryHud(percent: Int, nowMs: Long): OlloIslandUiState =
+        triggerHud("battery", percent, nowMs)
+
+    private fun triggerHud(metric: String, percent: Int, nowMs: Long): OlloIslandUiState =
+        dispatch(
             FfiAction.TriggerHud(
-                key = "hud:volume",
-                metric = "Volume",
+                key = "hud:$metric",
+                metric = metric,
                 percent = percent.coerceIn(0, 100).toUByte(),
                 nowMs = nowMs.toULong(),
-                ttlMs = ttlMs.toULong(),
+                ttlMs = OlloDesignTokens.Motion.HUD_AUTO_DISMISS_MS.toULong(),
             ),
         )
-    }
+
+    override fun localize(key: String): String = handle.localize(key)
 
     override fun setLocale(localeTag: String): OlloIslandUiState =
         dispatch(FfiAction.SetLocale(localeTag.toFfiLocale()))
 
-    override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState {
-        if (hudExpiresAtMs?.let { nowMs >= it } == true) hudExpiresAtMs = null
-        return dispatch(FfiAction.Tick(dtMs, nowMs.toULong()))
-    }
+    override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState =
+        dispatch(FfiAction.Tick(dtMs, nowMs.toULong()))
 
     override fun close() = handle.close()
 
-    private fun dispatch(action: FfiAction): OlloIslandUiState = mapSnapshot(handle.dispatch(action))
-
-    private fun mapSnapshot(snapshot: FfiSnapshot): OlloIslandUiState =
-        snapshot.toUiState().copy(nextTickAtMs = hudExpiresAtMs)
+    private fun dispatch(action: FfiAction): OlloIslandUiState = handle.dispatch(action).toUiState()
 }
 
 internal fun FfiSnapshot.toUiState(): OlloIslandUiState = OlloIslandUiState(
@@ -48,7 +55,19 @@ internal fun FfiSnapshot.toUiState(): OlloIslandUiState = OlloIslandUiState(
     heightDp = heightDp,
     cornerRadiusDp = cornerRadiusDp,
     summaryText = activeSummary,
-    isExpanded = shellMode == FfiShellMode.EXPANDED,
+    shellMode = shellMode,
     isAnimating = isAnimating,
     localeTag = locale.tag,
+    contentOpacity = contentOpacity,
+    nextTickAtMs = nextExpiryMs?.toLong(),
+    activeSlotKey = activeSlotKey,
+    slotKind = slotKind,
+    hudPercent = hudPercent,
+    privacyMicActive = privacyMicActive,
+    privacyCamActive = privacyCamActive,
+    activeTab = activeTab,
+    pomodoroRemainingSecs = pomodoroRemainingSecs,
+    pomodoroRunning = pomodoroRunning,
+    shelfCount = shelfCount,
+    mascot = mascot,
 )

@@ -1,5 +1,2 @@
 [crates.ollo_ffi.bindings.kotlin]
 android = true
-
-[crates.ollo_ffi.bindings.kotlin.rename]
-"FfiError.InitFailed.message" = "detail"

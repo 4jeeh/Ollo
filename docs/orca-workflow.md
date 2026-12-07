@@ -1,8 +1,8 @@
 # Ollo Orca Multi-Agent Workflow SOP
 
 This repository is operated using a structured multi-model workflow in Orca:
-- **Gemini 4 Neon (~80% Orchestration):** Owns planning, token changes, `ollo-core` contract merges, worktree coordination, code review, and Merge Gate enforcement.
-- **GPT-6.2 Sol (Parallel Workers, max 2 worktrees):** Implements well-scoped features in isolated git worktrees (`sol-a`, `sol-b`).
+- **Gemini 4 Neon (~80% Orchestration):** Owns planning, token changes, `ollo-core` contract merges, worktree coordination, code review, Merge Gate enforcement, and **Fallback #3 / Finisher** takeover whenever a worker track is already >70% complete or stalls near finishing.
+- **GPT-6.2 Sol (Parallel Workers, max 2 worktrees):** Primary worker (`openai/gpt-6.2-sol`, `variant: xhigh`) implementing well-scoped features in isolated git worktrees (`sol-a`, `sol-b`). If `gpt-6.2-sol` hits usage limits mid-track, switch cleanly in the same child worktree via the fallback ladder in `.agents/tooling/README.md`: **#1** `opencode/deepseek-v4.1-flash-free` (`variant: high`, Rust & Kotlin) -> **#2** `opencode/mimo-v2.6-flash-free` (no effort/thinking; fast, 1M context for multi-file reads / Android UI) -> **#3 / Finisher** `Gemini 4 Neon` (or optional last-resort `opencode/big-pickle`).
 - **Gemini 4 Carbon & GPT-6.2 Astra (~20% Escalation):** Reserved for Phase 0 GPU/overlay architecture spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
 
 ---

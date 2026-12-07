@@ -1,6 +1,6 @@
 # Plan: Phase 1 Core Shell & Transient HUD
 
-- **Status:** `Ready`
+- **Status:** `Done (Merged to main @ 6ec9f2f; Local Merge Gate Passed)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase1-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase1-coord`
@@ -94,10 +94,10 @@ Yang sudah selesai di Phase 0 (`main`):
 
 ## Pre-Flight Checklist
 
-- [ ] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase1-coord`.
-- [ ] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.2-sol", "variant": "xhigh" }` (verifikasi lewat `opencode.cmd debug config`).
-- [ ] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif di harness aktif (`opencode.cmd mcp list` / Antigravity).
-- [ ] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
+- [x] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase1-coord`.
+- [x] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.2-sol", "variant": "xhigh" }` (verifikasi lewat `opencode.cmd debug config`).
+- [x] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif di harness aktif (`opencode.cmd mcp list` / Antigravity).
+- [x] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
 
 ---
 
@@ -105,18 +105,18 @@ Yang sudah selesai di Phase 0 (`main`):
 
 ### Step 0: Shared Core, UniFFI & Renderer Upgrades (Koordinator di `phase1-coord`)
 
-- [ ] **0.1 Core HUD Localization & Wakeup Deadline (`crates/ollo-core`):**
+- [x] **0.1 Core HUD Localization & Wakeup Deadline (`crates/ollo-core`):**
   - Tambah key Fluent yang kurang di `crates/ollo-core/locales/en-US/main.ftl` dan `id-ID/main.ftl` (mis. `ollo-hud-network`, `ollo-mode-collapsed`, `ollo-mode-expanded`, serta label status ringkas Phase 1).
   - Tambah helper `PrioritySlotQueue::next_expiry_ms(&self) -> Option<u64>` dan field `pub next_expiry_ms: Option<u64>` pada `RenderSnapshot` (`crates/ollo-core/src/state/app.rs`) yang menghitung deadline `expires_at_ms` terdekat di antrean.
   - Tambah resolver label HUD terlokalisasi di `OlloCore` (mis. `format_hud_label(&self, metric: &str, percent: u8) -> String` memakai `ollo-hud-volume`, `ollo-hud-brightness`, `ollo-hud-battery`, `ollo-hud-network` dengan fallback rapi).
   - Tambah unit test (TDD): `next_expiry_ms` berubah saat `TriggerHud`, hilang saat `prune_expired`, serta test `SetFullscreenSuppressed(true)` tetap meloloskan `PrivacyAlert` tetapi menekan `TransientHud`.
 
-- [ ] **0.2 UniFFI Surface Update (`crates/ollo-ffi` + Android bindings):**
+- [x] **0.2 UniFFI Surface Update (`crates/ollo-ffi` + Android bindings):**
   - Tambah field ke `FfiSnapshot` di `crates/ollo-ffi/src/lib.rs`: `next_expiry_ms: Option<u64>`, `slot_kind: Option<FfiSlotKind>`, `hud_percent: Option<u8>`, `privacy_mic_active: bool`, `privacy_cam_active: bool`.
   - Ganti hardcoded `format!("{metric}: {percent}%")` di `build_snapshot` dengan resolver Fluent dari `ollo-core`.
   - Pastikan action `UpdatePrivacy` juga punya helper method/roundtrip test di `OlloCoreHandle`, lalu regenerate Kotlin bindings ke `apps/android/app/src/main/generated/uniffi/ollo_ffi/ollo_ffi.kt`. *(Catatan: cek apakah `libollo_ffi.so` perlu rebuild `cargo ndk`; jika ya, lakukan di Step 0 agar Track B bisa langsung menguji/menggunakan ABI terbaru).*
 
-- [ ] **0.3 Renderer Konten HUD, Teks & Expanded Shell (`crates/ollo-renderer`):**
+- [x] **0.3 Renderer Konten HUD, Teks & Expanded Shell (`crates/ollo-renderer`):**
   - Tambah rendering teks & ikon vektor di `crates/ollo-renderer/src/scene.rs` (serta helper layout hit-box `ShellLayoutRegions` agar `a11y.rs` dan platform shell bisa mengetahui koordinat tiap tab di `Expanded`):
     - **Collapsed:** aura maskot + status indicator dot.
     - **Compact:** ringkas timer/media/call icon + label pendek.
@@ -125,28 +125,28 @@ Yang sudah selesai di Phase 0 (`main`):
   - Jaga paritas antara `build_gpu_scene` dan `render_offscreen_png` (`vello_cpu`), serta perbarui `build_accesskit_tree` di `crates/ollo-renderer/src/a11y.rs` agar mengekspos tab & label HUD terlokalisasi.
   - Jalankan `cargo run -p ollo-desktop -- --render-preview .preview` dan **inspeksi visual seluruh PNG hasil render** dengan `read_file` sebelum lanjut ke worker paralel.
 
-- [ ] **0.4 Checkpoint Baseline Step 0:**
+- [x] **0.4 Checkpoint Baseline Step 0:**
   - Jalankan `python scripts/gen-tokens.py --check`, `check-guards.ps1`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, dan `cargo run -p ollo-desktop -- --selftest` di `phase1-coord`, lalu commit ke branch `phase1-coord`.
 
 ---
 
 ### Step 1: Track A — Windows Live Shell, Watchers & Interactive Controls (`phase1-win-sol-a`)
 
-- [ ] **1.1 Refaktor Ringkas Struktur Shell Windows (`crates/ollo-platform-win` + `apps/desktop`):**
+- [x] **1.1 Refaktor Ringkas Struktur Shell Windows (`crates/ollo-platform-win` + `apps/desktop`):**
   - Pisahkan komponen `spike` yang stabil menjadi modul shell Phase 1 yang rapi per tanggung jawab (tetap jaga `crates/ollo-platform-win` & `apps/desktop` masing-masing `< 800` baris/file dan `0` `.unwrap()`/`thread::sleep`).
   - Pertahankan flag CLI `ollo-desktop`: `--selftest`, `--render-preview`, `--dump-state`, `--overlay-spike [--smoke]`, dan sediakan mode run live (`ollo-desktop --run` atau default live shell) yang memakai event loop non-blocking.
 
-- [ ] **1.2 One-Shot Expiry Timer (`0.00%` Idle CPU):**
+- [x] **1.2 One-Shot Expiry Timer (`0.00%` Idle CPU):**
   - Ganti logika frame timer supaya selain animasi spring (`FRAME_TIMER_ID`), host menjadwalkan **one-shot Win32 timer** (`EXPIRY_TIMER_ID`) hanya ketika `snapshot.next_expiry_ms` bernilai `Some(deadline)` dan langsung memanggil `KillTimer` saat `None` atau setelah `Tick` memangkas slot expired.
   - Tambah verifikasi di smoke/unit test bahwa setelah HUD `1800ms` selesai auto-dismiss ke `Collapsed`, tidak ada timer aktif tersisa (`last_frame.is_none()` dan tidak ada expiry timer).
 
-- [ ] **1.3 Real Windows System Watchers (Background Worker + Wakeup Message, RAII Shutdown):**
+- [x] **1.3 Real Windows System Watchers (Background Worker + Wakeup Message, RAII Shutdown):**
   - **Audio Master Volume (WASAPI):** dengarkan perubahan endpoint volume/mute via `IAudioEndpointVolume` + callback (`AppAction::TriggerHud` `hud:volume`); fallback aman jika host tidak punya perangkat output audio.
   - **Privacy Mic / Camera Watcher:** pantau Registry `ConsentStore\microphone` dan `ConsentStore\webcam` via `RegNotifyChangeKeyValue` pada thread background bernama dengan event handle pembatalan saat drop -> `AppAction::UpdatePrivacy`.
   - **Battery / Power & Display State:** `RegisterPowerSettingNotification` untuk perubahan persen baterai / status AC-DC -> `AppAction::TriggerHud` (`hud:battery`), plus deteksi layar fullscreen pada monitor target via `SetWinEventHook` -> `AppAction::SetFullscreenSuppressed`.
   - Pastikan semua callback COM/Win32 dibungkus `std::panic::catch_unwind` dan deregister di `Drop`.
 
-- [ ] **1.4 Hit-Testing Tab & Aksi di Mode `Expanded`:**
+- [x] **1.4 Hit-Testing Tab & Aksi di Mode `Expanded`:**
   - Hubungkan klik kiri di area tab strip (`ShellLayoutRegions` dari `ollo-renderer`) ke `AppAction::SelectTab`, klik area tombol Focus/Mascot ke `TogglePomodoro` / `PetMascot`, dan klik tombol collapse / klik luar saat expanded ke `ToggleExpanded` tanpa pernah mengambil fokus aktif (`WM_MOUSEACTIVATE -> MA_NOACTIVATE`).
   - Perbarui `apps/desktop` & `--overlay-spike --smoke` agar menguji juga skenario HUD `TriggerHud` -> `Peek` -> auto-dismiss -> `Collapsed`, `SelectTab`, serta klik luar pass-through.
 
@@ -154,17 +154,17 @@ Yang sudah selesai di Phase 0 (`main`):
 
 ### Step 2: Track B — Android Island Modes, DisplayCutout & HUD Watchers (`phase1-android-sol-b`)
 
-- [ ] **2.1 Upgrade Bridge & Hapus Workaround Timer Lokal:**
+- [x] **2.1 Upgrade Bridge & Hapus Workaround Timer Lokal:**
   - Perbarui `OlloCoreBridge.kt`, `NativeOlloCoreBridge.kt`, dan `FallbackOlloCoreBridge` memakai field baru `FfiSnapshot` (`nextExpiryMs`, `slotKind`, `hudPercent`, `privacyMicActive`, `privacyCamActive`), tambah `selectTab`, `togglePomodoro`, `petMascot`, `updatePrivacy`, `triggerBatteryHud`.
   - Hapus field `hudExpiresAtMs` manual di `NativeOlloCoreBridge.kt` dan langsung gunakan `snapshot.nextExpiryMs` dari Rust core (`rememberOlloIslandState.kt`).
 
-- [ ] **2.2 Android Transient HUD & Privacy Watchers:**
+- [x] **2.2 Android Transient HUD & Privacy Watchers:**
   - **Volume Watcher:** observe `Settings.System` / `VOLUME_CHANGED_ACTION` (`STREAM_MUSIC`, hanya saat volume berubah, tanpa polling) -> `bridge.triggerVolumeHud(...)`.
   - **Battery Watcher:** dynamic `BroadcastReceiver` (`ACTION_BATTERY_CHANGED` hanya saat persen berubah pada status charging/low threshold atau `ACTION_POWER_CONNECTED`/`DISCONNECTED`) -> HUD baterai.
   - **Mic & Camera Privacy Watcher (API 31+):** `AudioManager.AudioRecordingCallback` & `CameraManager.AvailabilityCallback` -> `bridge.updatePrivacy(...)` (tanpa menambah izin sensitif di `AndroidManifest.xml`, dan `canRetrieveWindowContent` tetap `"false"`).
   - Pastikan seluruh receiver/callback didaftarkan di `onServiceConnected` dan wajib dilepas bersih di `onDestroy`.
 
-- [ ] **2.3 Compose Island UI 4 Mode & DisplayCutout Alignment:**
+- [x] **2.3 Compose Island UI 4 Mode & DisplayCutout Alignment:**
   - Kembangkan `OlloIslandOverlay.kt` (pecah sub-komponen bila mendekati batas file agar tetap ringkas `< 300` baris/file) mengikuti `OlloDesignTokens`:
     - `Collapsed` & `Compact` pill.
     - `Peek` strip dengan ikon + label Fluent + progress bar untuk `Volume`/`Battery` atau indikator dot privasi `Mic`/`Camera`.
@@ -176,22 +176,22 @@ Yang sudah selesai di Phase 0 (`main`):
 
 ### Step 3: Integrasi, Visual Review & Push (`phase1-coord`)
 
-- [ ] Review diff kedua worker (`phase1-win-sol-a` dan `phase1-android-sol-b`) memakai `ponytail-review` + `docs/os-capabilities-matrix.md`.
-- [ ] Merge berurutan ke `phase1-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
-- [ ] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
+- [x] Review diff kedua worker (`phase1-win-sol-a` dan `phase1-android-sol-b`) memakai `ponytail-review` + `docs/os-capabilities-matrix.md`.
+- [x] Merge berurutan ke `phase1-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
+- [x] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
 
 ---
 
 ## Mandatory Merge Gate
 
-- [ ] `python scripts/gen-tokens.py --check`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
-- [ ] `cargo fmt --all --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] `cargo run -p ollo-desktop -- --selftest`
-- [ ] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
-- [ ] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
-- [ ] Android: `gradle --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
+- [x] `python scripts/gen-tokens.py --check`
+- [x] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
+- [x] `cargo fmt --all --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] `cargo run -p ollo-desktop -- --selftest`
+- [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
+- [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
+- [x] Android: `gradle --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
 - [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
-- [ ] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`
+- [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

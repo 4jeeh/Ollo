@@ -2,8 +2,8 @@
 
 This repository is operated using a structured multi-model workflow in Orca:
 - **Gemini 4 Neon (~80% Orchestration):** Owns planning, token changes, `ollo-core` contract merges, worktree coordination, code review, Merge Gate enforcement, and **Fallback #3 / Finisher** takeover whenever a worker track is already >70% complete or stalls near finishing.
-- **GPT-6.2 Sol (Parallel Workers, max 2 worktrees):** Primary worker (`openai/gpt-6.2-sol`, `variant: xhigh`) implementing well-scoped features in isolated git worktrees (`sol-a`, `sol-b`). If `gpt-6.2-sol` hits usage limits mid-track, switch cleanly in the same child worktree via the fallback ladder in `.agents/tooling/README.md`: **#1** `vikey/anthropic/claude-opus-5.5` (Vikey Claude only, no history trimming; backup `vikey/anthropic/claude-sonnet-5.5`) -> **#2 (if Vikey balance is empty/`402`)** `opencode/deepseek-v4.1-flash-free` (`variant: high`, Rust & Kotlin) -> `opencode/mimo-v2.6-flash-free` (no effort/thinking; fast, 1M context for multi-file reads / Android UI) -> **#3 / Finisher** `Gemini 4 Neon` (or optional last-resort `opencode/big-pickle`).
-- **Gemini 4 Carbon & GPT-6.2 Astra (~20% Escalation):** Reserved for Phase 0 GPU/overlay architecture spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
+- **GPT-6.3 Astra Fast (Parallel Workers, max 2 worktrees):** Primary worker (`openai/gpt-6.3-astra-fast`, `variant: xhigh` via OpenCode on ChatGPT Business Standard seat) implementing well-scoped features in isolated git worktrees (`astra-a`/`sol-a`, `astra-b`/`sol-b`). If OpenAI hits usage limits mid-track, switch cleanly in the same child worktree via the fallback ladder in `.agents/tooling/README.md`: **#1** `vikey/anthropic/claude-opus-5.5` (Vikey Claude only, no history trimming; backup `vikey/anthropic/claude-sonnet-5.5`) -> **#2 (if Vikey balance is empty/`402`)** NVIDIA NIM Free (`nvidia/nvidia/nemotron-3-ultra-550b-a55b` for Rust & heavy reasoning -> `nvidia/minimaxai/minimax-m3.1-flash` / `nvidia/z-ai/glm-5.3-flash` for Kotlin/UI/tool calls), then OpenCode Free if NVIDIA hits ~40 RPM (`opencode/deepseek-v4.1-flash-free` -> `opencode/mimo-v2.6-flash-free` -> `opencode/big-pickle`) -> **#3 / Finisher** `Gemini 4 Neon`.
+- **Gemini 4 Carbon & GPT-6.3 Astra (`max`) (~20% Escalation):** Reserved for OS/GPU architecture spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
 
 ---
 
@@ -42,12 +42,12 @@ This repository is operated using a structured multi-model workflow in Orca:
 
 ## 3. Worker Task Brief Template
 
-Copy and fill out every field before dispatching a `GPT-6.2 Sol` worker:
+Copy and fill out every field before dispatching a parallel worker:
 
 ```markdown
 ### Task Brief: <Short Feature Name>
 - **Worktree / Branch:** `<worktree-name>` (`feat/<slug>`)
-- **Owner Role:** GPT-6.2 Sol (or Carbon/Astra for escalation)
+- **Owner Role:** GPT-6.3 Astra Fast `xhigh` (or Carbon / `gpt-6.3-astra` `max` for escalation)
 - **Phase / Milestone:** Phase <N>
 
 #### 1. Objective

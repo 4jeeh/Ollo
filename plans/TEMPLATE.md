@@ -9,25 +9,25 @@
 - **Nama Worktree / Tab Chat Koordinator:** `<misal: phase2-coord>` (buat dari `main`)
 - **Pilih Model Koordinator di Chat UI:** `Gemini 4 Neon` (`xhigh`) *(ganti `Gemini 4 Carbon` hanya bila fase butuh arsitektur lintas-OS/spike GPU/audit pra-rilis)*
 - **Worker Otomatis yang Dipanggil:**
-  - Track A: `<phase>-<scope>-a` -> `--agent opencode` (`openai/gpt-6.2-sol`, `xhigh` dari `~/.config/opencode/opencode.json`)
-  - Track B: `<phase>-<scope>-b` -> `--agent opencode` (`openai/gpt-6.2-sol`, `xhigh` dari `~/.config/opencode/opencode.json`)
-  - **Urutan Fallback jika `gpt-6.2-sol` limit:** `vikey/anthropic/claude-opus-5.5` *(Vikey Claude tanpa pemangkasan; cadangan `vikey/anthropic/claude-sonnet-5.5`)* -> jika saldo Vikey habis: `opencode/deepseek-v4.1-flash-free` (`variant: high`, Rust & Kotlin) -> `opencode/mimo-v2.6-flash-free` (tanpa effort/thinking, cepat, 1M context, baca banyak file / UI Android) -> Finisher `Gemini 4 Neon` bila progres sudah `>70%` / masih mentok (opsional terakhir di OpenCode: `opencode/big-pickle`).
+  - Track A: `<phase>-<scope>-a` -> `--agent opencode` (`openai/gpt-6.3-astra-fast`, `xhigh` dari `~/.config/opencode/opencode.json`)
+  - Track B: `<phase>-<scope>-b` -> `--agent opencode` (`openai/gpt-6.3-astra-fast`, `xhigh` dari `~/.config/opencode/opencode.json`)
+  - **Urutan Fallback jika ChatGPT Business limit:** `vikey/anthropic/claude-opus-5.5` *(Vikey Claude tanpa pemangkasan; cadangan `vikey/anthropic/claude-sonnet-5.5`)* -> jika saldo Vikey habis: NVIDIA NIM Free (`nvidia/nvidia/nemotron-3-ultra-550b-a55b` untuk Rust/logika berat -> `nvidia/minimaxai/minimax-m3.1-flash` / `nvidia/z-ai/glm-5.3-flash` untuk UI/Android/tool-call cepat) -> OpenCode Free bila NVIDIA kena limit (`opencode/deepseek-v4.1-flash-free` -> `opencode/mimo-v2.6-flash-free` -> `opencode/big-pickle`) -> Finisher `Gemini 4 Neon` bila progres sudah `>70%`.
 - **Prompt Awal:** `Terapkan @plans/<nama-file>.md`
 
 ---
 
 ## Worker Assignments (Eksekutor & Model per Track)
 
-> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `--agent opencode`** (tanpa `--model`/`--effort` saat `worker-start`, agar Orca membuat `--worktree new-child` dalam 1 langkah dan memakai default `~/.config/opencode/opencode.json`: `openai/gpt-6.2-sol` + `variant: "xhigh"`).
-> Fallback limit `gpt-6.2-sol` (lihat `.agents/tooling/README.md`): `#1` `vikey/anthropic/claude-opus-5.5` (Vikey Claude tanpa pemangkasan; cadangan `vikey/anthropic/claude-sonnet-5.5`) -> `#2` bila saldo Vikey habis: `opencode/deepseek-v4.1-flash-free` (`variant: "high"`, Rust & Kotlin) -> `opencode/mimo-v2.6-flash-free` (tanpa effort/thinking, cepat, 1M context untuk baca banyak file / UI Android) -> `#3 / Finisher` ambil alih langsung oleh Koordinator `Gemini 4 Neon` bila progres sudah `>70%` / masih mentok sampai Merge Gate & merge ke `main` (cadangan opsional terakhir di OpenCode: `opencode/big-pickle`).
-> Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator untuk arsitektur lintas-OS/spike GPU/review audit pra-rilis, dan **`--agent opencode --model openai/gpt-6.2-astra`** (atau `vikey/anthropic/claude-opus-5.5` bila ChatGPT Plus limit; 2 langkah: `orca worktree create` dulu lalu `worker-start --worktree "path:<path>"` tanpa `--effort`, atau lewat tab Chat `OpenCode`) untuk bug compositor/DX12/Wayland/`NSPanel`/JNI sulit atau saat CWE Security Audit (`docs/orca-workflow.md`).
-> *(Catatan: gunakan `--agent codex --model gpt-6.2-sol --effort xhigh` hanya bila `codex` CLI sedang login ke akun ChatGPT Plus.)*
+> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `--agent opencode`** (tanpa `--model`/`--effort` saat `worker-start`, agar Orca membuat `--worktree new-child` dalam 1 langkah dan memakai default `~/.config/opencode/opencode.json`: `openai/gpt-6.3-astra-fast` + `variant: "xhigh"` — promo `1.5x` Business tanpa penalti kuota sampai 31 Des 2026 & kuota 3x lipat).
+> Fallback limit OpenAI (lihat `.agents/tooling/README.md`): `#1` `vikey/anthropic/claude-opus-5.5` (Vikey Claude tanpa pemangkasan; cadangan `vikey/anthropic/claude-sonnet-5.5`) -> `#2` bila saldo Vikey habis: NVIDIA NIM Free (`nvidia/nvidia/nemotron-3-ultra-550b-a55b` untuk Rust/reasoning -> `nvidia/minimaxai/minimax-m3.1-flash` / `nvidia/z-ai/glm-5.3-flash` untuk Kotlin/UI cepat; hindari `kimi-k3.1-pro` kecuali darurat) -> OpenCode Free bila NVIDIA kena ~40 RPM (`opencode/deepseek-v4.1-flash-free` `high` -> `opencode/mimo-v2.6-flash-free` -> `opencode/big-pickle`) -> `#3 / Finisher` ambil alih langsung oleh Koordinator `Gemini 4 Neon` bila progres sudah `>70%` / masih mentok sampai Merge Gate & merge ke `main`.
+> Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator untuk arsitektur lintas-OS/spike GPU/review audit pra-rilis, dan **`openai/gpt-6.3-astra` dengan `variant: "max"`** (via Chat ACP `OpenCode` -> `Max`, `opencode.json`, atau `--model openai/gpt-6.3-astra` 2-step; atau `vikey/anthropic/claude-opus-5.5` bila ChatGPT limit) untuk bug compositor/DX12/Wayland/`NSPanel`/JNI sulit atau saat CWE Security Audit (`docs/orca-workflow.md`).
+> *(Catatan: PATH `codex` CLI masih `0.174.0` yang menolak `gpt-6.3-astra`; tetap pakai `--agent opencode` di Orca kecuali PATH `codex` diperbarui ke `>=0.177.1`.)*
 
 | Scope / Track | Role | `--agent` | `--model` | `--effort` | Worktree Name (`new-child`) | Tujuan Utama |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (`Carbon` jika spike/audit) | `xhigh` | *(coord worktree)* | Shared contracts, dispatch, review, Merge Gate |
-| **Track A** | Worker A (`sol-a`) | `opencode` | `config default` (`openai/gpt-6.2-sol`, atau `--model openai/gpt-6.2-astra` 2-step jika spike/audit) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
-| **Track B** | Worker B (`sol-b`) | `opencode` | `config default` (`openai/gpt-6.2-sol`) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
+| **Track A** | Worker A | `opencode` | `config default` (`openai/gpt-6.3-astra-fast`, atau `--model openai/gpt-6.3-astra` + `max` jika spike/audit) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-a` | `<ringkasan tugas Track A>` |
+| **Track B** | Worker B | `opencode` | `config default` (`openai/gpt-6.3-astra-fast`) | `config variant: xhigh` *(omit CLI `--effort`)* | `<phase>-<scope>-b` | `<ringkasan tugas Track B>` |
 
 ---
 
@@ -61,7 +61,7 @@
 ## Pre-Flight Checklist
 
 - [ ] Working tree bersih dan `main` lulus `check-guards` + `cargo test --workspace`
-- [ ] `~/.config/opencode/opencode.json` tetap mengunci `"model": { "providerID": "openai", "model": "gpt-6.2-sol", "variant": "xhigh" }` sebelum dispatch worker `--agent opencode`
+- [ ] `~/.config/opencode/opencode.json` tetap mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` sebelum dispatch worker `--agent opencode` (ubah ke non-fast `gpt-6.3-astra` setelah promo 31 Des 2026 jika perlu)
 - [ ] Semua MCP wajib di tabel Tooling Requirements terverifikasi aktif di harness yang dipakai (`opencode.cmd mcp list` / Antigravity)
 - [ ] Skill relevan sudah dibaca sebelum menulis kode
 

@@ -1,6 +1,6 @@
 # Ollo Agent & Contributor Rules (`AGENTS.md`)
 
-Rules in this file apply to all contributors and Orca agents (Gemini 4 Neon, GPT-6.2 Sol, Gemini 4 Carbon, GPT-6.2 Astra) working in `Ollo`.
+Rules in this file apply to all contributors and Orca agents (`Gemini 4 Neon`, `GPT-6.3 Astra` / `Sol`, `Gemini 4 Carbon`) working in `Ollo`.
 
 ## 1. Architecture Boundaries (4-OS Discipline)
 
@@ -45,11 +45,11 @@ Rules in this file apply to all contributors and Orca agents (Gemini 4 Neon, GPT
 ## 3. Parallel Worktree Rules (Orca Multi-Model Setup)
 
 - **Orchestrator:** Gemini 4 Neon (daily planning, contract ownership, integration, merge gate).
-- **Parallel Workers:** At most **2 concurrent GPT-6.2 Sol worktrees** (`sol-a`, `sol-b`).
-- **Disjoint Ownership:** Two Sol workers must never edit the same crate or directory in parallel.
-  - Good split: `sol-a` -> `crates/ollo-platform-win` while `sol-b` -> `apps/android`.
+- **Parallel Workers:** At most **2 concurrent worker worktrees** (`astra-a`/`sol-a`, `astra-b`/`sol-b`, default `openai/gpt-6.3-astra-fast` via OpenCode).
+- **Disjoint Ownership:** Two parallel workers must never edit the same crate or directory simultaneously.
+  - Good split: `worker-a` -> `crates/ollo-platform-win` while `worker-b` -> `apps/android`.
   - Shared contracts (`tokens/`, `crates/ollo-core/src/state/`, `crates/ollo-ffi/src/lib.rs`, `AGENTS.md`) are owned sequentially by Neon (or one designated PR merged before the next starts).
-- **Escalation Path:** Gemini 4 Carbon & GPT-6.2 Astra handle Phase 0 OS/GPU spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
+- **Escalation Path:** Gemini 4 Carbon & GPT-6.3 Astra (`max` effort) handle OS/GPU spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
 
 ## 4. Mandatory Merge Gate
 

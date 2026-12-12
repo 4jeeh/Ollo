@@ -7,8 +7,18 @@ import dev.ollo.app.overlay.CutoutInsetsPx
 import dev.ollo.app.overlay.overlayBoundsPx
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiShellMode
 
 class OverlayBoundsTest {
+    @Test
+    fun compactCallWindowFitsTheMuteTarget() {
+        val compact = OlloIslandUiState(shellMode = FfiShellMode.COMPACT, heightDp = Geometry.COMPACT_HEIGHT_DP)
+        val call = compact.copy(call = FfiCallState("Ada", 1u, false))
+        assertEquals(Geometry.MIN_TOUCH_TARGET_DP.toInt(), overlayBoundsPx(call, 1f).height)
+        assertEquals(Geometry.COMPACT_HEIGHT_DP.toInt(), overlayBoundsPx(compact, 1f).height)
+    }
+
     @Test
     fun floatingMarginOffsetsTheWindowWithoutEnlargingTheTouchableArea() {
         val collapsed = OlloIslandUiState()

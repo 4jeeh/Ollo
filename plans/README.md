@@ -18,3 +18,4 @@ Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL
 | [TEMPLATE.md](TEMPLATE.md) | Template | Cetakan standar untuk membuat plan baru (`phase-1.md`, fitur, refactor) |
 | [phase-0.md](phase-0.md) | Selesai (CI Hijau) | Pembuktian overlay transparan non-focus-stealing Win32 DComp + Android UniFFI & macOS/Linux CI |
 | [phase-1.md](phase-1.md) | Selesai (CI Hijau) | Core shell 4 mode (`Collapsed`–`Expanded`), renderer HUD/tab, & system watchers Windows/Android |
+| [phase-2.md](phase-2.md) | Siap Dijalankan | Media controls (SMTC / MediaSession), LRCLIB live lyrics, 6-band loopback visualizer, & Call/Meeting mode |

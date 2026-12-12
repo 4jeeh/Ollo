@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import dev.ollo.app.bridge.OlloCoreBridge
 import dev.ollo.app.bridge.createOlloCoreBridge
 import dev.ollo.app.generated.OlloDesignTokens
+import dev.ollo.app.overlay.OlloAccessibilityService
 import dev.ollo.app.ui.OlloIslandHost
 import dev.ollo.app.ui.rememberOlloIslandState
 
@@ -33,7 +36,7 @@ class MainActivity : ComponentActivity() {
         bridge = createOlloCoreBridge(resources.configuration.locales[0].toLanguageTag())
 
         setContent {
-            val uiState = rememberOlloIslandState(bridge)
+            val uiState = if (OlloAccessibilityService.overlayVisible) null else rememberOlloIslandState(bridge)
 
             Column(
                 modifier = Modifier
@@ -43,11 +46,11 @@ class MainActivity : ComponentActivity() {
                     .padding(OlloDesignTokens.Spacing.LG_DP.dp),
                 verticalArrangement = Arrangement.spacedBy(OlloDesignTokens.Spacing.SM_DP.dp),
             ) {
-                OlloIslandHost(
+                if (uiState != null) OlloIslandHost(
                     bridge = bridge,
                     state = uiState,
                     modifier = Modifier.padding(top = OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP.dp),
-                )
+                ) else Spacer(Modifier.height(OlloDesignTokens.Geometry.MIN_TOUCH_TARGET_DP.dp))
                 Text(
                     text = "Ollo Android Host (API 31+)",
                     color = Color(OlloDesignTokens.Colors.TEXT_PRIMARY),
@@ -63,7 +66,7 @@ class MainActivity : ComponentActivity() {
                 }) {
                     Text("Enable Media & Notification Listener")
                 }
-                Button(onClick = {
+                if (uiState != null) Button(onClick = {
                     uiState.value = bridge.triggerVolumeHud(74, SystemClock.uptimeMillis())
                 }) {
                     Text("Preview Volume Peek")

@@ -34,6 +34,10 @@ import dev.ollo.app.watchers.IslandWatchers
  * Screen window content retrieval remains disabled (`canRetrieveWindowContent="false"`).
  */
 class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedStateRegistryOwner {
+    internal companion object {
+        var overlayVisible by mutableStateOf(false)
+            private set
+    }
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -111,6 +115,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
         wm.addView(view, params)
         windowManager = wm
         overlayView = view
+        overlayVisible = true
         watchers = IslandWatchers(this, bridge) { state.value = it }.also { it.start() }
     }
 
@@ -142,6 +147,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     }
 
     private fun removeOverlay() {
+        overlayVisible = false
         try {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         } finally {

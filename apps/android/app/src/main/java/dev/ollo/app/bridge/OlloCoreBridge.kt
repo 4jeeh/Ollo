@@ -4,6 +4,10 @@ import dev.ollo.app.generated.OlloDesignTokens
 import java.util.logging.Level
 import java.util.logging.Logger
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiMediaCommand
+import uniffi.ollo_ffi.FfiMediaInput
+import uniffi.ollo_ffi.FfiMediaState
 import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
@@ -29,6 +33,9 @@ data class OlloIslandUiState(
     val privacyMicActive: Boolean = false,
     val privacyCamActive: Boolean = false,
     val activeTab: FfiActiveTab = FfiActiveTab.MEDIA,
+    val media: FfiMediaState? = null,
+    val call: FfiCallState? = null,
+    val notificationAccessGranted: Boolean = true,
     val pomodoroRemainingSecs: UInt = 0u,
     val pomodoroRunning: Boolean = false,
     val shelfCount: UInt = 0u,
@@ -37,6 +44,10 @@ data class OlloIslandUiState(
     ),
 ) {
     val isExpanded: Boolean get() = shellMode == FfiShellMode.EXPANDED
+    val touchHeightDp: Float get() =
+        if (shellMode == FfiShellMode.COMPACT && call != null)
+            heightDp.coerceAtLeast(OlloDesignTokens.Geometry.MIN_TOUCH_TARGET_DP)
+        else heightDp
 }
 
 interface OlloCoreBridge : AutoCloseable {
@@ -45,6 +56,11 @@ interface OlloCoreBridge : AutoCloseable {
     fun selectTab(tab: FfiActiveTab): OlloIslandUiState
     fun togglePomodoro(): OlloIslandUiState
     fun petMascot(): OlloIslandUiState
+    fun updateMedia(nowMs: Long, media: FfiMediaInput?): OlloIslandUiState
+    fun requestMediaCommand(command: FfiMediaCommand): OlloIslandUiState
+    fun takeMediaCommands(): List<FfiMediaCommand>
+    fun updateCall(nowMs: Long, call: FfiCallState?): OlloIslandUiState
+    fun toggleCallMute(): OlloIslandUiState
     fun updatePrivacy(nowMs: Long, micActive: Boolean, camActive: Boolean, appName: String?): OlloIslandUiState
     fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState
     fun triggerBatteryHud(percent: Int, nowMs: Long): OlloIslandUiState

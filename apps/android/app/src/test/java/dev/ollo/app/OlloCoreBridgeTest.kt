@@ -11,6 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiMediaState
 import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
@@ -101,8 +103,8 @@ class OlloCoreBridgeTest {
             privacyMicActive = true,
             privacyCamActive = false,
             activeSummary = "Siap",
-            media = null,
-            call = null,
+            media = FfiMediaState("Track", "Artist", "Album", "app", 1u, 20u, true, "Line", List(6) { 0.5f }),
+            call = FfiCallState("Caller", 5u, true),
             mascot = FfiMascotIntent(FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null),
             pomodoroRemainingSecs = 42u,
             pomodoroRunning = true,
@@ -129,6 +131,8 @@ class OlloCoreBridgeTest {
                 pomodoroRunning = true,
                 shelfCount = 3u,
                 mascot = snapshot.mascot,
+                media = snapshot.media,
+                call = snapshot.call,
             ),
             snapshot.toUiState(),
         )

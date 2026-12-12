@@ -1,5 +1,6 @@
 package dev.ollo.app.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,12 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,16 +43,30 @@ import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import dev.ollo.app.generated.OlloDesignTokens.Typography
+import dev.ollo.app.media.OlloNotificationListenerService
 import java.util.Locale
+import kotlinx.coroutines.launch
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 
 @Composable
 internal fun OlloIslandHost(bridge: OlloCoreBridge, state: MutableState<OlloIslandUiState>, modifier: Modifier = Modifier) {
-    val uiState = state.value
+    val source by OlloNotificationListenerService.connected.collectAsState()
+    LaunchedEffect(bridge, source) {
+        val session = source
+        if (session == null) {
+            bridge.updateCall(SystemClock.uptimeMillis(), null)
+            state.value = bridge.updateMedia(SystemClock.uptimeMillis(), null)
+        } else {
+            launch { session.media.collect { state.value = bridge.updateMedia(SystemClock.uptimeMillis(), it) } }
+            launch { session.call.collect { state.value = bridge.updateCall(SystemClock.uptimeMillis(), it) } }
+        }
+    }
+    val uiState = state.value.copy(notificationAccessGranted = source != null)
     val labels = remember(bridge, uiState.localeTag) { mutableMapOf<String, String>() }
     OlloIslandOverlay(
         uiState = uiState,
@@ -59,6 +75,16 @@ internal fun OlloIslandHost(bridge: OlloCoreBridge, state: MutableState<OlloIsla
         onSelectTab = { state.value = bridge.selectTab(it) },
         onTogglePomodoro = { state.value = bridge.togglePomodoro() },
         onPetMascot = { state.value = bridge.petMascot() },
+        onCommand = { command ->
+            state.value = bridge.requestMediaCommand(command)
+            bridge.takeMediaCommands().forEach { source?.execute(it) }
+        },
+        onMute = {
+            val call = state.value.call
+            if (call != null && source?.mute?.invoke(!call.muted) == true && state.value.call?.muted == call.muted) {
+                state.value = bridge.toggleCallMute()
+            }
+        },
         modifier = modifier,
     )
 }
@@ -71,6 +97,8 @@ internal fun OlloIslandOverlay(
     onSelectTab: (FfiActiveTab) -> Unit,
     onTogglePomodoro: () -> Unit,
     onPetMascot: () -> Unit,
+    onCommand: (FfiMediaCommand) -> Unit,
+    onMute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.shellMode == FfiShellMode.HIDDEN) return
@@ -79,7 +107,7 @@ internal fun OlloIslandOverlay(
         Box(
             Modifier
                 .width(uiState.widthDp.dp)
-                .height(uiState.heightDp.dp)
+                .height(uiState.touchHeightDp.dp)
                 .clip(shape)
                 .background(Color(Colors.BG_OBSIDIAN))
                 .border(androidx.compose.ui.unit.Dp.Hairline, Color(Colors.BORDER_SUBTLE), shape),
@@ -88,7 +116,7 @@ internal fun OlloIslandOverlay(
             val content = Modifier.fillMaxSize().graphicsLayer { alpha = uiState.contentOpacity }
             if (uiState.isExpanded) {
                 IslandExpandedContent(
-                    uiState, localize, onToggleExpand, onSelectTab, onTogglePomodoro, onPetMascot, content,
+                    uiState, localize, onToggleExpand, onSelectTab, onTogglePomodoro, onPetMascot, onCommand, onMute, content,
                 )
             } else {
                 val capsule = content.clickable(
@@ -99,7 +127,13 @@ internal fun OlloIslandOverlay(
                 when (uiState.shellMode) {
                     FfiShellMode.COLLAPSED -> CollapsedContent(uiState, localize("ollo-app-name"), capsule)
                     FfiShellMode.PEEK -> IslandPeekContent(uiState, localize, capsule)
-                    else -> CompactContent(uiState, capsule)
+                    else -> when {
+                        uiState.slotKind == FfiSlotKind.CRITICAL_CALL && uiState.call != null ->
+                            IslandCallContent(uiState.call, localize, onMute, capsule)
+                        uiState.slotKind == FfiSlotKind.MEDIA_LIVE && uiState.media != null ->
+                            CompactMedia(uiState.media, capsule)
+                        else -> CompactContent(uiState, capsule)
+                    }
                 }
             }
         }
@@ -132,8 +166,6 @@ private fun CompactContent(state: OlloIslandUiState, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp),
     ) {
         val icon = when (state.slotKind) {
-            FfiSlotKind.MEDIA_LIVE -> Icons.Filled.PlayArrow
-            FfiSlotKind.CRITICAL_CALL -> Icons.Filled.Phone
             FfiSlotKind.FOCUS_TIMER -> Icons.Filled.DateRange
             else -> Icons.Filled.Notifications
         }
@@ -143,17 +175,6 @@ private fun CompactContent(state: OlloIslandUiState, modifier: Modifier) {
             fontSize = Typography.BODY_SP.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         when (state.slotKind) {
-            FfiSlotKind.MEDIA_LIVE -> Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for (height in listOf(Spacing.SM_DP, Spacing.MD_DP, Spacing.XS_DP)) {
-                    Box(
-                        Modifier.width(Spacing.XS_DP.dp).height(height.dp)
-                            .background(Color(Colors.ACCENT_EMERALD), CircleShape),
-                    )
-                }
-            }
             FfiSlotKind.FOCUS_TIMER -> if (state.pomodoroRemainingSecs > 0u) {
                 Text(
                     state.focusTime(), color = Color(Colors.ACCENT_EMERALD), fontSize = Typography.CAPTION_SP.sp,

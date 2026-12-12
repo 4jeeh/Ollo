@@ -3,6 +3,9 @@ package dev.ollo.app.bridge
 import dev.ollo.app.generated.OlloDesignTokens
 import uniffi.ollo_ffi.FfiAction
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiMediaCommand
+import uniffi.ollo_ffi.FfiMediaInput
 import uniffi.ollo_ffi.FfiSnapshot
 import uniffi.ollo_ffi.OlloCoreHandle
 
@@ -16,6 +19,17 @@ internal class NativeOlloCoreBridge(private val handle: OlloCoreHandle) : OlloCo
     override fun togglePomodoro(): OlloIslandUiState = dispatch(FfiAction.TogglePomodoro)
 
     override fun petMascot(): OlloIslandUiState = dispatch(FfiAction.PetMascot)
+
+    override fun updateMedia(nowMs: Long, media: FfiMediaInput?) =
+        handle.updateMedia(nowMs.toULong(), media).toUiState()
+
+    override fun requestMediaCommand(command: FfiMediaCommand) = handle.requestMediaCommand(command).toUiState()
+
+    override fun takeMediaCommands() = handle.takeMediaCommands()
+
+    override fun updateCall(nowMs: Long, call: FfiCallState?) = handle.updateCall(nowMs.toULong(), call).toUiState()
+
+    override fun toggleCallMute() = handle.toggleCallMute().toUiState()
 
     override fun updatePrivacy(nowMs: Long, micActive: Boolean, camActive: Boolean, appName: String?) =
         handle.updatePrivacy(nowMs.toULong(), micActive, camActive, appName).toUiState()
@@ -66,6 +80,8 @@ internal fun FfiSnapshot.toUiState(): OlloIslandUiState = OlloIslandUiState(
     privacyMicActive = privacyMicActive,
     privacyCamActive = privacyCamActive,
     activeTab = activeTab,
+    media = media,
+    call = call,
     pomodoroRemainingSecs = pomodoroRemainingSecs,
     pomodoroRunning = pomodoroRunning,
     shelfCount = shelfCount,

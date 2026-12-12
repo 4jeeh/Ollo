@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,6 +41,7 @@ import dev.ollo.app.generated.OlloDesignTokens.Typography
 import java.text.NumberFormat
 import java.util.Locale
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiSlotKind
 
 @Composable
@@ -52,23 +52,25 @@ internal fun IslandExpandedContent(
     onSelectTab: (FfiActiveTab) -> Unit,
     onTogglePomodoro: () -> Unit,
     onPetMascot: () -> Unit,
+    onCommand: (FfiMediaCommand) -> Unit,
+    onMute: () -> Unit,
     modifier: Modifier,
 ) {
     val collapse = localize("ollo-action-collapse")
+    val withCall = state.call != null
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(Spacing.MD_DP.dp),
-        verticalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(
+            horizontal = Spacing.MD_DP.dp,
+            vertical = if (withCall) Spacing.XS_DP.dp else Spacing.MD_DP.dp,
+        ),
+        verticalArrangement = if (withCall) Arrangement.Top else Arrangement.spacedBy(Spacing.XS_DP.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                localize("ollo-app-name"), Modifier.semantics { heading() },
-                color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.HEADLINE_SP.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            IslandTabs(state, localize, onSelectTab, Modifier.weight(1f))
             Box(
                 Modifier.size(Geometry.MIN_TOUCH_TARGET_DP.dp)
                     .clip(CircleShape)
@@ -78,33 +80,47 @@ internal fun IslandExpandedContent(
                 Icon(Icons.Filled.KeyboardArrowUp, collapse, tint = Color(Colors.TEXT_PRIMARY))
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
-        ) {
-            for (tab in FfiActiveTab.entries) {
-                val selected = tab == state.activeTab
-                val outline = if (selected) Modifier.border(Dp.Hairline, Color(Colors.BORDER_FOCUS), CircleShape)
-                    else Modifier
-                Box(
-                    Modifier.heightIn(min = Geometry.MIN_TOUCH_TARGET_DP.dp)
-                        .clip(CircleShape)
-                        .selectable(selected, role = Role.Tab, onClick = { onSelectTab(tab) })
-                        .then(outline)
-                        .padding(horizontal = Spacing.MD_DP.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        localize(tab.labelKey),
-                        color = Color(if (selected) Colors.TEXT_PRIMARY else Colors.TEXT_SECONDARY),
-                        fontSize = Typography.CAPTION_SP.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                }
+        state.call?.let { IslandCallContent(it, localize, onMute, Modifier.fillMaxWidth()) }
+        if (state.activeTab == FfiActiveTab.MEDIA) {
+            IslandMediaContent(state, localize, onCommand)
+        } else {
+            ExpandedTabPanel(state, localize, onTogglePomodoro, onPetMascot)
+        }
+    }
+}
+
+@Composable
+private fun IslandTabs(
+    state: OlloIslandUiState,
+    localize: (String) -> String,
+    onSelectTab: (FfiActiveTab) -> Unit,
+    modifier: Modifier,
+) {
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
+    ) {
+        for (tab in FfiActiveTab.entries) {
+            val selected = tab == state.activeTab
+            val outline = if (selected) Modifier.border(Dp.Hairline, Color(Colors.BORDER_FOCUS), CircleShape)
+                else Modifier
+            Box(
+                Modifier.heightIn(min = Geometry.MIN_TOUCH_TARGET_DP.dp)
+                    .clip(CircleShape)
+                    .selectable(selected, role = Role.Tab, onClick = { onSelectTab(tab) })
+                    .then(outline)
+                    .padding(horizontal = Spacing.MD_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    localize(tab.labelKey),
+                    color = Color(if (selected) Colors.TEXT_PRIMARY else Colors.TEXT_SECONDARY),
+                    fontSize = Typography.CAPTION_SP.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
             }
         }
-        ExpandedTabPanel(state, localize, onTogglePomodoro, onPetMascot)
     }
 }
 
@@ -116,8 +132,7 @@ private fun ExpandedTabPanel(
     onPetMascot: () -> Unit,
 ) {
     val label = when (state.activeTab) {
-        FfiActiveTab.MEDIA -> if (state.slotKind == FfiSlotKind.MEDIA_LIVE) state.summaryText
-            else localize("ollo-media-empty")
+        FfiActiveTab.MEDIA -> return
         FfiActiveTab.SHELF -> if (state.shelfCount == 0u) localize("ollo-shelf-empty")
             else NumberFormat.getIntegerInstance(Locale.forLanguageTag(state.localeTag)).format(state.shelfCount.toLong())
         FfiActiveTab.FOCUS -> if (state.pomodoroRemainingSecs > 0u) state.focusTime()
@@ -152,9 +167,9 @@ private fun ExpandedTabPanel(
 }
 
 @Composable
-private fun IslandAction(label: String, onClick: () -> Unit) {
+internal fun IslandAction(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = Geometry.MIN_TOUCH_TARGET_DP.dp)
+        Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
             .clip(CircleShape)
             .background(Color(Colors.ACCENT_EMERALD))
             .clickable(role = Role.Button, onClick = onClick)

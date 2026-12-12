@@ -41,7 +41,7 @@ internal fun overlayBoundsPx(
     val hidden = state.shellMode == FfiShellMode.HIDDEN
     return OverlayBoundsPx(
         width = if (hidden) 1 else (state.widthDp * density).roundToInt().coerceIn(1, safeWidth),
-        height = if (hidden) 1 else (state.heightDp * density).roundToInt().coerceAtLeast(1),
+        height = if (hidden) 1 else (state.touchHeightDp * density).roundToInt().coerceAtLeast(1),
         topMargin = cutout.top + (OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP * density).roundToInt(),
         centerOffsetX = (cutout.left - cutout.right) / 2,
     )

@@ -145,7 +145,16 @@ impl Shell<'_> {
     }
 
     fn dispatch(&mut self, action: AppAction) {
+        let toggle = matches!(action, AppAction::ToggleCallMute);
         self.snapshot = self.core.dispatch(action);
+        if let Some(watchers) = &self.watchers {
+            if toggle && let Some(call) = &self.snapshot.call {
+                watchers.set_mute(call.muted);
+            }
+            for command in self.core.take_media_commands() {
+                watchers.transport(command);
+            }
+        }
         self.snapshot_changed = true;
     }
 

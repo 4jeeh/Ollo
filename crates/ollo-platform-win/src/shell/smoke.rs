@@ -1,6 +1,10 @@
 use std::ptr;
 
-use ollo_core::{ActiveTab, MascotMood, ShellMode};
+use ollo_core::features::LyricsDocument;
+use ollo_core::{
+    ActiveTab, AppAction, CallSnapshot, MascotMood, MediaCommand, MediaSnapshot, ShellMode,
+    SlotKind,
+};
 use ollo_renderer::{LogicalRect, ShellLayoutRegions};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
@@ -28,6 +32,7 @@ pub(super) struct SmokeRun {
 enum Stage {
     #[default]
     Expand,
+    CompactCall,
     Collapse,
     Hud,
 }
@@ -96,11 +101,17 @@ impl SmokeRun {
                 self.verify_resize(shell)?;
                 self.verify_settings(shell)?;
                 self.verify_controls(shell)?;
+                self.stage = Stage::CompactCall;
+            }
+            Stage::CompactCall => {
+                verify_compact_call(shell)?;
                 self.stage = Stage::Collapse;
             }
             Stage::Collapse => {
                 require(
-                    shell.snapshot.shell_mode == ShellMode::Collapsed,
+                    shell.snapshot.shell_mode == ShellMode::Collapsed
+                        && shell.timers.last_frame.is_none()
+                        && shell.timers.expiry_deadline.is_none(),
                     "collapse did not settle",
                 )?;
                 shell.dispatch(hud("volume", 65, shell.now_ms()));
@@ -249,14 +260,118 @@ impl SmokeRun {
             "Companion button did not pet the mascot",
         )?;
 
+        verify_media(shell)?;
         click_region(shell, |regions| regions.collapse_button)?;
         require(
-            shell.snapshot.shell_mode == ShellMode::Collapsed
+            shell.snapshot.shell_mode == ShellMode::Compact
                 && shell.snapshot.is_animating
                 && unsafe { GetForegroundWindow() } != hwnd,
             "collapse button did not start a non-activating collapse",
         )
     }
+}
+
+fn verify_media(shell: &mut Shell<'_>) -> Result<()> {
+    let lyrics = LyricsDocument::parse_lrclib_json(
+        br#"{"syncedLyrics":"[00:00.00]intro\n[00:02.00]verse"}"#,
+    )
+    .map_err(|_| WinPlatformError::Smoke("invalid smoke lyrics"))?;
+    let mut media = MediaSnapshot {
+        title: "Track".into(),
+        artist: "Artist".into(),
+        is_playing: true,
+        position_ms: 2500,
+        duration_ms: 60000,
+        ..Default::default()
+    };
+    media.lyric_line = lyrics.active_line(media.position_ms, 0).map(str::to_owned);
+    shell.dispatch(AppAction::UpdateMedia {
+        now_ms: shell.now_ms(),
+        media: Some(media),
+    });
+    shell.advance()?;
+    click_region(shell, |r| r.tab_rect(ActiveTab::Media))?;
+    require(
+        shell
+            .snapshot
+            .media
+            .as_ref()
+            .and_then(|m| m.lyric_line.as_deref())
+            == Some("verse"),
+        "synced lyric missing",
+    )?;
+    click_region(shell, |r| r.media_prev)?;
+    click_region(shell, |r| r.media_play_pause)?;
+    click_region(shell, |r| r.media_next)?;
+    require(
+        shell.core.take_media_commands()
+            == [
+                MediaCommand::Previous,
+                MediaCommand::PlayPause,
+                MediaCommand::Next,
+            ],
+        "incorrect transport commands",
+    )?;
+    shell.dispatch(AppAction::UpdateCall {
+        now_ms: shell.now_ms(),
+        call: Some(CallSnapshot {
+            caller: "Teams".into(),
+            ..Default::default()
+        }),
+    });
+    shell.advance()?;
+    click_region(shell, |r| r.call_mute_button)?;
+    require(
+        shell.snapshot.call.as_ref().is_some_and(|c| c.muted),
+        "expanded mute failed",
+    )
+}
+
+fn verify_compact_call(shell: &mut Shell<'_>) -> Result<()> {
+    shell.dispatch(AppAction::SetFullscreenSuppressed(true));
+    shell.advance()?;
+    require(
+        shell.snapshot.active_slot.as_ref().map(|s| s.kind) == Some(SlotKind::CriticalCall),
+        "call did not preempt fullscreen media",
+    )?;
+    click_region(shell, |r| r.call_mute_button)?;
+    require(
+        shell.snapshot.call.as_ref().is_some_and(|c| !c.muted),
+        "compact unmute failed",
+    )?;
+    shell.dispatch(AppAction::SetFullscreenSuppressed(false));
+    shell.dispatch(AppAction::UpdateCall {
+        now_ms: shell.now_ms(),
+        call: None,
+    });
+    require(
+        shell.snapshot.active_slot.as_ref().map(|s| s.kind) == Some(SlotKind::MediaLive),
+        "media was not restored",
+    )?;
+    let mut media = shell
+        .snapshot
+        .media
+        .clone()
+        .ok_or(WinPlatformError::Smoke("media missing"))?;
+    media.is_playing = false;
+    shell.dispatch(AppAction::UpdateMedia {
+        now_ms: shell.now_ms(),
+        media: Some(media),
+    });
+    shell.advance()?;
+    require(
+        shell.timers.last_frame.is_none() && shell.timers.expiry_deadline.is_none(),
+        "paused media left idle timers armed",
+    )?;
+    shell.dispatch(AppAction::UpdateMedia {
+        now_ms: shell.now_ms(),
+        media: None,
+    });
+    shell.advance()?;
+    require(
+        shell.snapshot.is_animating,
+        "ending media did not start collapse",
+    )
 }
 
 fn click_region(
@@ -275,9 +390,18 @@ fn click_region(
         y: (rect.center_y() * scale).round() as i32,
     };
     expect_hit(overlay.hwnd, point, HTCLIENT as isize)?;
+    let hwnd = overlay.hwnd;
+    let foreground = unsafe { GetForegroundWindow() };
+    require(
+        send(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE as isize,
+        "control requested activation",
+    )?;
     click(overlay.hwnd, point);
     shell.advance()?;
-    Ok(())
+    require(
+        unsafe { GetForegroundWindow() } == foreground && foreground != hwnd,
+        "control stole focus",
+    )
 }
 
 fn click(hwnd: HWND, point: POINT) {

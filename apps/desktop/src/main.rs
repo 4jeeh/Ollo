@@ -61,7 +61,7 @@ fn run_windows_shell(smoke: bool, entrypoint: &str) -> ExitCode {
             Ok(()) => {
                 if smoke {
                     println!(
-                        "OVERLAY SMOKE PASSED: DX12 presentation, non-activation, click-through, Expanded controls, one-shot HUD expiry, timer shutdown, DPI/resize, and Settings teardown verified."
+                        "OVERLAY SMOKE PASSED: DX12 presentation, non-activation, click-through, Expanded controls, synced lyrics, media transport, call preemption/mute, one-shot HUD expiry, timer shutdown, DPI/resize, and Settings teardown verified."
                     );
                 }
                 ExitCode::SUCCESS

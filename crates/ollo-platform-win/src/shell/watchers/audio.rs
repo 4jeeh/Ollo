@@ -7,7 +7,8 @@ use windows::Win32::Media::Audio::Endpoints::{
 };
 use windows::Win32::Media::Audio::{
     AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE, EDataFlow, ERole, IMMDeviceEnumerator,
-    IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator, eMultimedia, eRender,
+    IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator, eCapture,
+    eCommunications, eMultimedia, eRender,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance};
 use windows::Win32::System::Threading::{INFINITE, SetEvent, WaitForMultipleObjects};
@@ -27,13 +28,7 @@ fn watch(stop: HANDLE, volume: Latest) -> windows::core::Result<()> {
     let devices: IMMDeviceEnumerator =
         unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
     let changed = Arc::new(Event::new(false)?);
-    let callback = DefaultDeviceCallback(Arc::clone(&changed)).into();
-    let _devices = unsafe { devices.RegisterEndpointNotificationCallback(&callback) }
-        .ok()
-        .map(|()| DeviceRegistration {
-            devices: &devices,
-            callback,
-        });
+    let _devices = DeviceRegistration::new(&devices, changed.clone(), eRender).ok();
 
     loop {
         // With no active endpoint, wait for a new default device rather than polling.
@@ -45,9 +40,21 @@ fn watch(stop: HANDLE, volume: Latest) -> windows::core::Result<()> {
     }
 }
 
-struct DeviceRegistration<'a> {
+pub(super) struct DeviceRegistration<'a> {
     devices: &'a IMMDeviceEnumerator,
     callback: IMMNotificationClient,
+}
+
+impl<'a> DeviceRegistration<'a> {
+    pub(super) fn new(
+        devices: &'a IMMDeviceEnumerator,
+        signal: Arc<Event>,
+        flow: EDataFlow,
+    ) -> windows::core::Result<Self> {
+        let callback = DefaultDeviceCallback(signal, flow).into();
+        unsafe { devices.RegisterEndpointNotificationCallback(&callback) }?;
+        Ok(Self { devices, callback })
+    }
 }
 
 impl Drop for DeviceRegistration<'_> {
@@ -60,7 +67,7 @@ impl Drop for DeviceRegistration<'_> {
 }
 
 #[implement(IMMNotificationClient)]
-struct DefaultDeviceCallback(Arc<Event>);
+struct DefaultDeviceCallback(Arc<Event>, EDataFlow);
 
 impl IMMNotificationClient_Impl for DefaultDeviceCallback_Impl {
     fn OnDefaultDeviceChanged(
@@ -70,7 +77,9 @@ impl IMMNotificationClient_Impl for DefaultDeviceCallback_Impl {
         _: &PCWSTR,
     ) -> windows::core::Result<()> {
         callback_boundary(|| {
-            if flow == eRender && role == eMultimedia {
+            if flow == self.1
+                && (role == eMultimedia || (flow == eCapture && role == eCommunications))
+            {
                 unsafe { SetEvent(self.0.handle()) }?;
             }
             Ok(())
@@ -141,6 +150,8 @@ impl IAudioEndpointVolumeCallback_Impl for VolumeCallback_Impl {
     }
 }
 
-fn callback_boundary(run: impl FnOnce() -> windows::core::Result<()>) -> windows::core::Result<()> {
+pub(super) fn callback_boundary(
+    run: impl FnOnce() -> windows::core::Result<()>,
+) -> windows::core::Result<()> {
     catch_unwind(AssertUnwindSafe(run)).map_err(|_| Error::from_hresult(E_UNEXPECTED))?
 }

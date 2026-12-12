@@ -77,3 +77,63 @@ impl PillRect {
         (self.left..self.right).contains(&x) && (self.top..self.bottom).contains(&y)
     }
 }
+
+#[cfg(test)]
+#[cfg(target_os = "windows")]
+mod tests {
+    use super::*;
+    use ollo_core::{ActiveTab, CallSnapshot, MediaSnapshot, OlloAppState};
+
+    #[test]
+    fn scaled_clicks_route_transport_in_order_and_mute_in_both_modes() -> Result<(), &'static str> {
+        let mut app = OlloAppState::default();
+        app.dispatch(AppAction::UpdateMedia {
+            now_ms: 0,
+            media: Some(MediaSnapshot::default()),
+        });
+        app.dispatch(AppAction::UpdateCall {
+            now_ms: 0,
+            call: Some(CallSnapshot::default()),
+        });
+        for expanded in [false, true] {
+            if expanded {
+                app.dispatch(AppAction::SelectTab(ActiveTab::Media));
+            }
+            for i in 1..=120 {
+                app.dispatch(AppAction::Tick {
+                    now_ms: i * 16,
+                    dt_ms: 16,
+                });
+            }
+            let hit = HitLayout::new(&app.snapshot(), 780, 1.5);
+            let mut click = |rect: Option<ollo_renderer::LogicalRect>| {
+                let r = rect.ok_or("missing control")?;
+                app.dispatch(
+                    hit.action(
+                        (r.center_x() * 1.5).round() as i32,
+                        (r.center_y() * 1.5).round() as i32,
+                    )
+                    .ok_or("missed control")?,
+                );
+                Ok::<_, &str>(())
+            };
+            click(hit.regions.call_mute_button)?;
+            if expanded {
+                click(hit.regions.media_prev)?;
+                click(hit.regions.media_play_pause)?;
+                click(hit.regions.media_next)?;
+                assert_eq!(
+                    app.take_media_commands(),
+                    [
+                        MediaCommand::Previous,
+                        MediaCommand::PlayPause,
+                        MediaCommand::Next
+                    ]
+                );
+                assert!(app.take_media_commands().is_empty());
+            }
+            assert_eq!(app.snapshot().call.ok_or("missing call")?.muted, !expanded);
+        }
+        Ok(())
+    }
+}

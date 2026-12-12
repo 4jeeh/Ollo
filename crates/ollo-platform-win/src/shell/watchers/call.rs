@@ -128,6 +128,7 @@ pub(super) fn watch(
     let signal = Arc::new(Event::new(false)?);
     let _devices = DeviceRegistration::new(&devices, signal.clone(), eCapture).ok();
     let mut previous = None;
+    let mut published_active = false;
     let mut start = Instant::now();
     loop {
         let sessions = Sessions::open(&devices, signal.clone()).ok();
@@ -137,22 +138,26 @@ pub(super) fn watch(
             previous = active;
         }
         loop {
-            let call = active.and_then(|(_, name)| {
-                let muted = unsafe { sessions.as_ref()?.volume.GetMute() }
-                    .ok()?
-                    .as_bool();
-                Some(CallSnapshot {
+            let call = active.map(|(_, name)| {
+                let muted = sessions
+                    .as_ref()
+                    .and_then(|s| unsafe { s.volume.GetMute() }.ok())
+                    .is_some_and(BOOL::as_bool);
+                CallSnapshot {
                     caller: name.into(),
                     elapsed_secs: start.elapsed().as_secs() as u32,
                     muted,
-                })
+                }
             });
             let timeout = if call.is_some() {
                 1000 - start.elapsed().subsec_millis()
             } else {
                 INFINITE
             };
-            out.publish(call);
+            if call.is_some() || published_active {
+                published_active = call.is_some();
+                out.publish(call);
+            }
             let result = unsafe {
                 WaitForMultipleObjects(&[stop, signal.handle(), commands], false, timeout)
             };

@@ -325,10 +325,6 @@ pub(super) fn watch(
                 2 => refresh = true,
                 3 => {
                     pending = request_properties(session, &properties).ok();
-                    playback.base.title.clear();
-                    playback.base.artist.clear();
-                    playback.base.album.clear();
-                    refresh = true;
                 }
                 4 => {
                     if let Some(result) = pending.as_ref().and_then(|r| r.try_recv().ok()) {
@@ -355,7 +351,8 @@ pub(super) fn watch(
                 8 => {
                     if let Some(stream) = &mut capture {
                         match stream.read() {
-                            Ok(bands) => playback.base.spectrum_bands = bands,
+                            Ok(Some(bands)) => playback.base.spectrum_bands = bands,
+                            Ok(None) => {}
                             Err(_) => {
                                 capture = None;
                                 playback.base.spectrum_bands = [0.; 6];

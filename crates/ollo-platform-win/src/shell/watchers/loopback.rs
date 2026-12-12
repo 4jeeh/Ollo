@@ -74,7 +74,7 @@ impl Capture {
         })
     }
 
-    pub(super) fn read(&mut self) -> Result<[f32; 6]> {
+    pub(super) fn read(&mut self) -> Result<Option<[f32; 6]>> {
         self.samples.clear();
         while unsafe { self.reader.GetNextPacketSize()? } > 0 {
             let (mut data, mut frames, mut flags) = (ptr::null_mut(), 0, 0);
@@ -115,7 +115,10 @@ impl Capture {
             }
             unsafe { self.reader.ReleaseBuffer(frames)? };
         }
-        Ok(spectrum(&self.samples, self.rate))
+        if self.samples.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(spectrum(&self.samples, self.rate)))
     }
 }
 

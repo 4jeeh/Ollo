@@ -52,9 +52,13 @@ internal class MediaSessionCoordinator(
                 val line = client.line(input)
                 withContext(Dispatchers.Main.immediate) {
                     val current = media.value
-                    if (current != null && current.isPlaying && Track(current) == Track(input) &&
-                        current.positionMs / 250u == input.positionMs / 250u
-                    ) media.value = current.copy(lyricLine = line)
+                    val drift = current?.let {
+                        if (it.positionMs >= input.positionMs) it.positionMs - input.positionMs
+                        else input.positionMs - it.positionMs
+                    } ?: ULong.MAX_VALUE
+                    if (current != null && current.isPlaying && Track(current) == Track(input) && drift < 1000u) {
+                        media.value = current.copy(lyricLine = line)
+                    }
                 }
             }
         }

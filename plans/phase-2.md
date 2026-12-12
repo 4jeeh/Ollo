@@ -1,6 +1,6 @@
 # Plan: Phase 2 Media, Lyrics & Meetings
 
-- **Status:** `Ready`
+- **Status:** `In Progress (Host Merge Gate Passed, Verifying GitHub Actions CI)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase2-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase2-coord`
@@ -150,19 +150,19 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 ### Step 1: Track A — Windows SMTC, Loopback Visualizer, LRCLIB & Call Mode (`phase2-win-a`)
 
-- [ ] **1.1 WinRT SMTC Media Adapter (`crates/ollo-platform-win/src/shell/watchers/media.rs`):**
+- [x] **1.1 WinRT SMTC Media Adapter (`crates/ollo-platform-win/src/shell/watchers/media.rs`):**
   - Implementasikan listener `GlobalSystemMediaTransportControlsSessionManager` pada background worker / MTA-safe handler dengan `std::panic::catch_unwind` dan deregistrasi bersih di `Drop`.
   - Baca sesi aktif (`title`, `artist`, `album`, `source_app`, playback state `is_playing`, timeline `position_ms` / `duration_ms`), kirim `AppAction::UpdateMedia`, serta jalankan `MediaCommand` (`TryTogglePlayPauseAsync`, `TrySkipNextAsync`, `TrySkipPreviousAsync`) dari antrean command `OlloCore`.
   - Fallback aman jika OS belum punya media session aktif (`media: None`).
 
-- [ ] **1.2 WASAPI Loopback 6-Band Visualizer (`crates/ollo-platform-win/src/shell/watchers/loopback.rs`):**
+- [x] **1.2 WASAPI Loopback 6-Band Visualizer (`crates/ollo-platform-win/src/shell/watchers/loopback.rs`):**
   - Implementasikan capture loopback `IAudioClient` (`AUDCLNT_STREAMFLAGS_LOOPBACK`) yang menghitung 6 pita frekuensi ke `[f32; 6]` ternormalisasi `[0.0, 1.0]`.
   - Wajib **event-driven**: stream loopback hanya menangkap/menghitung saat media sedang `is_playing == true` (berhenti/stop capture dan reset pita ke `[0.0; 6]` begitu media pause atau hilang agar idle CPU `0.00%`), serta tangani error audio device disconnect/no-device tanpa `.unwrap()`.
 
-- [ ] **1.3 LRCLIB Non-Blocking Fetcher (`crates/ollo-platform-win/src/shell/watchers/lyrics.rs`):**
+- [x] **1.3 LRCLIB Non-Blocking Fetcher (`crates/ollo-platform-win/src/shell/watchers/lyrics.rs`):**
   - Saat metadata lagu (`artist` + `title` + `duration_ms`) berubah dan belum ada di `LrcCache`, kirim request HTTPS `GET` ke `https://lrclib.net/api/get` lewat worker background (pakai `WinHttp` dengan timeout ketat <= 5 detik, batas payload <= 256 KB, pembatalan request lama saat lagu berganti) lalu parsing lewat `ollo-core` dan update `lyric_line` mengikuti `position_ms` saat lagu diputar.
 
-- [ ] **1.4 Call/Meeting Detection, Quick Mute & Smoke Coverage (`crates/ollo-platform-win` + `apps/desktop`):**
+- [x] **1.4 Call/Meeting Detection, Quick Mute & Smoke Coverage (`crates/ollo-platform-win` + `apps/desktop`):**
   - Deteksi panggilan/rapat aktif (gabungan stream capture mikrofon + daftar proses komunikasi/meeting dikenal seperti Teams/Zoom/Meet/Discord atau stream komunikasi WASAPI `IAudioSessionManager2`) -> `AppAction::UpdateCall`, dan hubungkan `ToggleCallMute` ke `IAudioEndpointVolume::SetMute` + core state.
   - Sambungkan klik area hit `MediaPrev`, `MediaPlayPause`, `MediaNext`, dan `ToggleCallMute` (`ShellLayoutRegions`) di `shell/window.rs` tanpa focus stealing (`MA_NOACTIVATE`).
   - Perluas unit test (`cargo test -p ollo-platform-win`) dan `--overlay-spike --smoke` (di `crates/ollo-platform-win/src/shell/smoke.rs` & `apps/desktop`) untuk menguji alur `UpdateMedia` + lirik + `RequestMediaCommand` + `CriticalCall` + idle shutdown saat media pause.
@@ -171,19 +171,19 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 ### Step 2: Track B — Android MediaSession, LRCLIB, Visualizer & Call UI (`phase2-android-b`)
 
-- [ ] **2.1 Upgrade Bridge Android & Kontrak Baru (`apps/android/.../bridge/`):**
+- [x] **2.1 Upgrade Bridge Android & Kontrak Baru (`apps/android/.../bridge/`):**
   - Perbarui `OlloIslandUiState`, `OlloCoreBridge`, `NativeOlloCoreBridge`, dan `FallbackOlloCoreBridge` memakai kontrak `FfiSnapshot.media`, `FfiSnapshot.call`, `updateMedia`, `updateCall`, `toggleCallMute`, `requestMediaCommand`, dan sinkronisasi transport `MediaController`.
 
-- [ ] **2.2 `OlloNotificationListenerService` + `MediaSessionManager` & Call Detection (`apps/android/.../media/`):**
+- [x] **2.2 `OlloNotificationListenerService` + `MediaSessionManager` & Call Detection (`apps/android/.../media/`):**
   - Lengkapi `OlloNotificationListenerService.kt` untuk memantau sesi aktif lewat `MediaSessionManager.addOnActiveSessionsChangedListener` + `MediaController.Callback`, mengekstrak `title`, `artist`, `album`, `sourceApp`, `positionMs`, `durationMs`, `isPlaying`, serta mengeksekusi `Play/Pause`, `Next`, `Previous` melalui `controller.transportControls`.
   - Tangani `SecurityException` secara bersih saat izin Notification Listener belum aktif (laporkan status permission tanpa crash).
   - Deteksi notifikasi panggilan/rapat aktif (`Notification.CATEGORY_CALL` atau notifikasi ongoing call di `onNotificationPosted` / `onNotificationRemoved`) -> `bridge.updateCall(...)` dan aksi quick mute / dismiss.
 
-- [ ] **2.3 Android LRCLIB Client & Optional `Visualizer` Watcher (`apps/android/.../media/` & `watchers/`):**
+- [x] **2.3 Android LRCLIB Client & Optional `Visualizer` Watcher (`apps/android/.../media/` & `watchers/`):**
   - Buat `LrclibClient.kt` non-blocking dengan `HttpURLConnection` (timeout <= 5s, batas respons <= 256 KB, cache memori per lagu) + `<uses-permission android:name="android.permission.INTERNET" />` di `AndroidManifest.xml`, lalu update `lyricLine` mengikuti progres lagu.
   - Buat `AudioVisualizerWatcher.kt` memakai `android.media.audiofx.Visualizer` + deklarasi opsional `<uses-permission android:name="android.permission.RECORD_AUDIO" />` yang hanya aktif jika izin sudah diberikan user dan media `isPlaying == true`; wajib fallback bersih ke animasi pulse berbasis `isPlaying` bila izin ditolak, dan wajib `release()` pada pause/`onDestroy`.
 
-- [ ] **2.4 Compose UI Media, Lyrics & Call (`apps/android/.../ui/`):**
+- [x] **2.4 Compose UI Media, Lyrics & Call (`apps/android/.../ui/`):**
   - Pecah sub-komponen Compose baru (mis. `IslandMediaContent.kt`, `IslandCallContent.kt`) agar semua file tetap ringkas (`< 300` baris/file) mengikuti `OlloDesignTokens`:
     - `Compact` pill menampilkan metadata singkat / lirik baris aktif + equalizer 6-band nyata, atau status `CriticalCall` + timer.
     - `Expanded` tab `Media` menampilkan progres lagu, lirik aktif, dan tombol kontrol `Prev / Play-Pause / Next` (plus prompt izin akses notifikasi jika belum aktif).
@@ -193,22 +193,22 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 ### Step 3: Integrasi, Visual Review & Push (`phase2-coord`)
 
-- [ ] Review diff kedua worker (`phase2-win-a` dan `phase2-android-b`) memakai `ponytail-review` + `docs/os-capabilities-matrix.md`.
-- [ ] Merge berurutan ke `phase2-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
+- [x] Review diff kedua worker (`phase2-win-a` dan `phase2-android-b`) memakai `ponytail-review` + `docs/os-capabilities-matrix.md`.
+- [x] Merge berurutan ke `phase2-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
 - [ ] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
 
 ---
 
 ## Mandatory Merge Gate
 
-- [ ] `python scripts/gen-tokens.py --check`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
-- [ ] `cargo fmt --all --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] `cargo run -p ollo-desktop -- --selftest`
-- [ ] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
-- [ ] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
-- [ ] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
+- [x] `python scripts/gen-tokens.py --check`
+- [x] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1`
+- [x] `cargo fmt --all --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] `cargo run -p ollo-desktop -- --selftest`
+- [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
+- [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
+- [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
 - [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
-- [ ] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`
+- [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

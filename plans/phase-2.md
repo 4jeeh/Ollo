@@ -1,6 +1,6 @@
 # Plan: Phase 2 Media, Lyrics & Meetings
 
-- **Status:** `In Progress (Host Merge Gate Passed, Verifying GitHub Actions CI)`
+- **Status:** `Completed (All Host & GitHub Actions CI Passed — Run #48982238530)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase2-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase2-coord`
@@ -195,7 +195,7 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 - [x] Review diff kedua worker (`phase2-win-a` dan `phase2-android-b`) memakai `ponytail-review` + `docs/os-capabilities-matrix.md`.
 - [x] Merge berurutan ke `phase2-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
-- [ ] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
+- [x] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
 
 ---
 
@@ -210,5 +210,5 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 - [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual PNG (`read_file`)
 - [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
 - [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
-- [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
+- [x] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`) — Run `#48982238530`
 - [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

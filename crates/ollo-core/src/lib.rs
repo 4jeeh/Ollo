@@ -11,11 +11,11 @@ pub use config::{FeatureFlags, LocaleId, OlloConfig, ShellPlacement};
 pub use error::OlloError;
 pub use i18n::I18nCatalog;
 pub use state::{
-    ActiveTab, AppAction, AssistantEngine, AssistantRequest, AssistantResponse,
+    ActiveTab, AppAction, AssistantEngine, AssistantRequest, AssistantResponse, CallSnapshot,
     DefaultTamagotchiAdapter, LocalAssistantEngine, MascotActivity, MascotAdapter,
-    MascotFrameIntent, MascotMood, MascotState, MediaSnapshot, NoopSyncBridge, OlloAppState,
-    PrioritySlotQueue, QrShareMetadata, RenderSnapshot, ShellGeometryState, ShellMode, SlotItem,
-    SlotKind, SlotPayload, Spring1D, SyncBridge,
+    MascotFrameIntent, MascotMood, MascotState, MediaCommand, MediaSnapshot, NoopSyncBridge,
+    OlloAppState, PrioritySlotQueue, QrShareMetadata, RenderSnapshot, ShellGeometryState,
+    ShellMode, SlotItem, SlotKind, SlotPayload, Spring1D, SyncBridge,
 };
 
 /// Top-level facade combining application state and Fluent localization.
@@ -37,6 +37,11 @@ impl OlloCore {
     pub fn dispatch(&mut self, action: AppAction) -> RenderSnapshot {
         self.state.dispatch(action);
         self.state.snapshot()
+    }
+
+    /// Drains queued outbound media transport commands requested via `AppAction::RequestMediaCommand`.
+    pub fn take_media_commands(&mut self) -> Vec<MediaCommand> {
+        self.state.take_media_commands()
     }
 
     /// Resolves a localized string using the active configured locale.

@@ -1,5 +1,5 @@
 use ollo_core::generated_tokens::{geometry, spacing};
-use ollo_core::{ActiveTab, RenderSnapshot, ShellMode, ShellPlacement};
+use ollo_core::{ActiveTab, RenderSnapshot, ShellMode, ShellPlacement, SlotPayload};
 
 /// Ordered list of tabs rendered in the `Expanded` panel tab bar.
 pub const ALL_TABS: [ActiveTab; 5] = [
@@ -85,6 +85,10 @@ pub enum ShellHitAction {
     SelectTab(ActiveTab),
     TogglePomodoro,
     PetMascot,
+    MediaPrev,
+    MediaPlayPause,
+    MediaNext,
+    ToggleCallMute,
 }
 
 /// Logical dp hit-boxes and content regions derived from a `RenderSnapshot`.
@@ -96,6 +100,10 @@ pub struct ShellLayoutRegions {
     pub tabs: [(ActiveTab, LogicalRect); 5],
     pub content: LogicalRect,
     pub primary_action: Option<(ShellHitAction, LogicalRect)>,
+    pub media_prev: Option<LogicalRect>,
+    pub media_play_pause: Option<LogicalRect>,
+    pub media_next: Option<LogicalRect>,
+    pub call_mute_button: Option<LogicalRect>,
     pub collapse_button: Option<LogicalRect>,
 }
 
@@ -112,6 +120,10 @@ impl ShellLayoutRegions {
                 tabs: empty_tabs,
                 content: LogicalRect::ZERO,
                 primary_action: None,
+                media_prev: None,
+                media_play_pause: None,
+                media_next: None,
+                call_mute_button: None,
                 collapse_button: None,
             };
         }
@@ -126,6 +138,20 @@ impl ShellLayoutRegions {
         let pill = LogicalRect::new(x, y, pill_w, pill_h);
 
         if snapshot.shell_mode != ShellMode::Expanded {
+            let is_compact_call = snapshot.shell_mode == ShellMode::Compact
+                && matches!(
+                    snapshot.active_slot.as_ref().map(|s| &s.payload),
+                    Some(SlotPayload::Call { .. })
+                );
+            let call_mute_button = (is_compact_call && pill_w >= 160.0).then(|| {
+                let size = 24.0;
+                LogicalRect::new(
+                    pill.x1() - 8.0 - size,
+                    pill.center_y() - size * 0.5,
+                    size,
+                    size,
+                )
+            });
             return Self {
                 pill,
                 header: LogicalRect::ZERO,
@@ -133,6 +159,10 @@ impl ShellLayoutRegions {
                 tabs: empty_tabs,
                 content: LogicalRect::ZERO,
                 primary_action: None,
+                media_prev: None,
+                media_play_pause: None,
+                media_next: None,
+                call_mute_button,
                 collapse_button: None,
             };
         }
@@ -151,6 +181,18 @@ impl ShellLayoutRegions {
                 collapse_size,
             )
         });
+        let call_mute_button = match (snapshot.call.as_ref(), collapse_button) {
+            (Some(_), Some(collapse)) if inner_w >= 260.0 => {
+                let btn_w = 72.0;
+                Some(LogicalRect::new(
+                    collapse.x - 8.0 - btn_w,
+                    header.y + 1.0,
+                    btn_w,
+                    24.0,
+                ))
+            }
+            _ => None,
+        };
 
         let tab_strip = LogicalRect::new(inner_x, y + 42.0, inner_w, 28.0);
         let inset = 2.0;
@@ -166,6 +208,38 @@ impl ShellLayoutRegions {
         let content_top = y + 78.0;
         let content_h = (pill_h - (content_top - y) - pad).max(0.0);
         let content = LogicalRect::new(inner_x, content_top, inner_w, content_h);
+
+        let (media_prev, media_play_pause, media_next) = if snapshot.active_tab == ActiveTab::Media
+            && snapshot.media.is_some()
+            && content_h >= 72.0
+            && inner_w >= 220.0
+        {
+            let row_cy = content.y1() - 22.0;
+            let small = 28.0;
+            let main = 32.0;
+            let gap_btn = 8.0;
+            let next_rect = LogicalRect::new(
+                content.x1() - pad - small,
+                row_cy - small * 0.5,
+                small,
+                small,
+            );
+            let play_rect = LogicalRect::new(
+                next_rect.x - gap_btn - main,
+                row_cy - main * 0.5,
+                main,
+                main,
+            );
+            let prev_rect = LogicalRect::new(
+                play_rect.x - gap_btn - small,
+                row_cy - small * 0.5,
+                small,
+                small,
+            );
+            (Some(prev_rect), Some(play_rect), Some(next_rect))
+        } else {
+            (None, None, None)
+        };
 
         let primary_action = if content_h >= 40.0 && inner_w >= 180.0 {
             let btn_h = 34.0;
@@ -198,6 +272,10 @@ impl ShellLayoutRegions {
             tabs,
             content,
             primary_action,
+            media_prev,
+            media_play_pause,
+            media_next,
+            call_mute_button,
             collapse_button,
         }
     }
@@ -209,6 +287,12 @@ impl ShellLayoutRegions {
             return None;
         }
         if mode != ShellMode::Expanded {
+            if self
+                .call_mute_button
+                .is_some_and(|rect| rect.contains(x_dp, y_dp))
+            {
+                return Some(ShellHitAction::ToggleCallMute);
+            }
             return Some(ShellHitAction::ToggleExpanded);
         }
         if self
@@ -217,10 +301,34 @@ impl ShellLayoutRegions {
         {
             return Some(ShellHitAction::ToggleExpanded);
         }
+        if self
+            .call_mute_button
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::ToggleCallMute);
+        }
         for (tab, rect) in self.tabs {
             if rect.contains(x_dp, y_dp) {
                 return Some(ShellHitAction::SelectTab(tab));
             }
+        }
+        if self
+            .media_prev
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::MediaPrev);
+        }
+        if self
+            .media_play_pause
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::MediaPlayPause);
+        }
+        if self
+            .media_next
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::MediaNext);
         }
         if let Some((action, rect)) = self.primary_action
             && rect.contains(x_dp, y_dp)
@@ -321,6 +429,88 @@ mod tests {
                 snap.shell_mode
             ),
             Some(ShellHitAction::ToggleExpanded)
+        );
+    }
+
+    #[test]
+    fn media_transport_and_call_mute_regions_map_hits_cleanly() {
+        let mut app = OlloAppState::default();
+        app.dispatch(AppAction::UpdateMedia {
+            now_ms: 100,
+            media: Some(ollo_core::MediaSnapshot {
+                title: "Midnight City".to_owned(),
+                artist: "M83".to_owned(),
+                duration_ms: 240_000,
+                position_ms: 60_000,
+                is_playing: true,
+                ..ollo_core::MediaSnapshot::default()
+            }),
+        });
+        app.dispatch(AppAction::UpdateCall {
+            now_ms: 120,
+            call: Some(ollo_core::CallSnapshot {
+                caller: "Design Sync".to_owned(),
+                elapsed_secs: 95,
+                muted: false,
+            }),
+        });
+        for _ in 0..120 {
+            app.dispatch(AppAction::Tick {
+                dt_ms: 16,
+                now_ms: 150,
+            });
+        }
+        let compact_call = app.snapshot();
+        let compact_regions = ShellLayoutRegions::compute(&compact_call, 520.0);
+        let compact_mute = compact_regions.call_mute_button.expect("compact call mute");
+        assert_eq!(
+            compact_regions.hit_test(
+                compact_mute.center_x(),
+                compact_mute.center_y(),
+                compact_call.shell_mode
+            ),
+            Some(ShellHitAction::ToggleCallMute)
+        );
+        assert_eq!(
+            compact_regions.hit_test(
+                compact_regions.pill.x + 24.0,
+                compact_regions.pill.center_y(),
+                compact_call.shell_mode
+            ),
+            Some(ShellHitAction::ToggleExpanded)
+        );
+
+        app.dispatch(AppAction::SelectTab(ActiveTab::Media));
+        for _ in 0..120 {
+            app.dispatch(AppAction::Tick {
+                dt_ms: 16,
+                now_ms: 300,
+            });
+        }
+        let expanded = app.snapshot();
+        let expanded_regions = ShellLayoutRegions::compute(&expanded, 520.0);
+        let prev = expanded_regions.media_prev.expect("media prev");
+        let play = expanded_regions.media_play_pause.expect("media play");
+        let next = expanded_regions.media_next.expect("media next");
+        let mute = expanded_regions
+            .call_mute_button
+            .expect("expanded call mute");
+
+        assert_eq!(
+            expanded_regions.hit_test(prev.center_x(), prev.center_y(), expanded.shell_mode),
+            Some(ShellHitAction::MediaPrev)
+        );
+        assert_eq!(
+            expanded_regions.hit_test(play.center_x(), play.center_y(), expanded.shell_mode),
+            Some(ShellHitAction::MediaPlayPause)
+        );
+        assert_eq!(
+            expanded_regions.hit_test(next.center_x(), next.center_y(), expanded.shell_mode),
+            Some(ShellHitAction::MediaNext)
+        );
+        assert_eq!(
+            expanded_regions.hit_test(mute.center_x(), mute.center_y(), expanded.shell_mode),
+            Some(ShellHitAction::ToggleCallMute)
         );
     }
 }

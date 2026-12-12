@@ -735,11 +735,19 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_ollo_ffi_checksum_func_build_lrclib_url(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_func_parse_lrclib_response(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_func_resolve_lyric_line(
+    ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_dispatch(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_localize(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_pet_mascot(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_request_media_command(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_select_tab(
     ): Int
@@ -747,13 +755,19 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_snapshot(
     ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_media_commands(
+    ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_tick(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_call_mute(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_expanded(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_pomodoro(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_trigger_hud(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_update_call(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media(
     ): Int
@@ -794,13 +808,19 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_pet_mascot(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_request_media_command(`ptr`: Long,`command`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_select_tab(`ptr`: Long,`tab`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_set_locale(`ptr`: Long,`locale`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_snapshot(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_media_commands(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_tick(`ptr`: Long,`dtMs`: Int,`nowMs`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_call_mute(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_expanded(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -808,9 +828,17 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_trigger_hud(`ptr`: Long,`key`: RustBuffer.ByValue,`metric`: RustBuffer.ByValue,`percent`: Byte,`nowMs`: Long,`ttlMs`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_call(`ptr`: Long,`nowMs`: Long,`call`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_media(`ptr`: Long,`nowMs`: Long,`media`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_update_privacy(`ptr`: Long,`nowMs`: Long,`micActive`: Byte,`camActive`: Byte,`appName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_func_build_lrclib_url(`trackName`: RustBuffer.ByValue,`artistName`: RustBuffer.ByValue,`albumName`: RustBuffer.ByValue,`durationSecs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_func_parse_lrclib_response(`jsonBytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_func_resolve_lyric_line(`doc`: RustBuffer.ByValue,`positionMs`: Long,`latencyCompMs`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_ollo_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -931,6 +959,15 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_ollo_ffi_checksum_func_build_lrclib_url() and 0xFFFF) != 29598) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_func_parse_lrclib_response() and 0xFFFF) != 22021) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_func_resolve_lyric_line() and 0xFFFF) != 38513) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_dispatch() and 0xFFFF) != 968) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -938,6 +975,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_pet_mascot() and 0xFFFF) != 5656) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_request_media_command() and 0xFFFF) != 34638) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_select_tab() and 0xFFFF) != 58433) {
@@ -949,7 +989,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_snapshot() and 0xFFFF) != 27934) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_media_commands() and 0xFFFF) != 8834) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_tick() and 0xFFFF) != 46263) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_call_mute() and 0xFFFF) != 40172) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_expanded() and 0xFFFF) != 6306) {
@@ -959,6 +1005,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_trigger_hud() and 0xFFFF) != 9665) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_call() and 0xFFFF) != 25193) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media() and 0xFFFF) != 16484) {
@@ -1180,6 +1229,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 /**
  * @suppress
  */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterULong: FfiConverter<ULong, Long> {
     override fun lift(value: Long): ULong {
         return value.toULong()
@@ -1303,6 +1375,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
     }
 }
 
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
+    }
+}
+
 
 // This template implements a class for working with a Rust struct via a handle
 // to the live Rust struct on the other side of the FFI.
@@ -1410,19 +1501,27 @@ public interface OlloCoreHandleInterface {
     
     fun `petMascot`(): FfiSnapshot
     
+    fun `requestMediaCommand`(`command`: FfiMediaCommand): FfiSnapshot
+    
     fun `selectTab`(`tab`: FfiActiveTab): FfiSnapshot
     
     fun `setLocale`(`locale`: FfiLocale): FfiSnapshot
     
     fun `snapshot`(): FfiSnapshot
     
+    fun `takeMediaCommands`(): List<FfiMediaCommand>
+    
     fun `tick`(`dtMs`: kotlin.UInt, `nowMs`: kotlin.ULong): FfiSnapshot
+    
+    fun `toggleCallMute`(): FfiSnapshot
     
     fun `toggleExpanded`(): FfiSnapshot
     
     fun `togglePomodoro`(): FfiSnapshot
     
     fun `triggerHud`(`key`: kotlin.String, `metric`: kotlin.String, `percent`: kotlin.UByte, `nowMs`: kotlin.ULong, `ttlMs`: kotlin.ULong): FfiSnapshot
+    
+    fun `updateCall`(`nowMs`: kotlin.ULong, `call`: FfiCallState?): FfiSnapshot
     
     fun `updateMedia`(`nowMs`: kotlin.ULong, `media`: FfiMediaInput?): FfiSnapshot
     
@@ -1591,6 +1690,20 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     
 
+    override fun `requestMediaCommand`(`command`: FfiMediaCommand): FfiSnapshot {
+            return FfiConverterTypeFfiSnapshot.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_request_media_command(
+        it,
+        
+        FfiConverterTypeFfiMediaCommand.lower(`command`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `selectTab`(`tab`: FfiActiveTab): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
     callWithHandle {
@@ -1632,6 +1745,19 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     
 
+    override fun `takeMediaCommands`(): List<FfiMediaCommand> {
+            return FfiConverterSequenceTypeFfiMediaCommand.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_media_commands(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
     override fun `tick`(`dtMs`: kotlin.UInt, `nowMs`: kotlin.ULong): FfiSnapshot {
             return FfiConverterTypeFfiSnapshot.lift(
     callWithHandle {
@@ -1641,6 +1767,19 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
         
         FfiConverterUInt.lower(`dtMs`),
         FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `toggleCallMute`(): FfiSnapshot {
+            return FfiConverterTypeFfiSnapshot.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_toggle_call_mute(
+        it,
+        _status)
 }
     }
     )
@@ -1685,6 +1824,21 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
         FfiConverterUByte.lower(`percent`),
         FfiConverterULong.lower(`nowMs`),
         FfiConverterULong.lower(`ttlMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `updateCall`(`nowMs`: kotlin.ULong, `call`: FfiCallState?): FfiSnapshot {
+            return FfiConverterTypeFfiSnapshot.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_update_call(
+        it,
+        
+        FfiConverterULong.lower(`nowMs`),
+        FfiConverterOptionalTypeFfiCallState.lower(`call`),_status)
 }
     }
     )
@@ -1758,6 +1912,130 @@ public object FfiConverterTypeOlloCoreHandle: FfiConverter<OlloCoreHandle, Long>
 
     override fun write(value: OlloCoreHandle, buf: ByteBuffer) {
         buf.putLong(lower(value))
+    }
+}
+
+
+
+data class FfiCallState (
+    var `caller`: kotlin.String
+    , 
+    var `elapsedSecs`: kotlin.UInt
+    , 
+    var `muted`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCallState: FfiConverterRustBuffer<FfiCallState> {
+    override fun read(buf: ByteBuffer): FfiCallState {
+        return FfiCallState(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiCallState) = (
+            FfiConverterString.allocationSize(value.`caller`) +
+            FfiConverterUInt.allocationSize(value.`elapsedSecs`) +
+            FfiConverterBoolean.allocationSize(value.`muted`)
+    )
+
+    override fun write(value: FfiCallState, buf: ByteBuffer) {
+            FfiConverterString.write(value.`caller`, buf)
+            FfiConverterUInt.write(value.`elapsedSecs`, buf)
+            FfiConverterBoolean.write(value.`muted`, buf)
+    }
+}
+
+
+
+data class FfiLrcLine (
+    var `timestampMs`: kotlin.ULong
+    , 
+    var `text`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLrcLine: FfiConverterRustBuffer<FfiLrcLine> {
+    override fun read(buf: ByteBuffer): FfiLrcLine {
+        return FfiLrcLine(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiLrcLine) = (
+            FfiConverterULong.allocationSize(value.`timestampMs`) +
+            FfiConverterString.allocationSize(value.`text`)
+    )
+
+    override fun write(value: FfiLrcLine, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`timestampMs`, buf)
+            FfiConverterString.write(value.`text`, buf)
+    }
+}
+
+
+
+data class FfiLyricsDocument (
+    var `lines`: List<FfiLrcLine>
+    , 
+    var `plainFirstLine`: kotlin.String?
+    , 
+    var `instrumental`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiLyricsDocument: FfiConverterRustBuffer<FfiLyricsDocument> {
+    override fun read(buf: ByteBuffer): FfiLyricsDocument {
+        return FfiLyricsDocument(
+            FfiConverterSequenceTypeFfiLrcLine.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiLyricsDocument) = (
+            FfiConverterSequenceTypeFfiLrcLine.allocationSize(value.`lines`) +
+            FfiConverterOptionalString.allocationSize(value.`plainFirstLine`) +
+            FfiConverterBoolean.allocationSize(value.`instrumental`)
+    )
+
+    override fun write(value: FfiLyricsDocument, buf: ByteBuffer) {
+            FfiConverterSequenceTypeFfiLrcLine.write(value.`lines`, buf)
+            FfiConverterOptionalString.write(value.`plainFirstLine`, buf)
+            FfiConverterBoolean.write(value.`instrumental`, buf)
     }
 }
 
@@ -1842,6 +2120,8 @@ data class FfiMediaInput (
     var `isPlaying`: kotlin.Boolean
     , 
     var `lyricLine`: kotlin.String?
+    , 
+    var `spectrumBands`: List<kotlin.Float>
     
 ){
     
@@ -1866,6 +2146,7 @@ public object FfiConverterTypeFfiMediaInput: FfiConverterRustBuffer<FfiMediaInpu
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceFloat.read(buf),
         )
     }
 
@@ -1877,7 +2158,8 @@ public object FfiConverterTypeFfiMediaInput: FfiConverterRustBuffer<FfiMediaInpu
             FfiConverterULong.allocationSize(value.`positionMs`) +
             FfiConverterULong.allocationSize(value.`durationMs`) +
             FfiConverterBoolean.allocationSize(value.`isPlaying`) +
-            FfiConverterOptionalString.allocationSize(value.`lyricLine`)
+            FfiConverterOptionalString.allocationSize(value.`lyricLine`) +
+            FfiConverterSequenceFloat.allocationSize(value.`spectrumBands`)
     )
 
     override fun write(value: FfiMediaInput, buf: ByteBuffer) {
@@ -1889,6 +2171,80 @@ public object FfiConverterTypeFfiMediaInput: FfiConverterRustBuffer<FfiMediaInpu
             FfiConverterULong.write(value.`durationMs`, buf)
             FfiConverterBoolean.write(value.`isPlaying`, buf)
             FfiConverterOptionalString.write(value.`lyricLine`, buf)
+            FfiConverterSequenceFloat.write(value.`spectrumBands`, buf)
+    }
+}
+
+
+
+data class FfiMediaState (
+    var `title`: kotlin.String
+    , 
+    var `artist`: kotlin.String
+    , 
+    var `album`: kotlin.String
+    , 
+    var `sourceApp`: kotlin.String
+    , 
+    var `positionMs`: kotlin.ULong
+    , 
+    var `durationMs`: kotlin.ULong
+    , 
+    var `isPlaying`: kotlin.Boolean
+    , 
+    var `lyricLine`: kotlin.String?
+    , 
+    var `spectrumBands`: List<kotlin.Float>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMediaState: FfiConverterRustBuffer<FfiMediaState> {
+    override fun read(buf: ByteBuffer): FfiMediaState {
+        return FfiMediaState(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMediaState) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`artist`) +
+            FfiConverterString.allocationSize(value.`album`) +
+            FfiConverterString.allocationSize(value.`sourceApp`) +
+            FfiConverterULong.allocationSize(value.`positionMs`) +
+            FfiConverterULong.allocationSize(value.`durationMs`) +
+            FfiConverterBoolean.allocationSize(value.`isPlaying`) +
+            FfiConverterOptionalString.allocationSize(value.`lyricLine`) +
+            FfiConverterSequenceFloat.allocationSize(value.`spectrumBands`)
+    )
+
+    override fun write(value: FfiMediaState, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`artist`, buf)
+            FfiConverterString.write(value.`album`, buf)
+            FfiConverterString.write(value.`sourceApp`, buf)
+            FfiConverterULong.write(value.`positionMs`, buf)
+            FfiConverterULong.write(value.`durationMs`, buf)
+            FfiConverterBoolean.write(value.`isPlaying`, buf)
+            FfiConverterOptionalString.write(value.`lyricLine`, buf)
+            FfiConverterSequenceFloat.write(value.`spectrumBands`, buf)
     }
 }
 
@@ -1926,6 +2282,10 @@ data class FfiSnapshot (
     var `privacyCamActive`: kotlin.Boolean
     , 
     var `activeSummary`: kotlin.String
+    , 
+    var `media`: FfiMediaState?
+    , 
+    var `call`: FfiCallState?
     , 
     var `mascot`: FfiMascotIntent
     , 
@@ -1966,6 +2326,8 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalTypeFfiMediaState.read(buf),
+            FfiConverterOptionalTypeFfiCallState.read(buf),
             FfiConverterTypeFfiMascotIntent.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
@@ -1990,6 +2352,8 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterBoolean.allocationSize(value.`privacyMicActive`) +
             FfiConverterBoolean.allocationSize(value.`privacyCamActive`) +
             FfiConverterString.allocationSize(value.`activeSummary`) +
+            FfiConverterOptionalTypeFfiMediaState.allocationSize(value.`media`) +
+            FfiConverterOptionalTypeFfiCallState.allocationSize(value.`call`) +
             FfiConverterTypeFfiMascotIntent.allocationSize(value.`mascot`) +
             FfiConverterUInt.allocationSize(value.`pomodoroRemainingSecs`) +
             FfiConverterBoolean.allocationSize(value.`pomodoroRunning`) +
@@ -2013,6 +2377,8 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterBoolean.write(value.`privacyMicActive`, buf)
             FfiConverterBoolean.write(value.`privacyCamActive`, buf)
             FfiConverterString.write(value.`activeSummary`, buf)
+            FfiConverterOptionalTypeFfiMediaState.write(value.`media`, buf)
+            FfiConverterOptionalTypeFfiCallState.write(value.`call`, buf)
             FfiConverterTypeFfiMascotIntent.write(value.`mascot`, buf)
             FfiConverterUInt.write(value.`pomodoroRemainingSecs`, buf)
             FfiConverterBoolean.write(value.`pomodoroRunning`, buf)
@@ -2095,6 +2461,28 @@ sealed class FfiAction {
 
         companion object
     }
+    
+    data class RequestMediaCommand(
+        val `command`: uniffi.ollo_ffi.FfiMediaCommand) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class UpdateCall(
+        val `nowMs`: kotlin.ULong, 
+        val `call`: uniffi.ollo_ffi.FfiCallState?) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object ToggleCallMute : FfiAction()
+    
     
     data class TriggerHud(
         val `key`: kotlin.String, 
@@ -2182,27 +2570,35 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalTypeFfiMediaInput.read(buf),
                 )
-            9 -> FfiAction.TriggerHud(
+            9 -> FfiAction.RequestMediaCommand(
+                FfiConverterTypeFfiMediaCommand.read(buf),
+                )
+            10 -> FfiAction.UpdateCall(
+                FfiConverterULong.read(buf),
+                FfiConverterOptionalTypeFfiCallState.read(buf),
+                )
+            11 -> FfiAction.ToggleCallMute
+            12 -> FfiAction.TriggerHud(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUByte.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            10 -> FfiAction.UpdatePrivacy(
+            13 -> FfiAction.UpdatePrivacy(
                 FfiConverterULong.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            11 -> FfiAction.SetDragHover(
+            14 -> FfiAction.SetDragHover(
                 FfiConverterBoolean.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            12 -> FfiAction.TogglePomodoro
-            13 -> FfiAction.ResetPomodoro
-            14 -> FfiAction.PetMascot
+            15 -> FfiAction.TogglePomodoro
+            16 -> FfiAction.ResetPomodoro
+            17 -> FfiAction.PetMascot
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -2264,6 +2660,27 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 4UL
                 + FfiConverterULong.allocationSize(value.`nowMs`)
                 + FfiConverterOptionalTypeFfiMediaInput.allocationSize(value.`media`)
+            )
+        }
+        is FfiAction.RequestMediaCommand -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiMediaCommand.allocationSize(value.`command`)
+            )
+        }
+        is FfiAction.UpdateCall -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`nowMs`)
+                + FfiConverterOptionalTypeFfiCallState.allocationSize(value.`call`)
+            )
+        }
+        is FfiAction.ToggleCallMute -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
             )
         }
         is FfiAction.TriggerHud -> {
@@ -2360,8 +2777,23 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterOptionalTypeFfiMediaInput.write(value.`media`, buf)
                 Unit
             }
-            is FfiAction.TriggerHud -> {
+            is FfiAction.RequestMediaCommand -> {
                 buf.putInt(9)
+                FfiConverterTypeFfiMediaCommand.write(value.`command`, buf)
+                Unit
+            }
+            is FfiAction.UpdateCall -> {
+                buf.putInt(10)
+                FfiConverterULong.write(value.`nowMs`, buf)
+                FfiConverterOptionalTypeFfiCallState.write(value.`call`, buf)
+                Unit
+            }
+            is FfiAction.ToggleCallMute -> {
+                buf.putInt(11)
+                Unit
+            }
+            is FfiAction.TriggerHud -> {
+                buf.putInt(12)
                 FfiConverterString.write(value.`key`, buf)
                 FfiConverterString.write(value.`metric`, buf)
                 FfiConverterUByte.write(value.`percent`, buf)
@@ -2370,7 +2802,7 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.UpdatePrivacy -> {
-                buf.putInt(10)
+                buf.putInt(13)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterBoolean.write(value.`micActive`, buf)
                 FfiConverterBoolean.write(value.`camActive`, buf)
@@ -2378,22 +2810,22 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.SetDragHover -> {
-                buf.putInt(11)
+                buf.putInt(14)
                 FfiConverterBoolean.write(value.`active`, buf)
                 FfiConverterUInt.write(value.`fileCount`, buf)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 Unit
             }
             is FfiAction.TogglePomodoro -> {
-                buf.putInt(12)
+                buf.putInt(15)
                 Unit
             }
             is FfiAction.ResetPomodoro -> {
-                buf.putInt(13)
+                buf.putInt(16)
                 Unit
             }
             is FfiAction.PetMascot -> {
-                buf.putInt(14)
+                buf.putInt(17)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2636,6 +3068,41 @@ public object FfiConverterTypeFfiMascotMood: FfiConverterRustBuffer<FfiMascotMoo
 
 
 
+enum class FfiMediaCommand {
+    
+    PLAY_PAUSE,
+    NEXT,
+    PREVIOUS;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMediaCommand: FfiConverterRustBuffer<FfiMediaCommand> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiMediaCommand.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiMediaCommand) = 4UL
+
+    override fun write(value: FfiMediaCommand, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiPlacement {
     
     NOTCH_ATTACHED,
@@ -2784,6 +3251,38 @@ public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
     override fun read(buf: ByteBuffer): kotlin.ULong? {
         if (buf.get().toInt() == 0) {
@@ -2848,6 +3347,70 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFfiCallState: FfiConverterRustBuffer<FfiCallState?> {
+    override fun read(buf: ByteBuffer): FfiCallState? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiCallState.read(buf)
+    }
+
+    override fun allocationSize(value: FfiCallState?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiCallState.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiCallState?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiCallState.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiLyricsDocument: FfiConverterRustBuffer<FfiLyricsDocument?> {
+    override fun read(buf: ByteBuffer): FfiLyricsDocument? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiLyricsDocument.read(buf)
+    }
+
+    override fun allocationSize(value: FfiLyricsDocument?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiLyricsDocument.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiLyricsDocument?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiLyricsDocument.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFfiMediaInput: FfiConverterRustBuffer<FfiMediaInput?> {
     override fun read(buf: ByteBuffer): FfiMediaInput? {
         if (buf.get().toInt() == 0) {
@@ -2870,6 +3433,38 @@ public object FfiConverterOptionalTypeFfiMediaInput: FfiConverterRustBuffer<FfiM
         } else {
             buf.put(1)
             FfiConverterTypeFfiMediaInput.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiMediaState: FfiConverterRustBuffer<FfiMediaState?> {
+    override fun read(buf: ByteBuffer): FfiMediaState? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiMediaState.read(buf)
+    }
+
+    override fun allocationSize(value: FfiMediaState?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiMediaState.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiMediaState?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiMediaState.write(value, buf)
         }
     }
 }
@@ -2905,4 +3500,126 @@ public object FfiConverterOptionalTypeFfiSlotKind: FfiConverterRustBuffer<FfiSlo
         }
     }
 }
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceFloat: FfiConverterRustBuffer<List<kotlin.Float>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Float> {
+        val len = buf.getInt()
+        return List<kotlin.Float>(len) {
+            FfiConverterFloat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Float>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterFloat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Float>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterFloat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiLrcLine: FfiConverterRustBuffer<List<FfiLrcLine>> {
+    override fun read(buf: ByteBuffer): List<FfiLrcLine> {
+        val len = buf.getInt()
+        return List<FfiLrcLine>(len) {
+            FfiConverterTypeFfiLrcLine.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiLrcLine>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiLrcLine.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiLrcLine>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiLrcLine.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiMediaCommand: FfiConverterRustBuffer<List<FfiMediaCommand>> {
+    override fun read(buf: ByteBuffer): List<FfiMediaCommand> {
+        val len = buf.getInt()
+        return List<FfiMediaCommand>(len) {
+            FfiConverterTypeFfiMediaCommand.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiMediaCommand>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiMediaCommand.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiMediaCommand>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiMediaCommand.write(it, buf)
+        }
+    }
+} fun `buildLrclibUrl`(`trackName`: kotlin.String, `artistName`: kotlin.String, `albumName`: kotlin.String?, `durationSecs`: kotlin.UInt?): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_func_build_lrclib_url(
+    
+        
+        FfiConverterString.lower(`trackName`),
+        FfiConverterString.lower(`artistName`),
+        FfiConverterOptionalString.lower(`albumName`),
+        FfiConverterOptionalUInt.lower(`durationSecs`),_status)
+}
+    )
+    }
+    
+ fun `parseLrclibResponse`(`jsonBytes`: kotlin.ByteArray): FfiLyricsDocument? {
+            return FfiConverterOptionalTypeFfiLyricsDocument.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_func_parse_lrclib_response(
+    
+        
+        FfiConverterByteArray.lower(`jsonBytes`),_status)
+}
+    )
+    }
+    
+ fun `resolveLyricLine`(`doc`: FfiLyricsDocument, `positionMs`: kotlin.ULong, `latencyCompMs`: kotlin.Int): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_func_resolve_lyric_line(
+    
+        
+        FfiConverterTypeFfiLyricsDocument.lower(`doc`),
+        FfiConverterULong.lower(`positionMs`),
+        FfiConverterInt.lower(`latencyCompMs`),_status)
+}
+    )
+    }
+    
+
 

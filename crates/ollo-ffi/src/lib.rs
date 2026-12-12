@@ -3,9 +3,11 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use ollo_core::features::{LrcLine, LrcQuery, LrcTrack, LyricsDocument};
 use ollo_core::{
-    ActiveTab, AppAction, LocaleId, MascotActivity, MascotMood, MediaSnapshot, OlloConfig,
-    OlloCore, RenderSnapshot, ShellMode, ShellPlacement, SlotKind, SlotPayload,
+    ActiveTab, AppAction, CallSnapshot, LocaleId, MascotActivity, MascotMood, MediaCommand,
+    MediaSnapshot, OlloConfig, OlloCore, RenderSnapshot, ShellMode, ShellPlacement, SlotKind,
+    SlotPayload,
 };
 use thiserror::Error;
 
@@ -225,7 +227,34 @@ pub struct FfiMascotIntent {
     pub speech_text: Option<String>,
 }
 
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiMediaCommand {
+    PlayPause,
+    Next,
+    Previous,
+}
+
+impl From<FfiMediaCommand> for MediaCommand {
+    fn from(value: FfiMediaCommand) -> Self {
+        match value {
+            FfiMediaCommand::PlayPause => Self::PlayPause,
+            FfiMediaCommand::Next => Self::Next,
+            FfiMediaCommand::Previous => Self::Previous,
+        }
+    }
+}
+
+impl From<MediaCommand> for FfiMediaCommand {
+    fn from(value: MediaCommand) -> Self {
+        match value {
+            MediaCommand::PlayPause => Self::PlayPause,
+            MediaCommand::Next => Self::Next,
+            MediaCommand::Previous => Self::Previous,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiMediaInput {
     pub title: String,
     pub artist: String,
@@ -235,10 +264,19 @@ pub struct FfiMediaInput {
     pub duration_ms: u64,
     pub is_playing: bool,
     pub lyric_line: Option<String>,
+    pub spectrum_bands: Vec<f32>,
 }
 
 impl From<FfiMediaInput> for MediaSnapshot {
     fn from(m: FfiMediaInput) -> Self {
+        let mut bands = [0.0_f32; 6];
+        for (dst, src) in bands.iter_mut().zip(m.spectrum_bands) {
+            *dst = if src.is_finite() {
+                src.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        }
         Self {
             title: m.title,
             artist: m.artist,
@@ -248,9 +286,142 @@ impl From<FfiMediaInput> for MediaSnapshot {
             duration_ms: m.duration_ms,
             is_playing: m.is_playing,
             lyric_line: m.lyric_line,
-            spectrum_bands: [0.0; 6],
+            spectrum_bands: bands,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiMediaState {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub source_app: String,
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    pub is_playing: bool,
+    pub lyric_line: Option<String>,
+    pub spectrum_bands: Vec<f32>,
+}
+
+impl From<MediaSnapshot> for FfiMediaState {
+    fn from(m: MediaSnapshot) -> Self {
+        Self {
+            title: m.title,
+            artist: m.artist,
+            album: m.album,
+            source_app: m.source_app,
+            position_ms: m.position_ms,
+            duration_ms: m.duration_ms,
+            is_playing: m.is_playing,
+            lyric_line: m.lyric_line,
+            spectrum_bands: m.spectrum_bands.to_vec(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiCallState {
+    pub caller: String,
+    pub elapsed_secs: u32,
+    pub muted: bool,
+}
+
+impl From<FfiCallState> for CallSnapshot {
+    fn from(c: FfiCallState) -> Self {
+        Self {
+            caller: c.caller,
+            elapsed_secs: c.elapsed_secs,
+            muted: c.muted,
+        }
+    }
+}
+
+impl From<CallSnapshot> for FfiCallState {
+    fn from(c: CallSnapshot) -> Self {
+        Self {
+            caller: c.caller,
+            elapsed_secs: c.elapsed_secs,
+            muted: c.muted,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiLrcLine {
+    pub timestamp_ms: u64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiLyricsDocument {
+    pub lines: Vec<FfiLrcLine>,
+    pub plain_first_line: Option<String>,
+    pub instrumental: bool,
+}
+
+#[uniffi::export]
+pub fn build_lrclib_url(
+    track_name: String,
+    artist_name: String,
+    album_name: Option<String>,
+    duration_secs: Option<u32>,
+) -> Option<String> {
+    LrcQuery {
+        track_name,
+        artist_name,
+        album_name,
+        duration_secs,
+    }
+    .build_lrclib_url()
+}
+
+#[uniffi::export]
+pub fn parse_lrclib_response(json_bytes: Vec<u8>) -> Option<FfiLyricsDocument> {
+    let doc = LyricsDocument::parse_lrclib_json(&json_bytes).ok()?;
+    let lines = doc
+        .synced
+        .map(|track| {
+            track
+                .lines
+                .into_iter()
+                .map(|line| FfiLrcLine {
+                    timestamp_ms: line.timestamp_ms,
+                    text: line.text,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(FfiLyricsDocument {
+        lines,
+        plain_first_line: doc.plain_first_line,
+        instrumental: doc.instrumental,
+    })
+}
+
+#[uniffi::export]
+pub fn resolve_lyric_line(
+    doc: FfiLyricsDocument,
+    position_ms: u64,
+    latency_comp_ms: i32,
+) -> Option<String> {
+    let core_doc = LyricsDocument {
+        synced: (!doc.lines.is_empty()).then(|| LrcTrack {
+            lines: doc
+                .lines
+                .into_iter()
+                .map(|line| LrcLine {
+                    timestamp_ms: line.timestamp_ms,
+                    text: line.text,
+                })
+                .collect(),
+        }),
+        plain_first_line: doc.plain_first_line,
+        instrumental: doc.instrumental,
+    };
+    core_doc
+        .active_line(position_ms, latency_comp_ms)
+        .map(str::to_owned)
 }
 
 /// Coarse-grained action contract across the UniFFI boundary (`dispatch` -> `FfiSnapshot`).
@@ -281,6 +452,14 @@ pub enum FfiAction {
         now_ms: u64,
         media: Option<FfiMediaInput>,
     },
+    RequestMediaCommand {
+        command: FfiMediaCommand,
+    },
+    UpdateCall {
+        now_ms: u64,
+        call: Option<FfiCallState>,
+    },
+    ToggleCallMute,
     TriggerHud {
         key: String,
         metric: String,
@@ -326,6 +505,12 @@ impl From<FfiAction> for AppAction {
                 now_ms,
                 media: media.map(Into::into),
             },
+            FfiAction::RequestMediaCommand { command } => Self::RequestMediaCommand(command.into()),
+            FfiAction::UpdateCall { now_ms, call } => Self::UpdateCall {
+                now_ms,
+                call: call.map(Into::into),
+            },
+            FfiAction::ToggleCallMute => Self::ToggleCallMute,
             FfiAction::TriggerHud {
                 key,
                 metric,
@@ -384,6 +569,8 @@ pub struct FfiSnapshot {
     pub privacy_mic_active: bool,
     pub privacy_cam_active: bool,
     pub active_summary: String,
+    pub media: Option<FfiMediaState>,
+    pub call: Option<FfiCallState>,
     pub mascot: FfiMascotIntent,
     pub pomodoro_remaining_secs: u32,
     pub pomodoro_running: bool,
@@ -440,6 +627,8 @@ impl OlloCoreHandle {
             privacy_mic_active,
             privacy_cam_active,
             active_summary,
+            media: snap.media.map(Into::into),
+            call: snap.call.map(Into::into),
             mascot: FfiMascotIntent {
                 mood: snap.mascot.mood.into(),
                 activity: snap.mascot.activity.into(),
@@ -537,6 +726,35 @@ impl OlloCoreHandle {
         Self::build_snapshot(&core, snap)
     }
 
+    pub fn request_media_command(&self, command: FfiMediaCommand) -> FfiSnapshot {
+        let mut core = self.lock_recovered();
+        let snap = core.dispatch(AppAction::RequestMediaCommand(command.into()));
+        Self::build_snapshot(&core, snap)
+    }
+
+    pub fn take_media_commands(&self) -> Vec<FfiMediaCommand> {
+        let mut core = self.lock_recovered();
+        core.take_media_commands()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    pub fn update_call(&self, now_ms: u64, call: Option<FfiCallState>) -> FfiSnapshot {
+        let mut core = self.lock_recovered();
+        let snap = core.dispatch(AppAction::UpdateCall {
+            now_ms,
+            call: call.map(Into::into),
+        });
+        Self::build_snapshot(&core, snap)
+    }
+
+    pub fn toggle_call_mute(&self) -> FfiSnapshot {
+        let mut core = self.lock_recovered();
+        let snap = core.dispatch(AppAction::ToggleCallMute);
+        Self::build_snapshot(&core, snap)
+    }
+
     pub fn update_privacy(
         &self,
         now_ms: u64,
@@ -623,5 +841,83 @@ mod tests {
         assert_eq!(cleared.shell_mode, FfiShellMode::Collapsed);
         assert!(!cleared.privacy_mic_active);
         assert!(!cleared.privacy_cam_active);
+    }
+
+    #[test]
+    fn handle_roundtrips_media_spectrum_commands_calls_and_lyrics() {
+        let handle = OlloCoreHandle::new(FfiLocale::EnUs, FfiPlacement::FloatingCapsule)
+            .expect("handle init");
+
+        let media_snap = handle.update_media(
+            100,
+            Some(FfiMediaInput {
+                title: "Midnight City".to_owned(),
+                artist: "M83".to_owned(),
+                album: "Hurry Up".to_owned(),
+                source_app: "Spotify".to_owned(),
+                position_ms: 42_000,
+                duration_ms: 243_000,
+                is_playing: true,
+                lyric_line: Some("Waiting in a car".to_owned()),
+                spectrum_bands: vec![1.4, -0.3, f32::NAN, 0.6],
+            }),
+        );
+        let media = media_snap.media.expect("media state");
+        assert_eq!(media.title, "Midnight City");
+        assert_eq!(media.position_ms, 42_000);
+        assert_eq!(media.duration_ms, 243_000);
+        assert_eq!(media.lyric_line.as_deref(), Some("Waiting in a car"));
+        assert_eq!(media.spectrum_bands, vec![1.0, 0.0, 0.0, 0.6, 0.0, 0.0]);
+
+        handle.request_media_command(FfiMediaCommand::Previous);
+        handle.dispatch(FfiAction::RequestMediaCommand {
+            command: FfiMediaCommand::PlayPause,
+        });
+        assert_eq!(
+            handle.take_media_commands(),
+            vec![FfiMediaCommand::Previous, FfiMediaCommand::PlayPause]
+        );
+        assert!(handle.take_media_commands().is_empty());
+
+        let call_snap = handle.update_call(
+            200,
+            Some(FfiCallState {
+                caller: "Standup".to_owned(),
+                elapsed_secs: 65,
+                muted: false,
+            }),
+        );
+        assert_eq!(call_snap.slot_kind, Some(FfiSlotKind::CriticalCall));
+        assert_eq!(
+            call_snap.call,
+            Some(FfiCallState {
+                caller: "Standup".to_owned(),
+                elapsed_secs: 65,
+                muted: false,
+            })
+        );
+        assert!(call_snap.media.is_some());
+
+        let muted = handle.toggle_call_mute();
+        assert_eq!(muted.call.as_ref().map(|c| c.muted), Some(true));
+        let ended = handle.update_call(300, None);
+        assert_eq!(ended.call, None);
+        assert_eq!(ended.slot_kind, Some(FfiSlotKind::MediaLive));
+
+        let url = build_lrclib_url(
+            "Midnight City".to_owned(),
+            "M83".to_owned(),
+            None,
+            Some(243),
+        )
+        .expect("lrclib url");
+        assert!(url.contains("track_name=Midnight%20City"));
+
+        let raw = br#"{"syncedLyrics":"[00:10.00]Line A\n[00:20.00]Line B"}"#.to_vec();
+        let doc = parse_lrclib_response(raw).expect("parsed doc");
+        assert_eq!(
+            resolve_lyric_line(doc, 15_000, 0).as_deref(),
+            Some("Line A")
+        );
     }
 }

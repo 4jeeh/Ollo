@@ -153,7 +153,27 @@ impl I18nCatalog {
                 remaining_secs / 60,
                 remaining_secs % 60
             ),
-            Some(SlotPayload::Call { caller, .. }) => caller.clone(),
+            Some(SlotPayload::Call {
+                caller,
+                elapsed_secs,
+                muted,
+            }) => {
+                let name = if caller.trim().is_empty() {
+                    self.text(locale, "ollo-call-active")
+                } else {
+                    caller.trim().to_owned()
+                };
+                if *muted {
+                    format!(
+                        "{name} · {:02}:{:02} · {}",
+                        elapsed_secs / 60,
+                        elapsed_secs % 60,
+                        self.text(locale, "ollo-call-muted")
+                    )
+                } else {
+                    format!("{name} · {:02}:{:02}", elapsed_secs / 60, elapsed_secs % 60)
+                }
+            }
             Some(SlotPayload::Privacy {
                 mic_active,
                 cam_active,
@@ -221,5 +241,46 @@ mod tests {
             catalog.text_with_number(LocaleId::IdId, "ollo-shelf-count", "count", 3),
             "3 file di rak"
         );
+    }
+
+    #[test]
+    fn resolves_media_lyrics_and_call_keys_in_both_locales() {
+        let catalog = I18nCatalog::new().expect("catalog init");
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-media-play"), "Play");
+        assert_eq!(catalog.text(LocaleId::IdId, "ollo-media-play"), "Putar");
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-media-pause"), "Pause");
+        assert_eq!(catalog.text(LocaleId::IdId, "ollo-media-pause"), "Jeda");
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-media-next"), "Next");
+        assert_eq!(
+            catalog.text(LocaleId::IdId, "ollo-media-next"),
+            "Berikutnya"
+        );
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-media-prev"), "Previous");
+        assert_eq!(
+            catalog.text(LocaleId::IdId, "ollo-media-prev"),
+            "Sebelumnya"
+        );
+        assert_eq!(
+            catalog.text(LocaleId::EnUs, "ollo-lyrics-empty"),
+            "No synced lyrics"
+        );
+        assert_eq!(
+            catalog.text(LocaleId::IdId, "ollo-lyrics-empty"),
+            "Lirik tidak tersedia"
+        );
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-call-active"), "In call");
+        assert_eq!(
+            catalog.text(LocaleId::IdId, "ollo-call-active"),
+            "Dalam panggilan"
+        );
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-call-muted"), "Muted");
+        assert_eq!(
+            catalog.text(LocaleId::IdId, "ollo-call-muted"),
+            "Mikrofon bisu"
+        );
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-call-mute"), "Mute");
+        assert_eq!(catalog.text(LocaleId::IdId, "ollo-call-mute"), "Bisukan");
+        assert_eq!(catalog.text(LocaleId::EnUs, "ollo-call-unmute"), "Unmute");
+        assert_eq!(catalog.text(LocaleId::IdId, "ollo-call-unmute"), "Aktifkan");
     }
 }

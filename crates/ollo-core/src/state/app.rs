@@ -7,7 +7,11 @@ use crate::state::mascot::{
     DefaultTamagotchiAdapter, MascotActivity, MascotAdapter, MascotFrameIntent, MascotMood,
     MascotState,
 };
-use crate::state::queue::{MediaSnapshot, PrioritySlotQueue, SlotItem, SlotKind, SlotPayload};
+use crate::state::queue::{
+    CallSnapshot, MediaCommand, MediaSnapshot, PrioritySlotQueue, SlotItem, SlotKind, SlotPayload,
+};
+
+const MAX_PENDING_MEDIA_COMMANDS: usize = 32;
 
 /// Expanded panel tabs in Ollo v0.1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -42,6 +46,12 @@ pub enum AppAction {
         now_ms: u64,
         media: Option<MediaSnapshot>,
     },
+    RequestMediaCommand(MediaCommand),
+    UpdateCall {
+        now_ms: u64,
+        call: Option<CallSnapshot>,
+    },
+    ToggleCallMute,
     TriggerHud {
         key: String,
         metric: String,
@@ -79,6 +89,8 @@ pub struct RenderSnapshot {
     pub is_animating: bool,
     pub next_expiry_ms: Option<u64>,
     pub active_slot: Option<SlotItem>,
+    pub media: Option<MediaSnapshot>,
+    pub call: Option<CallSnapshot>,
     pub mascot: MascotFrameIntent,
     pub pomodoro: PomodoroState,
     pub shelf_count: usize,
@@ -99,6 +111,7 @@ pub struct OlloAppState {
     fullscreen_suppressed: bool,
     elapsed_ms: u64,
     user_expanded: bool,
+    pending_media_commands: Vec<MediaCommand>,
 }
 
 impl Default for OlloAppState {
@@ -127,7 +140,13 @@ impl OlloAppState {
             fullscreen_suppressed: false,
             elapsed_ms: 0,
             user_expanded: false,
+            pending_media_commands: Vec::new(),
         }
+    }
+
+    /// Drains queued outbound media transport commands for host OS execution.
+    pub fn take_media_commands(&mut self) -> Vec<MediaCommand> {
+        std::mem::take(&mut self.pending_media_commands)
     }
 
     /// Processes an incoming event and updates all three layers deterministically.
@@ -175,7 +194,7 @@ impl OlloAppState {
                 self.recompute_target_mode();
             }
             AppAction::UpdateMedia { now_ms, media } => {
-                match media {
+                match media.map(MediaSnapshot::sanitized) {
                     Some(snapshot) => {
                         if snapshot.is_playing {
                             self.mascot.activity = MascotActivity::ListeningMusic;
@@ -198,6 +217,40 @@ impl OlloAppState {
                     }
                 }
                 self.recompute_target_mode();
+            }
+            AppAction::RequestMediaCommand(command) => {
+                if self.pending_media_commands.len() >= MAX_PENDING_MEDIA_COMMANDS {
+                    self.pending_media_commands.remove(0);
+                }
+                self.pending_media_commands.push(command);
+            }
+            AppAction::UpdateCall { now_ms, call } => {
+                match call {
+                    Some(call) => {
+                        self.queue.upsert(SlotItem {
+                            key: "call:active".to_owned(),
+                            kind: SlotKind::CriticalCall,
+                            payload: SlotPayload::Call {
+                                caller: call.caller,
+                                elapsed_secs: call.elapsed_secs,
+                                muted: call.muted,
+                            },
+                            updated_at_ms: now_ms,
+                            expires_at_ms: None,
+                        });
+                    }
+                    None => {
+                        self.queue.dismiss("call:active");
+                    }
+                }
+                self.recompute_target_mode();
+            }
+            AppAction::ToggleCallMute => {
+                if let Some(slot) = self.queue.get_mut("call:active")
+                    && let SlotPayload::Call { muted, .. } = &mut slot.payload
+                {
+                    *muted = !*muted;
+                }
             }
             AppAction::TriggerHud {
                 key,
@@ -344,15 +397,32 @@ impl OlloAppState {
     #[must_use]
     pub fn snapshot(&self) -> RenderSnapshot {
         let active_slot = self.queue.active_slot().cloned();
-        let audio_energy = active_slot
-            .as_ref()
+        let media = self
+            .queue
+            .get("media:active")
             .and_then(|s| match &s.payload {
-                SlotPayload::Media(m) if m.is_playing => {
-                    let sum: f32 = m.spectrum_bands.iter().copied().sum();
-                    Some(sum / 6.0)
-                }
+                SlotPayload::Media(m) => Some(m.clone()),
                 _ => None,
-            })
+            });
+        let call = self
+            .queue
+            .get("call:active")
+            .and_then(|s| match &s.payload {
+                SlotPayload::Call {
+                    caller,
+                    elapsed_secs,
+                    muted,
+                } => Some(CallSnapshot {
+                    caller: caller.clone(),
+                    elapsed_secs: *elapsed_secs,
+                    muted: *muted,
+                }),
+                _ => None,
+            });
+        let audio_energy = media
+            .as_ref()
+            .filter(|m| m.is_playing)
+            .map(|m| m.spectrum_bands.iter().copied().sum::<f32>() / 6.0)
             .unwrap_or(0.0);
 
         let mascot_adapter = DefaultTamagotchiAdapter;
@@ -370,6 +440,8 @@ impl OlloAppState {
             is_animating: self.geometry.is_animating(),
             next_expiry_ms: self.queue.next_expiry_ms(),
             active_slot,
+            media,
+            call,
             mascot,
             pomodoro: self.pomodoro.clone(),
             shelf_count: self.shelf.len(),
@@ -485,5 +557,106 @@ mod tests {
 
         app.dispatch(AppAction::SetFullscreenSuppressed(false));
         assert_eq!(app.snapshot().shell_mode, ShellMode::Peek);
+    }
+
+    #[test]
+    fn media_commands_queue_and_drain_in_order() {
+        let mut app = OlloAppState::default();
+        assert!(app.take_media_commands().is_empty());
+
+        app.dispatch(AppAction::RequestMediaCommand(MediaCommand::Previous));
+        app.dispatch(AppAction::RequestMediaCommand(MediaCommand::PlayPause));
+        app.dispatch(AppAction::RequestMediaCommand(MediaCommand::Next));
+
+        assert_eq!(
+            app.take_media_commands(),
+            vec![
+                MediaCommand::Previous,
+                MediaCommand::PlayPause,
+                MediaCommand::Next,
+            ]
+        );
+        assert!(app.take_media_commands().is_empty());
+    }
+
+    #[test]
+    fn critical_call_preempts_hud_and_media_survives_fullscreen_and_toggles_mute() {
+        let mut app = OlloAppState::default();
+        app.dispatch(AppAction::UpdateMedia {
+            now_ms: 100,
+            media: Some(MediaSnapshot {
+                title: "Midnight City".to_owned(),
+                artist: "M83".to_owned(),
+                is_playing: true,
+                spectrum_bands: [1.5, -0.2, f32::NAN, 0.5, 0.25, 0.8],
+                ..MediaSnapshot::default()
+            }),
+        });
+        let media_snap = app.snapshot();
+        let active_media = media_snap.media.as_ref().expect("media in snapshot");
+        assert_eq!(active_media.spectrum_bands, [1.0, 0.0, 0.0, 0.5, 0.25, 0.8]);
+
+        app.dispatch(AppAction::TriggerHud {
+            key: "hud:volume".to_owned(),
+            metric: "volume".to_owned(),
+            percent: 70,
+            now_ms: 200,
+            ttl_ms: 1800,
+        });
+        assert_eq!(
+            app.snapshot().active_slot.as_ref().map(|s| s.kind),
+            Some(SlotKind::TransientHud)
+        );
+        assert!(app.snapshot().media.is_some());
+
+        app.dispatch(AppAction::SetFullscreenSuppressed(true));
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+
+        app.dispatch(AppAction::UpdateCall {
+            now_ms: 300,
+            call: Some(CallSnapshot {
+                caller: "Design Sync".to_owned(),
+                elapsed_secs: 42,
+                muted: false,
+            }),
+        });
+        let call_snap = app.snapshot();
+        assert_eq!(call_snap.shell_mode, ShellMode::Compact);
+        assert_eq!(
+            call_snap.active_slot.as_ref().map(|s| s.kind),
+            Some(SlotKind::CriticalCall)
+        );
+        assert_eq!(
+            call_snap.call,
+            Some(CallSnapshot {
+                caller: "Design Sync".to_owned(),
+                elapsed_secs: 42,
+                muted: false,
+            })
+        );
+
+        app.dispatch(AppAction::ToggleCallMute);
+        assert_eq!(app.snapshot().call.map(|c| c.muted), Some(true));
+        app.dispatch(AppAction::ToggleCallMute);
+        assert_eq!(app.snapshot().call.map(|c| c.muted), Some(false));
+
+        // Ending call under fullscreen collapses cleanly; exiting fullscreen restores media.
+        app.dispatch(AppAction::UpdateCall {
+            now_ms: 2500,
+            call: None,
+        });
+        app.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 2500,
+        });
+        assert_eq!(app.snapshot().call, None);
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Collapsed);
+
+        app.dispatch(AppAction::SetFullscreenSuppressed(false));
+        assert_eq!(app.snapshot().shell_mode, ShellMode::Compact);
+        assert_eq!(
+            app.snapshot().active_slot.as_ref().map(|s| s.kind),
+            Some(SlotKind::MediaLive)
+        );
     }
 }

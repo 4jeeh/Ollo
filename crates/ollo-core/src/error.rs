@@ -18,6 +18,12 @@ pub enum OlloError {
     #[error("shelf item not found: {0}")]
     ShelfItemNotFound(String),
 
+    #[error("lyrics response exceeds maximum allowed size ({size} > {max} bytes)")]
+    LyricsPayloadTooLarge { size: usize, max: usize },
+
+    #[error("invalid lyrics JSON payload: {0}")]
+    LyricsParse(String),
+
     #[error("I/O failure: {0}")]
     Io(#[from] std::io::Error),
 }

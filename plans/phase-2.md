@@ -111,10 +111,10 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 ## Pre-Flight Checklist
 
-- [ ] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase2-coord`.
-- [ ] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (verifikasi lewat `opencode.cmd debug config`).
-- [ ] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif di harness aktif (`opencode.cmd mcp list` / Antigravity).
-- [ ] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
+- [x] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase2-coord`.
+- [x] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (verifikasi lewat `opencode.cmd debug config`).
+- [x] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif di harness aktif (`opencode.cmd mcp list` / Antigravity).
+- [x] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
 
 ---
 
@@ -122,7 +122,7 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
 
 ### Step 0: Shared Core, UniFFI, Renderer & Workspace Deps (Koordinator di `phase2-coord`)
 
-- [ ] **0.1 Core Media/Lyrics/Call Contracts (`crates/ollo-core`):**
+- [x] **0.1 Core Media/Lyrics/Call Contracts (`crates/ollo-core`):**
   - Tambah Fluent strings di `crates/ollo-core/locales/en-US/main.ftl` dan `id-ID/main.ftl` untuk kontrol media (`ollo-media-play`, `ollo-media-pause`, `ollo-media-next`, `ollo-media-prev`, `ollo-lyrics-empty`), serta call/meeting (`ollo-call-active`, `ollo-call-muted`, `ollo-call-mute`, `ollo-call-unmute`).
   - Tambah tipe & action di `crates/ollo-core/src/state/app.rs` dan `queue.rs`:
     - `MediaCommand` (`PlayPause`, `Next`, `Previous`) + outbound command queue atau return signal di `OlloCore` agar klik UI `Expanded` / `Compact` menghasilkan intent kontrol balik yang dieksekusi oleh OS host (Windows SMTC / Android `MediaController`).
@@ -130,19 +130,19 @@ Yang sudah tersedia dari Phase 0–1 di `main` (`b646372`):
     - Tambah helper murni `features/lyrics.rs` (URL builder ter-encode untuk `https://lrclib.net/api/get`, parser JSON respons `syncedLyrics`/`plainLyrics`, plus bounded LRU/ring `LrcCache` in-memory agar nol network I/O di `ollo-core`).
   - Tambah unit test (TDD): command `PlayPause`/`Next`/`Previous` queue, `CriticalCall` preemption atas `TransientHud` & `MediaLive` + tetap tampil saat fullscreen, serta parsing respons JSON LRCLIB & cache lookup.
 
-- [ ] **0.2 UniFFI Surface & Android Native Bindings (`crates/ollo-ffi` + `apps/android`):**
+- [x] **0.2 UniFFI Surface & Android Native Bindings (`crates/ollo-ffi` + `apps/android`):**
   - Perluas `FfiMediaInput` (`spectrum_bands: Vec<f32>` dengan padding/clamp ke `[f32; 6]`) serta tambah `FfiMediaState`, `FfiCallState`, `FfiMediaCommand`, dan metode/action `UpdateCall`, `ToggleCallMute`, `RequestMediaCommand` + getter/take pending commands di `OlloCoreHandle`.
   - Pastikan `FfiSnapshot` mengekspor `media: Option<FfiMediaState>` (judul, artis, album, `source_app`, `position_ms`, `duration_ms`, `is_playing`, `lyric_line`, `spectrum_bands`) dan `call: Option<FfiCallState>` (`caller`, `elapsed_secs`, `muted`).
   - Regenerate Kotlin bindings (`apps/android/app/src/main/generated/uniffi/ollo_ffi/ollo_ffi.kt` dengan `--config apps/android/uniffi.toml`) dan rebuild 3 ABI `libollo_ffi.so` via `cargo ndk`, lalu verifikasi unit test `ollo-ffi`.
 
-- [ ] **0.3 Renderer Media Controls, Lyrics & Call Mode (`crates/ollo-renderer`):**
+- [x] **0.3 Renderer Media Controls, Lyrics & Call Mode (`crates/ollo-renderer`):**
   - Perluas `icons.rs` dengan ikon vektor bersih (`play`, `pause`, `skip_previous`, `skip_next`, `phone_call`, `mic_off`).
   - Perluas `layout.rs` (`ShellHitAction::MediaPrev`, `MediaPlayPause`, `MediaNext`, `ToggleCallMute`, serta rect klik tombol di `Expanded` `Media` & `CriticalCall`), `scene.rs`, `expanded.rs`, dan `a11y.rs`:
     - `Compact`: saat `MediaLive` menampilkan judul ringkas / baris lirik aktif jika tersedia + 6-band live `spectrum_bands`; saat `CriticalCall` menampilkan ikon panggilan, nama pemanggil/rapat, timer `mm:ss`, dan status mute.
     - `Expanded` (`ActiveTab::Media`): tampilkan track/artist, lirik aktif (atau `ollo-lyrics-empty`), progress bar `position_ms / duration_ms`, serta 3 tombol kontrol (`Prev`, `Play/Pause`, `Next`). Saat `call` aktif, tampilkan status/tombol quick-mute yang terakses jelas.
   - Tambah `--render-preview` skenario media dengan lirik & panggilan (`ollo_compact_call.png`, `ollo_expanded.png` dengan `MediaSnapshot` lengkap), lalu **inspeksi visual seluruh PNG hasil render** dengan `read_file`.
 
-- [ ] **0.4 Pre-Add Crate Features & Checkpoint Step 0:**
+- [x] **0.4 Pre-Add Crate Features & Checkpoint Step 0:**
   - Tambah feature Win32/WinRT yang dibutuhkan Track A ke `Cargo.toml` / `crates/ollo-platform-win/Cargo.toml` (mis. `Media_Control`, `Foundation`, `Foundation_Collections`, `Win32_Media_Audio`, `Win32_Networking_WinHttp` agar Track A tidak perlu menyentuh `Cargo.toml`).
   - Jalankan `python scripts/gen-tokens.py --check`, `check-guards.ps1`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `--selftest`, dan `gradlew --no-daemon testDebugUnitTest lintDebug`, lalu commit ke `phase2-coord`.
 

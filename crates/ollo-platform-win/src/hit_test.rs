@@ -1,6 +1,6 @@
-#[cfg(target_os = "windows")]
-use ollo_core::AppAction;
 use ollo_core::generated_tokens::geometry;
+#[cfg(target_os = "windows")]
+use ollo_core::{AppAction, MediaCommand};
 use ollo_core::{RenderSnapshot, ShellMode, ShellPlacement};
 #[cfg(target_os = "windows")]
 use ollo_renderer::{ShellHitAction, ShellLayoutRegions};
@@ -41,6 +41,12 @@ impl HitLayout {
             ShellHitAction::SelectTab(tab) => AppAction::SelectTab(tab),
             ShellHitAction::TogglePomodoro => AppAction::TogglePomodoro,
             ShellHitAction::PetMascot => AppAction::PetMascot,
+            ShellHitAction::MediaPrev => AppAction::RequestMediaCommand(MediaCommand::Previous),
+            ShellHitAction::MediaPlayPause => {
+                AppAction::RequestMediaCommand(MediaCommand::PlayPause)
+            }
+            ShellHitAction::MediaNext => AppAction::RequestMediaCommand(MediaCommand::Next),
+            ShellHitAction::ToggleCallMute => AppAction::ToggleCallMute,
         })
     }
 }

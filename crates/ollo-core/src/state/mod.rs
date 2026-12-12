@@ -10,4 +10,6 @@ pub use mascot::{
     LocalAssistantEngine, MascotActivity, MascotAdapter, MascotFrameIntent, MascotMood,
     MascotState, NoopSyncBridge, QrShareMetadata, SyncBridge,
 };
-pub use queue::{MediaSnapshot, PrioritySlotQueue, SlotItem, SlotKind, SlotPayload};
+pub use queue::{
+    CallSnapshot, MediaCommand, MediaSnapshot, PrioritySlotQueue, SlotItem, SlotKind, SlotPayload,
+};

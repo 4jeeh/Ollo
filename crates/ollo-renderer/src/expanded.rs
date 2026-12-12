@@ -5,7 +5,7 @@ use vello::kurbo::{Circle, RoundedRect, Stroke};
 
 use crate::canvas::{
     DrawCanvas, draw_action_button, draw_equalizer, draw_mascot_orb, draw_text_centered,
-    draw_text_left,
+    draw_text_left, with_alpha,
 };
 use crate::icons;
 use crate::layout::{ShellLayoutRegions, tab_label_key};
@@ -30,16 +30,58 @@ pub(crate) fn draw_expanded(
         colors::TEXT_PRIMARY,
     );
 
-    let mode_text = i18n.text(snapshot.locale, "ollo-mode-expanded");
-    draw_text_left(
-        canvas,
-        &mode_text,
-        typography::CAPTION_SP,
-        FontWeight::Regular,
-        (header.x + 68.0, header.center_y() + 0.5),
-        140.0,
-        colors::TEXT_MUTED,
-    );
+    if let Some(call) = &snapshot.call {
+        let accent = if call.muted {
+            colors::ACCENT_AMBER
+        } else {
+            colors::ACCENT_EMERALD
+        };
+        let call_name = if call.caller.trim().is_empty() {
+            i18n.text(snapshot.locale, "ollo-call-active")
+        } else {
+            call.caller.trim().to_owned()
+        };
+        let status_text = format!(
+            "{call_name} · {:02}:{:02}",
+            call.elapsed_secs / 60,
+            call.elapsed_secs % 60
+        );
+        let right_limit = regions
+            .call_mute_button
+            .map_or(header.x1() - 32.0, |btn| btn.x - 8.0);
+        icons::draw_phone_call_icon(canvas, header.x + 74.0, header.center_y(), accent);
+        draw_text_left(
+            canvas,
+            &status_text,
+            typography::CAPTION_SP,
+            FontWeight::Semibold,
+            (header.x + 88.0, header.center_y() + 0.5),
+            (right_limit - (header.x + 88.0)).max(0.0),
+            accent,
+        );
+        if let Some(mute_btn) = regions.call_mute_button {
+            let label = i18n.text(
+                snapshot.locale,
+                if call.muted {
+                    "ollo-call-unmute"
+                } else {
+                    "ollo-call-mute"
+                },
+            );
+            draw_action_button(canvas, mute_btn, &label, accent);
+        }
+    } else {
+        let mode_text = i18n.text(snapshot.locale, "ollo-mode-expanded");
+        draw_text_left(
+            canvas,
+            &mode_text,
+            typography::CAPTION_SP,
+            FontWeight::Regular,
+            (header.x + 68.0, header.center_y() + 0.5),
+            140.0,
+            colors::TEXT_MUTED,
+        );
+    }
 
     if let Some(btn) = regions.collapse_button {
         let rrect = RoundedRect::from_rect(btn.to_kurbo(), btn.height * 0.5);
@@ -139,17 +181,16 @@ fn draw_media_tab(
     regions: &ShellLayoutRegions,
 ) {
     let content = regions.content;
-    if let Some(slot) = &snapshot.active_slot
-        && let SlotPayload::Media(media) = &slot.payload
-    {
-        let text_w = (content.width - 76.0).max(0.0);
+    let pad = f64::from(spacing::MD_DP);
+    if let Some(media) = &snapshot.media {
+        let top_text_w = (content.width - 78.0).max(0.0);
         draw_text_left(
             canvas,
             &media.title,
             typography::TITLE_SP,
             FontWeight::Semibold,
-            (left_x, cy - 10.0),
-            text_w,
+            (left_x, content.y + 18.0),
+            top_text_w,
             colors::TEXT_PRIMARY,
         );
         let artist = if media.artist.is_empty() {
@@ -160,13 +201,127 @@ fn draw_media_tab(
         draw_text_left(
             canvas,
             artist,
-            typography::BODY_SP,
+            typography::CAPTION_SP,
             FontWeight::Regular,
-            (left_x, cy + 12.0),
-            text_w,
+            (left_x, content.y + 35.0),
+            top_text_w,
             colors::TEXT_SECONDARY,
         );
-        draw_equalizer(canvas, content.x1() - 44.0, cy, 32.0, &media.spectrum_bands);
+        draw_equalizer(
+            canvas,
+            content.x1() - 46.0,
+            content.y + 24.0,
+            22.0,
+            &media.spectrum_bands,
+        );
+
+        let full_w = (content.width - pad * 2.0).max(0.0);
+        if let Some(lyric) = media
+            .lyric_line
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            draw_text_left(
+                canvas,
+                lyric,
+                typography::CAPTION_SP,
+                FontWeight::Semibold,
+                (left_x, content.y + 54.0),
+                full_w,
+                colors::ACCENT_SKY,
+            );
+        } else {
+            let empty_lyrics = i18n.text(snapshot.locale, "ollo-lyrics-empty");
+            draw_text_left(
+                canvas,
+                &empty_lyrics,
+                typography::CAPTION_SP,
+                FontWeight::Regular,
+                (left_x, content.y + 54.0),
+                full_w,
+                colors::TEXT_MUTED,
+            );
+        }
+
+        let controls_left = regions
+            .media_prev
+            .map_or(content.x1() - pad, |rect| rect.x - 14.0);
+        let bar_w = (controls_left - left_x).max(0.0);
+        if bar_w > 16.0 {
+            let bar_y = content.y1() - 28.0;
+            let bar_h = 4.0;
+            let track = RoundedRect::new(left_x, bar_y, left_x + bar_w, bar_y + bar_h, 2.0);
+            canvas.fill_rrect(track, colors::BG_OBSIDIAN);
+            canvas.stroke_rrect(track, &Stroke::new(0.8), colors::BORDER_SUBTLE);
+            let ratio = if media.duration_ms > 0 {
+                (media.position_ms.min(media.duration_ms) as f64) / (media.duration_ms as f64)
+            } else {
+                0.0
+            };
+            let fill_w = (bar_w * ratio).clamp(0.0, bar_w);
+            if fill_w > 0.0 {
+                let fill = RoundedRect::new(left_x, bar_y, left_x + fill_w, bar_y + bar_h, 2.0);
+                canvas.fill_rrect(fill, colors::ACCENT_EMERALD);
+            }
+            let timing = format!(
+                "{} / {}",
+                format_ms_mm_ss(media.position_ms),
+                format_ms_mm_ss(media.duration_ms)
+            );
+            draw_text_left(
+                canvas,
+                &timing,
+                typography::CAPTION_SP,
+                FontWeight::Regular,
+                (left_x, content.y1() - 13.0),
+                bar_w,
+                colors::TEXT_MUTED,
+            );
+        }
+
+        if let Some(prev) = regions.media_prev {
+            let pill = RoundedRect::from_rect(prev.to_kurbo(), prev.height * 0.5);
+            canvas.fill_rrect(pill, colors::BG_OBSIDIAN);
+            canvas.stroke_rrect(pill, &Stroke::new(1.0), colors::BORDER_SUBTLE);
+            icons::draw_skip_previous_icon(
+                canvas,
+                prev.center_x(),
+                prev.center_y(),
+                colors::TEXT_PRIMARY,
+            );
+        }
+        if let Some(play) = regions.media_play_pause {
+            let pill = RoundedRect::from_rect(play.to_kurbo(), play.height * 0.5);
+            canvas.fill_rrect(pill, with_alpha(colors::ACCENT_EMERALD, 46));
+            canvas.stroke_rrect(pill, &Stroke::new(1.2), colors::ACCENT_EMERALD);
+            if media.is_playing {
+                icons::draw_pause_icon(
+                    canvas,
+                    play.center_x(),
+                    play.center_y(),
+                    colors::TEXT_PRIMARY,
+                );
+            } else {
+                icons::draw_play_icon(
+                    canvas,
+                    play.center_x(),
+                    play.center_y(),
+                    colors::TEXT_PRIMARY,
+                );
+            }
+        }
+        if let Some(next) = regions.media_next {
+            let pill = RoundedRect::from_rect(next.to_kurbo(), next.height * 0.5);
+            canvas.fill_rrect(pill, colors::BG_OBSIDIAN);
+            canvas.stroke_rrect(pill, &Stroke::new(1.0), colors::BORDER_SUBTLE);
+            icons::draw_skip_next_icon(
+                canvas,
+                next.center_x(),
+                next.center_y(),
+                colors::TEXT_PRIMARY,
+            );
+        }
     } else {
         icons::draw_music_icon(canvas, left_x + 12.0, cy, colors::TEXT_MUTED);
         let empty = i18n.text(snapshot.locale, "ollo-media-empty");
@@ -180,6 +335,11 @@ fn draw_media_tab(
             colors::TEXT_SECONDARY,
         );
     }
+}
+
+fn format_ms_mm_ss(ms: u64) -> String {
+    let total_secs = ms / 1000;
+    format!("{:02}:{:02}", total_secs / 60, total_secs % 60)
 }
 
 fn draw_focus_tab(
@@ -252,6 +412,60 @@ fn draw_alerts_tab(
     let content = regions.content;
     let text_w = (content.width - f64::from(spacing::MD_DP) * 2.0).max(0.0);
     match snapshot.active_slot.as_ref().map(|s| &s.payload) {
+        Some(SlotPayload::Call {
+            caller,
+            elapsed_secs,
+            muted,
+        }) => {
+            let accent = if *muted {
+                colors::ACCENT_AMBER
+            } else {
+                colors::ACCENT_EMERALD
+            };
+            if *muted {
+                icons::draw_mic_off_icon(canvas, left_x + 12.0, cy, accent);
+            } else {
+                icons::draw_phone_call_icon(canvas, left_x + 12.0, cy, accent);
+            }
+            let title = if caller.trim().is_empty() {
+                i18n.text(snapshot.locale, "ollo-call-active")
+            } else {
+                caller.trim().to_owned()
+            };
+            let detail = if *muted {
+                format!(
+                    "{:02}:{:02} · {}",
+                    elapsed_secs / 60,
+                    elapsed_secs % 60,
+                    i18n.text(snapshot.locale, "ollo-call-muted")
+                )
+            } else {
+                format!(
+                    "{:02}:{:02} · {}",
+                    elapsed_secs / 60,
+                    elapsed_secs % 60,
+                    i18n.text(snapshot.locale, "ollo-call-active")
+                )
+            };
+            draw_text_left(
+                canvas,
+                &title,
+                typography::BODY_SP,
+                FontWeight::Semibold,
+                (left_x + 32.0, cy - 9.0),
+                (text_w - 36.0).max(0.0),
+                colors::TEXT_PRIMARY,
+            );
+            draw_text_left(
+                canvas,
+                &detail,
+                typography::CAPTION_SP,
+                FontWeight::Regular,
+                (left_x + 32.0, cy + 11.0),
+                (text_w - 36.0).max(0.0),
+                accent,
+            );
+        }
         Some(SlotPayload::Privacy {
             mic_active,
             cam_active,

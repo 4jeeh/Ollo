@@ -168,11 +168,23 @@ fn draw_compact(
 
     match snapshot.active_slot.as_ref().map(|s| &s.payload) {
         Some(SlotPayload::Media(media)) => {
+            let accent = if media.is_playing {
+                colors::ACCENT_EMERALD
+            } else {
+                colors::TEXT_MUTED
+            };
             canvas.fill_circle(Circle::new((icon_cx, cy), 11.0), colors::BG_ELEVATED);
-            icons::draw_music_icon(canvas, icon_cx, cy, colors::ACCENT_EMERALD);
+            icons::draw_music_icon(canvas, icon_cx, cy, accent);
+            let compact_label = media
+                .is_playing
+                .then_some(media.lyric_line.as_deref())
+                .flatten()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&summary);
             draw_text_left(
                 canvas,
-                &summary,
+                compact_label,
                 typography::BODY_SP,
                 FontWeight::Semibold,
                 (pill.x + 38.0, cy),
@@ -214,20 +226,73 @@ fn draw_compact(
                 colors::ACCENT_SKY,
             );
         }
-        Some(SlotPayload::Call { .. }) => {
-            draw_mascot_orb(canvas, icon_cx, cy, 6.0, snapshot);
+        Some(SlotPayload::Call {
+            caller,
+            elapsed_secs,
+            muted,
+        }) => {
+            let accent = if *muted {
+                colors::ACCENT_AMBER
+            } else {
+                colors::ACCENT_EMERALD
+            };
+            canvas.fill_circle(Circle::new((icon_cx, cy), 11.0), with_alpha(accent, 42));
+            icons::draw_phone_call_icon(canvas, icon_cx, cy, accent);
+
+            let right_edge = if let Some(mute_btn) = regions.call_mute_button {
+                let rrect = RoundedRect::from_rect(mute_btn.to_kurbo(), mute_btn.height * 0.5);
+                canvas.fill_rrect(rrect, with_alpha(accent, 40));
+                canvas.stroke_rrect(rrect, &Stroke::new(1.0), with_alpha(accent, 175));
+                if *muted {
+                    icons::draw_mic_off_icon(
+                        canvas,
+                        mute_btn.center_x(),
+                        mute_btn.center_y(),
+                        accent,
+                    );
+                } else {
+                    icons::draw_privacy_icon(
+                        canvas,
+                        mute_btn.center_x(),
+                        mute_btn.center_y(),
+                        false,
+                        accent,
+                    );
+                }
+                mute_btn.x - 6.0
+            } else {
+                pill.x1() - 10.0
+            };
+
+            let time_text = format!("{:02}:{:02}", elapsed_secs / 60, elapsed_secs % 60);
+            let badge_w = 42.0;
+            let badge = LogicalRect::new(right_edge - badge_w, cy - 10.0, badge_w, 20.0);
+            canvas.fill_rrect(
+                RoundedRect::from_rect(badge.to_kurbo(), 10.0),
+                colors::BG_ELEVATED,
+            );
+            draw_text_centered(
+                canvas,
+                &time_text,
+                typography::CAPTION_SP,
+                FontWeight::Semibold,
+                badge,
+                accent,
+            );
+
+            let caller_label = if caller.trim().is_empty() {
+                i18n.text(snapshot.locale, "ollo-call-active")
+            } else {
+                caller.trim().to_owned()
+            };
             draw_text_left(
                 canvas,
-                &summary,
+                &caller_label,
                 typography::BODY_SP,
                 FontWeight::Semibold,
                 (pill.x + 36.0, cy),
-                (pill.width - 66.0).max(0.0),
+                (badge.x - (pill.x + 42.0)).max(0.0),
                 colors::TEXT_PRIMARY,
-            );
-            canvas.fill_circle(
-                Circle::new((pill.x1() - 18.0, cy), 4.5),
-                colors::ACCENT_EMERALD,
             );
         }
         _ => {

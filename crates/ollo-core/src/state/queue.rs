@@ -43,6 +43,38 @@ pub struct MediaSnapshot {
     pub spectrum_bands: [f32; 6],
 }
 
+impl MediaSnapshot {
+    /// Clamps finite spectrum bands into `[0.0, 1.0]` and replaces non-finite values with `0.0`.
+    #[must_use]
+    pub fn sanitized(mut self) -> Self {
+        for band in &mut self.spectrum_bands {
+            *band = if band.is_finite() {
+                band.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        }
+        self
+    }
+}
+
+/// Normalized active call or meeting data pushed by platform adapters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct CallSnapshot {
+    pub caller: String,
+    pub elapsed_secs: u32,
+    pub muted: bool,
+}
+
+/// Outbound media transport intent produced by UI controls for the host OS to execute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaCommand {
+    PlayPause,
+    Next,
+    Previous,
+}
+
 /// Typed payload carried inside a prioritized slot item.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -140,6 +172,12 @@ impl PrioritySlotQueue {
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&SlotItem> {
         self.items.iter().find(|item| item.key == key)
+    }
+
+    /// Returns a mutable reference to a queued slot matching `key`, if present.
+    #[must_use]
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut SlotItem> {
+        self.items.iter_mut().find(|item| item.key == key)
     }
 
     /// Returns the earliest `expires_at_ms` deadline across all queued slots.

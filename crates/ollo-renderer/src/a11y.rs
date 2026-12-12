@@ -13,6 +13,10 @@ pub const TAB_SHELF_NODE_ID: NodeId = NodeId(11);
 pub const TAB_FOCUS_NODE_ID: NodeId = NodeId(12);
 pub const TAB_ALERTS_NODE_ID: NodeId = NodeId(13);
 pub const TAB_COMPANION_NODE_ID: NodeId = NodeId(14);
+pub const MEDIA_PREV_NODE_ID: NodeId = NodeId(20);
+pub const MEDIA_PLAY_PAUSE_NODE_ID: NodeId = NodeId(21);
+pub const MEDIA_NEXT_NODE_ID: NodeId = NodeId(22);
+pub const CALL_MUTE_NODE_ID: NodeId = NodeId(23);
 
 /// Maps an `ActiveTab` to its stable AccessKit `NodeId`.
 #[must_use]
@@ -62,6 +66,24 @@ pub fn build_accesskit_tree(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> Tr
     let mut children = vec![SUMMARY_NODE_ID, EXPAND_TOGGLE_NODE_ID];
     let mut nodes = vec![(SUMMARY_NODE_ID, summary), (EXPAND_TOGGLE_NODE_ID, toggle)];
 
+    if let Some(call) = &snapshot.call {
+        let mut mute_btn = Node::new(Role::Button);
+        mute_btn.set_label(i18n.text(
+            snapshot.locale,
+            if call.muted {
+                "ollo-call-unmute"
+            } else {
+                "ollo-call-mute"
+            },
+        ));
+        mute_btn.add_action(Action::Click);
+        if let Some(mute_rect) = regions.call_mute_button {
+            mute_btn.set_bounds(mute_rect.to_accesskit());
+        }
+        children.push(CALL_MUTE_NODE_ID);
+        nodes.push((CALL_MUTE_NODE_ID, mute_btn));
+    }
+
     if snapshot.shell_mode == ShellMode::Expanded {
         for (tab, rect) in regions.tabs {
             let id = tab_node_id(tab);
@@ -72,6 +94,42 @@ pub fn build_accesskit_tree(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> Tr
             tab_node.set_bounds(rect.to_accesskit());
             children.push(id);
             nodes.push((id, tab_node));
+        }
+
+        if let Some(media) = &snapshot.media {
+            let mut prev = Node::new(Role::Button);
+            prev.set_label(i18n.text(snapshot.locale, "ollo-media-prev"));
+            prev.add_action(Action::Click);
+            if let Some(rect) = regions.media_prev {
+                prev.set_bounds(rect.to_accesskit());
+            }
+            children.push(MEDIA_PREV_NODE_ID);
+            nodes.push((MEDIA_PREV_NODE_ID, prev));
+
+            let mut play_pause = Node::new(Role::Button);
+            play_pause.set_label(i18n.text(
+                snapshot.locale,
+                if media.is_playing {
+                    "ollo-media-pause"
+                } else {
+                    "ollo-media-play"
+                },
+            ));
+            play_pause.add_action(Action::Click);
+            if let Some(rect) = regions.media_play_pause {
+                play_pause.set_bounds(rect.to_accesskit());
+            }
+            children.push(MEDIA_PLAY_PAUSE_NODE_ID);
+            nodes.push((MEDIA_PLAY_PAUSE_NODE_ID, play_pause));
+
+            let mut next = Node::new(Role::Button);
+            next.set_label(i18n.text(snapshot.locale, "ollo-media-next"));
+            next.add_action(Action::Click);
+            if let Some(rect) = regions.media_next {
+                next.set_bounds(rect.to_accesskit());
+            }
+            children.push(MEDIA_NEXT_NODE_ID);
+            nodes.push((MEDIA_NEXT_NODE_ID, next));
         }
 
         let mut pomodoro = Node::new(Role::Button);
@@ -159,5 +217,59 @@ mod tests {
             .expect("focus tab");
         assert_eq!(focus_tab.label(), Some("Fokus"));
         assert_eq!(focus_tab.is_selected(), Some(true));
+    }
+
+    #[test]
+    fn accesskit_tree_exposes_media_transport_and_call_mute_buttons() {
+        let mut core = OlloCore::new(OlloConfig {
+            locale: LocaleId::IdId,
+            ..OlloConfig::default()
+        })
+        .expect("core init");
+
+        core.dispatch(AppAction::UpdateMedia {
+            now_ms: 100,
+            media: Some(ollo_core::MediaSnapshot {
+                title: "Midnight City".to_owned(),
+                artist: "M83".to_owned(),
+                is_playing: true,
+                ..ollo_core::MediaSnapshot::default()
+            }),
+        });
+        core.dispatch(AppAction::UpdateCall {
+            now_ms: 120,
+            call: Some(ollo_core::CallSnapshot {
+                caller: "Standup".to_owned(),
+                elapsed_secs: 30,
+                muted: false,
+            }),
+        });
+        core.dispatch(AppAction::SelectTab(ActiveTab::Media));
+        for _ in 0..120 {
+            core.dispatch(AppAction::Tick {
+                dt_ms: 16,
+                now_ms: 200,
+            });
+        }
+        let snap = core.state.snapshot();
+        let tree = build_accesskit_tree(&snap, &core.i18n);
+
+        let play_pause = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == MEDIA_PLAY_PAUSE_NODE_ID)
+            .map(|(_, node)| node)
+            .expect("play/pause node");
+        assert_eq!(play_pause.label(), Some("Jeda"));
+        assert!(play_pause.bounds().is_some());
+
+        let mute = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == CALL_MUTE_NODE_ID)
+            .map(|(_, node)| node)
+            .expect("call mute node");
+        assert_eq!(mute.label(), Some("Bisukan"));
+        assert!(mute.bounds().is_some());
     }
 }

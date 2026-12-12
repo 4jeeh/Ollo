@@ -178,3 +178,79 @@ pub(crate) fn draw_chevron_up(canvas: &mut impl DrawCanvas, cx: f64, cy: f64, co
     path.line_to((cx + 4.0, cy + 1.8));
     canvas.stroke_path(&path, &Stroke::new(1.6), color);
 }
+
+/// Draws a right-pointing play triangle centered at `(cx, cy)`.
+pub(crate) fn draw_play_icon(canvas: &mut impl DrawCanvas, cx: f64, cy: f64, color: RgbaToken) {
+    let mut tri = BezPath::new();
+    tri.move_to((cx - 3.4, cy - 5.2));
+    tri.line_to((cx + 5.2, cy));
+    tri.line_to((cx - 3.4, cy + 5.2));
+    tri.close_path();
+    canvas.fill_path(&tri, color);
+}
+
+/// Draws a two-bar pause glyph centered at `(cx, cy)`.
+pub(crate) fn draw_pause_icon(canvas: &mut impl DrawCanvas, cx: f64, cy: f64, color: RgbaToken) {
+    let left = RoundedRect::new(cx - 4.2, cy - 5.0, cx - 1.4, cy + 5.0, 1.0);
+    let right = RoundedRect::new(cx + 1.4, cy - 5.0, cx + 4.2, cy + 5.0, 1.0);
+    canvas.fill_rrect(left, color);
+    canvas.fill_rrect(right, color);
+}
+
+/// Draws a skip-previous glyph centered at `(cx, cy)`.
+pub(crate) fn draw_skip_previous_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let bar = RoundedRect::new(cx - 5.2, cy - 4.4, cx - 3.4, cy + 4.4, 0.8);
+    canvas.fill_rrect(bar, color);
+    let mut tri = BezPath::new();
+    tri.move_to((cx - 2.8, cy));
+    tri.line_to((cx + 4.4, cy - 4.4));
+    tri.line_to((cx + 4.4, cy + 4.4));
+    tri.close_path();
+    canvas.fill_path(&tri, color);
+}
+
+/// Draws a skip-next glyph centered at `(cx, cy)`.
+pub(crate) fn draw_skip_next_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut tri = BezPath::new();
+    tri.move_to((cx - 4.4, cy - 4.4));
+    tri.line_to((cx + 2.8, cy));
+    tri.line_to((cx - 4.4, cy + 4.4));
+    tri.close_path();
+    canvas.fill_path(&tri, color);
+    let bar = RoundedRect::new(cx + 3.4, cy - 4.4, cx + 5.2, cy + 4.4, 0.8);
+    canvas.fill_rrect(bar, color);
+}
+
+/// Draws a stylized phone call receiver centered at `(cx, cy)`.
+pub(crate) fn draw_phone_call_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut arc = BezPath::new();
+    arc.move_to((cx - 4.6, cy - 4.2));
+    arc.quad_to((cx - 4.8, cy + 4.8), (cx + 4.2, cy + 4.6));
+    canvas.stroke_path(&arc, &Stroke::new(2.2), color);
+    canvas.fill_circle(Circle::new((cx - 3.8, cy - 3.8), 1.9), color);
+    canvas.fill_circle(Circle::new((cx + 3.8, cy + 3.8), 1.9), color);
+}
+
+/// Draws a muted microphone glyph with diagonal slash centered at `(cx, cy)`.
+pub(crate) fn draw_mic_off_icon(canvas: &mut impl DrawCanvas, cx: f64, cy: f64, color: RgbaToken) {
+    draw_privacy_icon(canvas, cx, cy, false, color);
+    let mut slash = BezPath::new();
+    slash.move_to((cx - 5.6, cy - 5.4));
+    slash.line_to((cx + 5.6, cy + 5.4));
+    canvas.stroke_path(&slash, &Stroke::new(1.6), color);
+}

@@ -101,6 +101,8 @@ class OlloCoreBridgeTest {
             privacyMicActive = true,
             privacyCamActive = false,
             activeSummary = "Siap",
+            media = null,
+            call = null,
             mascot = FfiMascotIntent(FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null),
             pomodoroRemainingSecs = 42u,
             pomodoroRunning = true,

@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use ollo_core::{ActiveTab, AppAction, LocaleId, MediaSnapshot, OlloConfig, OlloCore, ShellMode};
+use ollo_core::{
+    ActiveTab, AppAction, CallSnapshot, LocaleId, MediaSnapshot, OlloConfig, OlloCore, ShellMode,
+};
 use ollo_renderer::{build_accesskit_tree, build_gpu_scene, render_offscreen_png};
 
 fn main() -> ExitCode {
@@ -161,7 +163,7 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let previews: [(&str, Vec<AppAction>); 6] = [
+    let previews: [(&str, Vec<AppAction>); 8] = [
         ("collapsed", vec![]),
         (
             "compact",
@@ -170,9 +172,23 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
                 media: Some(MediaSnapshot {
                     title: "Midnight City".to_owned(),
                     artist: "M83".to_owned(),
+                    position_ms: 95_000,
+                    duration_ms: 243_000,
                     is_playing: true,
+                    lyric_line: Some("Waiting in a car, waiting for a ride".to_owned()),
                     spectrum_bands: [0.35, 0.72, 0.95, 0.62, 0.84, 0.45],
                     ..MediaSnapshot::default()
+                }),
+            }],
+        ),
+        (
+            "compact_call",
+            vec![AppAction::UpdateCall {
+                now_ms: 100,
+                call: Some(CallSnapshot {
+                    caller: "Design Sync".to_owned(),
+                    elapsed_secs: 185,
+                    muted: false,
                 }),
             }],
         ),
@@ -203,9 +219,41 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
                     media: Some(MediaSnapshot {
                         title: "Midnight City".to_owned(),
                         artist: "M83".to_owned(),
+                        album: "Hurry Up, We're Dreaming".to_owned(),
+                        source_app: "Spotify".to_owned(),
+                        position_ms: 95_000,
+                        duration_ms: 243_000,
                         is_playing: true,
+                        lyric_line: Some(
+                            "Waiting in a car, waiting for a ride in the dark".to_owned(),
+                        ),
                         spectrum_bands: [0.35, 0.72, 0.95, 0.62, 0.84, 0.45],
+                    }),
+                },
+                AppAction::SelectTab(ActiveTab::Media),
+            ],
+        ),
+        (
+            "expanded_call",
+            vec![
+                AppAction::UpdateMedia {
+                    now_ms: 100,
+                    media: Some(MediaSnapshot {
+                        title: "Midnight City".to_owned(),
+                        artist: "M83".to_owned(),
+                        position_ms: 95_000,
+                        duration_ms: 243_000,
+                        is_playing: false,
+                        spectrum_bands: [0.0; 6],
                         ..MediaSnapshot::default()
+                    }),
+                },
+                AppAction::UpdateCall {
+                    now_ms: 120,
+                    call: Some(CallSnapshot {
+                        caller: "Design Sync".to_owned(),
+                        elapsed_secs: 185,
+                        muted: true,
                     }),
                 },
                 AppAction::SelectTab(ActiveTab::Media),

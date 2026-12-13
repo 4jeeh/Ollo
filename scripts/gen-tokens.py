@@ -108,6 +108,9 @@ def render_rust(design: dict[str, Any], mascot: dict[str, Any]) -> str:
     lines.extend(["}", "", "pub mod mascot_timing {"])
     for key, val in mascot["timing"].items():
         lines.append(f"    pub const {to_upper_snake(key)}: u64 = {int(val)};")
+    lines.extend(["}", "", "pub mod mascot_expression {"])
+    for key, val in mascot["expression"].items():
+        lines.append(f"    pub const {to_upper_snake(key)}: f32 = {float(val):.5f};")
     lines.extend(["}", ""])
     return "\n".join(lines)
 
@@ -157,6 +160,9 @@ def render_swift(design: dict[str, Any], mascot: dict[str, Any]) -> str:
     lines.extend(["    }", "", "    public enum MascotTiming {"])
     for key, val in mascot["timing"].items():
         lines.append(f"        public static let {to_camel_case(key)}: UInt64 = {int(val)}")
+    lines.extend(["    }", "", "    public enum MascotExpression {"])
+    for key, val in mascot["expression"].items():
+        lines.append(f"        public static let {to_camel_case(key)}: Double = {float(val):.5f}")
     lines.extend(["    }", "}", ""])
     return "\n".join(lines)
 
@@ -201,6 +207,9 @@ def render_kotlin(design: dict[str, Any], mascot: dict[str, Any]) -> str:
     lines.extend(["    }", "", "    object MascotTiming {"])
     for key, val in mascot["timing"].items():
         lines.append(f"        const val {to_upper_snake(key)}: Long = {int(val)}L")
+    lines.extend(["    }", "", "    object MascotExpression {"])
+    for key, val in mascot["expression"].items():
+        lines.append(f"        const val {to_upper_snake(key)}: Float = {float(val):.5f}f")
     lines.extend(["    }", "}", ""])
     return "\n".join(lines)
 

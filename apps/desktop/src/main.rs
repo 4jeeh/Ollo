@@ -41,7 +41,9 @@ fn print_usage() {
         "  ollo-desktop --render-preview <dir>  Render offscreen CPU preview PNGs via vello_cpu"
     );
     println!("  ollo-desktop --dump-state            Print initial RenderSnapshot JSON");
-    println!("  ollo-desktop --run                   Run the live Windows shell");
+    println!(
+        "  ollo-desktop --run                   Run the live desktop overlay (Windows active; macOS/Linux preview only)"
+    );
     println!("  ollo-desktop --overlay-spike [--smoke]  Run the Windows DirectComposition overlay");
 }
 
@@ -79,7 +81,9 @@ fn run_windows_shell(smoke: bool, entrypoint: &str) -> ExitCode {
     #[cfg(not(target_os = "windows"))]
     {
         let _ = smoke;
-        eprintln!("[FAIL] {entrypoint} requires Windows");
+        eprintln!(
+            "[FAIL] {entrypoint} live overlay host is currently implemented for Windows only; use --selftest, --render-preview, or --dump-state on this OS"
+        );
         ExitCode::FAILURE
     }
 }
@@ -482,7 +486,10 @@ fn run_platform_probe() -> ExitCode {
     #[cfg(target_os = "linux")]
     match ollo_platform_linux::probe_capabilities() {
         Ok(caps) => {
-            println!("Ollo Linux shell ready ({:?})", caps.backend);
+            println!(
+                "Ollo Linux preview ready ({:?}; live overlay host requires Windows for now; try --selftest or --render-preview)",
+                caps.backend
+            );
             ExitCode::SUCCESS
         }
         Err(err) => {
@@ -495,7 +502,7 @@ fn run_platform_probe() -> ExitCode {
     match ollo_platform_mac::probe_capabilities() {
         Ok(caps) => {
             println!(
-                "Ollo macOS shell ready (NSPanel={})",
+                "Ollo macOS preview ready (NSPanel={}; live overlay host requires Windows for now; try --selftest or --render-preview)",
                 caps.supports_nonactivating_nspanel
             );
             ExitCode::SUCCESS

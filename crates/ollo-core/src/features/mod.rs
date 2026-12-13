@@ -5,7 +5,6 @@ pub mod notes;
 pub mod shelf;
 pub mod storage;
 pub mod timer;
-pub mod weather;
 
 pub use assistant::{
     AssistantContext, AssistantIntent, MAX_ASSISTANT_PROMPT_BYTES, MAX_MATH_DEPTH, MathEvalError,
@@ -30,4 +29,3 @@ pub use storage::{
     remove_from_shelf_sandbox, save_config_atomic, save_notes_atomic, write_bytes_atomic,
 };
 pub use timer::{PomodoroPhase, PomodoroState};
-pub use weather::{WeatherCondition, WeatherSnapshot};

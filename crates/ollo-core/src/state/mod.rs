@@ -11,7 +11,7 @@ pub use geometry::{ShellGeometryState, ShellMode, Spring1D};
 pub use mascot::{
     AssistantEngine, AssistantRequest, AssistantResponse, DefaultTamagotchiAdapter,
     LocalAssistantEngine, MascotActivity, MascotAdapter, MascotFrameIntent, MascotMood,
-    MascotState, NoopSyncBridge, PetIntensity, QrShareMetadata, SyncBridge,
+    MascotState, PetIntensity,
 };
 pub use mascot_engine::MascotEngine;
 pub use queue::{

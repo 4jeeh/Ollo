@@ -1,7 +1,7 @@
 use crate::config::{FeatureFlagKind, OlloConfig};
 use crate::features::{
     AssistantContext, AssistantIntent, ClipboardHistory, NotesStore, PomodoroState, ShelfEntry,
-    ShelfStore, WeatherSnapshot, build_localized_reply, classify_intent, sanitize_assistant_draft,
+    ShelfStore, build_localized_reply, classify_intent, sanitize_assistant_draft,
     sanitize_assistant_prompt,
 };
 use crate::i18n::I18nCatalog;
@@ -29,7 +29,6 @@ pub struct OlloAppState {
     pub shelf: ShelfStore,
     pub notes: NotesStore,
     pub clipboard: ClipboardHistory,
-    pub weather: Option<WeatherSnapshot>,
     assistant_reply: Option<AssistantResponse>,
     assistant_input_open: bool,
     assistant_input_text: String,
@@ -71,7 +70,6 @@ impl OlloAppState {
             shelf: ShelfStore::default(),
             notes: NotesStore::default(),
             clipboard: ClipboardHistory::new(),
-            weather: None,
             assistant_reply: None,
             assistant_input_open: false,
             assistant_input_text: String::new(),
@@ -673,7 +671,6 @@ impl OlloAppState {
             shelf_items: self.shelf.entries().to_vec(),
             notes_text: self.notes.text().to_owned(),
             clipboard: self.clipboard.entries().to_vec(),
-            weather: self.weather.clone(),
         }
     }
 }

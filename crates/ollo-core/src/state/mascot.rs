@@ -238,34 +238,6 @@ impl AssistantEngine for LocalAssistantEngine {
     }
 }
 
-/// Reserved metadata for opt-in Wi-Fi QR local transfer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QrShareMetadata {
-    pub endpoint_url: String,
-    pub session_token: String,
-    pub expires_in_secs: u32,
-}
-
-/// Future opt-in Desktop <-> Android sync boundary (no-op in v0.1 local-first mode).
-pub trait SyncBridge: Send + Sync {
-    fn is_paired(&self) -> bool;
-    fn describe_qr_session(&self) -> Option<QrShareMetadata>;
-}
-
-/// Default offline v0.1 implementation keeping desktop and mobile independent.
-#[derive(Debug, Default)]
-pub struct NoopSyncBridge;
-
-impl SyncBridge for NoopSyncBridge {
-    fn is_paired(&self) -> bool {
-        false
-    }
-
-    fn describe_qr_session(&self) -> Option<QrShareMetadata> {
-        None
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

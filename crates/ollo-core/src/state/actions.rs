@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::config::{FeatureFlagKind, LocaleId, MascotTintMode, OlloConfig, ShellPlacement};
-use crate::features::{ClipboardEntry, PomodoroState, ShelfEntry, WeatherSnapshot};
+use crate::features::{ClipboardEntry, PomodoroState, ShelfEntry};
 use crate::state::geometry::ShellMode;
 use crate::state::mascot::{AssistantResponse, MascotFrameIntent, PetIntensity};
 use crate::state::queue::{CallSnapshot, MediaCommand, MediaSnapshot, SlotItem};
@@ -138,5 +138,4 @@ pub struct RenderSnapshot {
     pub shelf_items: Vec<ShelfEntry>,
     pub notes_text: String,
     pub clipboard: Vec<ClipboardEntry>,
-    pub weather: Option<WeatherSnapshot>,
 }

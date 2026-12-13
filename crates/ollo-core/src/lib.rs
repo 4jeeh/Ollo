@@ -16,9 +16,9 @@ pub use i18n::I18nCatalog;
 pub use state::{
     ActiveTab, AppAction, AssistantEngine, AssistantRequest, AssistantResponse, CallSnapshot,
     DefaultTamagotchiAdapter, LocalAssistantEngine, MascotActivity, MascotAdapter, MascotEngine,
-    MascotFrameIntent, MascotMood, MascotState, MediaCommand, MediaSnapshot, NoopSyncBridge,
-    OlloAppState, PetIntensity, PrioritySlotQueue, QrShareMetadata, RenderSnapshot,
-    ShellGeometryState, ShellMode, SlotItem, SlotKind, SlotPayload, Spring1D, SyncBridge,
+    MascotFrameIntent, MascotMood, MascotState, MediaCommand, MediaSnapshot, OlloAppState,
+    PetIntensity, PrioritySlotQueue, RenderSnapshot, ShellGeometryState, ShellMode, SlotItem,
+    SlotKind, SlotPayload, Spring1D,
 };
 
 /// Top-level facade combining application state and Fluent localization.

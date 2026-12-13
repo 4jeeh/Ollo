@@ -9,7 +9,20 @@ use super::{Result, win32};
 
 pub(super) const FRAME_TIMER_ID: usize = 1;
 pub(super) const EXPIRY_TIMER_ID: usize = 2;
+pub(super) const POMODORO_TIMER_ID: usize = 3;
+const SECOND_MS: u32 = 1000;
 const FRAME_MS: u32 = 16;
+
+#[test]
+fn animation_time_is_not_counted_twice() {
+    let mut timers = Timers::new(HWND::default());
+    timers.pomodoro = true;
+    assert_eq!(timers.tick_delta(40, false), 40);
+    assert_eq!(timers.tick_delta(0, true), 960);
+    assert_eq!(timers.tick_delta(0, true), 1000);
+    timers.pomodoro = false;
+    assert_eq!(timers.tick_delta(0, true), 0);
+}
 
 pub(crate) fn expiry_delay(deadline_ms: Option<u64>, now_ms: u64) -> Option<u32> {
     deadline_ms.map(|deadline| {
@@ -23,6 +36,8 @@ pub(super) struct Timers {
     hwnd: HWND,
     pub last_frame: Option<Instant>,
     pub expiry_deadline: Option<u64>,
+    pub pomodoro: bool,
+    frame_credit: u32,
 }
 
 impl Timers {
@@ -31,10 +46,41 @@ impl Timers {
             hwnd,
             last_frame: None,
             expiry_deadline: None,
+            pomodoro: false,
+            frame_credit: 0,
         }
     }
 
-    pub fn sync(&mut self, animating: bool, deadline: Option<u64>, now_ms: u64) -> Result<()> {
+    // Core advances both the spring and the countdown on every Tick.
+    pub fn tick_delta(&mut self, frame: u32, second: bool) -> u32 {
+        if !self.pomodoro {
+            return frame;
+        }
+        self.frame_credit = self.frame_credit.saturating_add(frame);
+        if !second {
+            return frame;
+        }
+        let remaining = SECOND_MS.saturating_sub(self.frame_credit);
+        self.frame_credit = self.frame_credit.saturating_sub(SECOND_MS);
+        frame + remaining
+    }
+
+    pub fn sync(
+        &mut self,
+        animating: bool,
+        deadline: Option<u64>,
+        now_ms: u64,
+        running: bool,
+    ) -> Result<()> {
+        if running != self.pomodoro {
+            if running {
+                self.set(POMODORO_TIMER_ID, SECOND_MS)?;
+            } else {
+                self.kill(POMODORO_TIMER_ID)?;
+            }
+            self.pomodoro = running;
+            self.frame_credit = 0;
+        }
         match (self.last_frame.is_some(), animating) {
             (false, true) => {
                 self.set(FRAME_TIMER_ID, FRAME_MS)?;
@@ -90,6 +136,9 @@ impl Timers {
 
 impl Drop for Timers {
     fn drop(&mut self) {
+        if self.pomodoro {
+            let _ = self.kill(POMODORO_TIMER_ID);
+        }
         if self.last_frame.is_some() {
             let _ = self.kill(FRAME_TIMER_ID);
         }

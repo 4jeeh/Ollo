@@ -250,7 +250,12 @@ impl CompositionSurface {
         let Some(frame) = &self.frame else {
             return Err(gpu_error("render", "missing intermediate texture"));
         };
-        let logical_scene = build_gpu_scene(
+        let build = if settings {
+            ollo_renderer::build_settings_scene
+        } else {
+            build_gpu_scene
+        };
+        let logical_scene = build(
             snapshot,
             i18n,
             f64::from(width) / scale,

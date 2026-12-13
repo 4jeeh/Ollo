@@ -1,5 +1,6 @@
 mod audio;
 mod call;
+pub(super) mod clipboard;
 pub(crate) mod fullscreen;
 mod loopback;
 mod lyrics;

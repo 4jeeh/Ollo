@@ -14,16 +14,23 @@ use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use super::timers::{EXPIRY_TIMER_ID, FRAME_TIMER_ID};
+use super::timers::{EXPIRY_TIMER_ID, FRAME_TIMER_ID, POMODORO_TIMER_ID};
 use super::watchers::{WM_FULLSCREEN_CHANGED, power_setting_changed};
 use super::{Result, win32};
 use crate::hit_test::{HitLayout, PillRect};
 use crate::{WinPlatformError, non_activating_overlay_ex_style};
+use ollo_renderer::{SettingsHitAction, SettingsLayoutRegions};
 
 const CLASS_NAME: PCWSTR = w!("Ollo.DynamicIsland");
 const SETTINGS_STYLE: WINDOW_STYLE = WS_OVERLAPPEDWINDOW;
 const SETTINGS_EX_STYLE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
 const ESCAPE_KEY: usize = 0x1b;
+
+// The workspace Windows feature set does not include UI_Input_KeyboardAndMouse.
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn DragDetect(hwnd: HWND, point: POINT) -> windows::core::BOOL;
+}
 
 pub(super) fn dpi_scale(dpi: u32) -> f64 {
     f64::from(dpi) / f64::from(USER_DEFAULT_SCREEN_DPI)
@@ -72,6 +79,10 @@ pub(super) struct Events {
     pub close: bool,
     pub action: Option<AppAction>,
     pub open_settings: bool,
+    pub settings_action: Option<SettingsHitAction>,
+    pub clipboard_changed: bool,
+    pub pomodoro: bool,
+    pub drag_export: bool,
     pub frame: bool,
     pub expiry: bool,
     pub fullscreen: bool,
@@ -85,6 +96,7 @@ struct WindowState {
     overlay: bool,
     hit_rect: Cell<PillRect>,
     hit_layout: RefCell<Option<HitLayout>>,
+    export_pressed: Cell<bool>,
     events: Cell<Events>,
 }
 
@@ -113,6 +125,7 @@ impl Window {
             overlay,
             hit_rect: Cell::default(),
             hit_layout: RefCell::default(),
+            export_pressed: Cell::default(),
             events: Cell::default(),
         });
         let title: Vec<_> = title.encode_utf16().chain([0]).collect();
@@ -247,10 +260,10 @@ impl Window {
     }
 
     fn size_settings(&self) -> Result<()> {
-        let (width, height) = canvas_size(self.dpi);
+        let scale = dpi_scale(self.dpi);
         let mut rect = RECT {
-            right: width,
-            bottom: height,
+            right: (f64::from(geometry::SETTINGS_WIDTH_DP) * scale).round() as i32,
+            bottom: (f64::from(geometry::SETTINGS_HEIGHT_DP) * scale).round() as i32,
             ..Default::default()
         };
         unsafe {
@@ -371,16 +384,58 @@ fn handle_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     HTTRANSPARENT as isize
                 });
             }
-            WM_LBUTTONUP if state.overlay => {
+            WM_LBUTTONDOWN | WM_LBUTTONUP if state.overlay => {
+                if msg == WM_LBUTTONUP && state.export_pressed.replace(false) {
+                    return LRESULT(0);
+                }
                 let point = message_point(lp);
                 let action = state
                     .hit_layout
                     .borrow()
                     .as_ref()
                     .and_then(|layout| layout.action(point.x, point.y));
-                if let Some(action) = action {
-                    state.signal(hwnd, |events| events.action = Some(action));
+                let mut drag = false;
+                if msg == WM_LBUTTONDOWN {
+                    state
+                        .export_pressed
+                        .set(matches!(action, Some(AppAction::RequestShelfExport { .. })));
+                    if !state.export_pressed.get() {
+                        return LRESULT(0);
+                    }
+                    let mut screen = point;
+                    drag =
+                        unsafe { windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut screen) }
+                            .as_bool()
+                            && unsafe { DragDetect(hwnd, screen) }.as_bool();
                 }
+                if let Some(action) = action {
+                    state.signal(hwnd, |events| {
+                        events.action = Some(action);
+                        events.drag_export = drag;
+                    });
+                }
+            }
+            WM_LBUTTONUP => {
+                let mut rect = RECT::default();
+                if unsafe { GetClientRect(hwnd, &mut rect) }.is_ok() {
+                    let scale = dpi_scale(Window::query_dpi(hwnd));
+                    let point = message_point(lp);
+                    let layout = SettingsLayoutRegions::compute(
+                        rect.right as f64 / scale,
+                        rect.bottom as f64 / scale,
+                    );
+                    if let Some(action) =
+                        layout.hit_test(point.x as f64 / scale, point.y as f64 / scale)
+                    {
+                        state.signal(hwnd, |events| events.settings_action = Some(action));
+                    }
+                }
+            }
+            WM_CLIPBOARDUPDATE if state.overlay => {
+                state.signal(hwnd, |events| events.clipboard_changed = true)
+            }
+            WM_TIMER if state.overlay && wp.0 == POMODORO_TIMER_ID => {
+                state.signal(hwnd, |events| events.pomodoro = true)
             }
             WM_RBUTTONUP if state.overlay => {
                 let point = message_point(lp);

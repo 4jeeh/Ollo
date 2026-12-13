@@ -1,15 +1,15 @@
 mod gpu;
+mod shelf;
 mod smoke;
+mod storage;
 pub(crate) mod timers;
 pub(crate) mod watchers;
 mod window;
 
 use std::time::Instant;
 
-use ollo_core::{AppAction, I18nCatalog, OlloConfig, OlloCore, RenderSnapshot};
-use windows::Win32::System::Com::{
-    COINIT, COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
-};
+use ollo_core::{AppAction, I18nCatalog, OlloCore, RenderSnapshot, features::MAX_SHELF_ITEMS};
+use windows::Win32::System::Com::{COINIT, CoInitializeEx, CoUninitialize};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -24,6 +24,15 @@ use watchers::Watchers;
 use window::{Window, WindowClass, dpi_scale};
 
 type Result<T> = std::result::Result<T, WinPlatformError>;
+
+fn diagnostic(message: &'static str) {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn OutputDebugStringW(message: *const u16);
+    }
+    let text: Vec<_> = message.encode_utf16().chain([0]).collect();
+    unsafe { OutputDebugStringW(text.as_ptr()) };
+}
 
 fn win32(operation: &'static str, source: windows::core::Error) -> WinPlatformError {
     WinPlatformError::Win32 { operation, source }
@@ -93,30 +102,24 @@ impl Settings {
         self.0 = None;
     }
 
-    fn update(
-        &mut self,
-        gpu: &mut Gpu,
-        snapshot: &RenderSnapshot,
-        i18n: &I18nCatalog,
-        redraw: bool,
-    ) -> Result<bool> {
+    fn events(&mut self) -> Result<window::Events> {
         let Some(panel) = &mut self.0 else {
-            return Ok(false);
+            return Ok(Default::default());
         };
         let events = panel.window.take_events();
         if events.close {
             self.close();
-            return Ok(false);
+            return Ok(Default::default());
         }
         panel.window.apply_display_events(&events)?;
-        if redraw || events.redraw || events.display_changed || events.dpi_change.is_some() {
-            return panel.render(gpu, snapshot, i18n, true);
-        }
-        Ok(false)
+        Ok(events)
     }
 }
 
 struct Shell<'a> {
+    target: shelf::Registration,
+    clipboard: Option<watchers::clipboard::Clipboard>,
+    storage: Option<storage::Storage>,
     watchers: Option<Watchers>,
     timers: Timers,
     settings: Settings,
@@ -158,6 +161,59 @@ impl Shell<'_> {
         self.snapshot_changed = true;
     }
 
+    fn sync_io(&mut self, events: &window::Events, now_ms: u64) {
+        if events.clipboard_changed
+            && let Some(action) = self
+                .clipboard
+                .as_ref()
+                .and_then(|c| c.read(self.snapshot.config.features.privacy_redaction, now_ms))
+        {
+            self.dispatch(action);
+        }
+        if let Some(clipboard) = &mut self.clipboard {
+            for text in self.core.take_clipboard_requests() {
+                if clipboard.write(&text).is_err() {
+                    diagnostic("Ollo: clipboard write failed");
+                }
+            }
+        }
+        let (hover, files) = self.target.take();
+        if let Some(file_count) = hover {
+            self.dispatch(AppAction::SetDragHover {
+                active: file_count != 0,
+                file_count,
+                now_ms,
+            });
+        }
+        let mut rejected = Vec::new();
+        while let Some(reply) = self.storage.as_mut().and_then(storage::Storage::next) {
+            match reply {
+                storage::Reply::Copied(Some(entry)) => {
+                    self.dispatch(AppAction::StageShelfItem(entry.clone()));
+                    if self.core.state.shelf.get(&entry.id).is_none() {
+                        rejected.push(entry);
+                    }
+                }
+                storage::Reply::Copied(None) => diagnostic("Ollo: shelf copy failed"),
+                storage::Reply::Export(id, path, drag) => {
+                    if self.core.state.shelf.get(&id).is_some() {
+                        self.target.capacity(0);
+                        shelf::export(&path, drag);
+                    }
+                }
+            }
+        }
+        if let Some(storage) = &mut self.storage {
+            storage.submit(&mut self.core, files, rejected, events.drag_export);
+            let slots = if self.snapshot.config.features.file_shelf {
+                MAX_SHELF_ITEMS.saturating_sub(self.snapshot.shelf_count + storage.copying)
+            } else {
+                0
+            };
+            self.target.capacity(slots);
+        }
+    }
+
     fn advance(&mut self) -> Result<Update> {
         let mut events = self.overlay.window.take_events();
         if events.close {
@@ -169,6 +225,10 @@ impl Shell<'_> {
         self.overlay.window.apply_display_events(&events)?;
         let mut update = Update::default();
         let now_ms = self.now_ms();
+        let settings = self.settings.events()?;
+        if let Some(action) = settings.settings_action {
+            self.dispatch(action.into_app_action(&self.core.state.config));
+        }
         if let Some(watchers) = &mut self.watchers {
             for action in watchers.actions(&events, now_ms).into_iter().flatten() {
                 self.dispatch(action);
@@ -180,16 +240,18 @@ impl Shell<'_> {
         update.expired = events.expiry && self.timers.take_expiry()?;
         let frame_dt = events.frame.then(|| self.timers.frame_elapsed()).flatten();
         update.ticked = frame_dt.is_some();
-        if update.ticked || update.expired {
-            self.dispatch(AppAction::Tick {
-                dt_ms: frame_dt.unwrap_or(0),
-                now_ms,
-            });
+        if update.ticked || update.expired || (events.pomodoro && self.timers.pomodoro) {
+            let dt_ms = self
+                .timers
+                .tick_delta(frame_dt.unwrap_or(0), events.pomodoro);
+            self.dispatch(AppAction::Tick { dt_ms, now_ms });
         }
+        self.sync_io(&events, now_ms);
         self.timers.sync(
             self.snapshot.is_animating,
             self.snapshot.next_expiry_ms,
             self.now_ms(),
+            self.snapshot.pomodoro.is_running,
         )?;
 
         let snapshot_changed = std::mem::take(&mut self.snapshot_changed);
@@ -203,22 +265,23 @@ impl Shell<'_> {
                     .render(&mut self.gpu, &self.snapshot, &self.core.i18n, false)?;
         }
 
-        if events.open_settings && !self.settings.is_open() {
+        let opening = events.open_settings && !self.settings.is_open();
+        if opening {
             self.settings
                 .open(self.class, &self.gpu, &self.core.t("ollo-settings-title"))?;
+        }
+        if let Some(panel) = &mut self.settings.0
+            && (opening
+                || snapshot_changed
+                || settings.redraw
+                || settings.display_changed
+                || settings.dpi_change.is_some())
+        {
             update.settings_presented =
-                self.settings
-                    .update(&mut self.gpu, &self.snapshot, &self.core.i18n, true)?;
-            if let Some(settings) = &self.settings.0 {
-                settings.window.show(!self.smoke)?;
+                panel.render(&mut self.gpu, &self.snapshot, &self.core.i18n, true)?;
+            if opening {
+                panel.window.show(!self.smoke)?;
             }
-        } else {
-            update.settings_presented = self.settings.update(
-                &mut self.gpu,
-                &self.snapshot,
-                &self.core.i18n,
-                snapshot_changed,
-            )?;
         }
         Ok(update)
     }
@@ -226,11 +289,10 @@ impl Shell<'_> {
 
 pub(super) fn run(smoke: bool) -> Result<()> {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let _apartment =
-        Apartment::enter(COINIT_APARTMENTTHREADED).map_err(|err| win32("CoInitializeEx", err))?;
+    let _apartment = shelf::OleApartment::enter().map_err(|err| win32("OleInitialize", err))?;
     let class = WindowClass::register()?;
-    let core = OlloCore::new(OlloConfig::default())
-        .map_err(|err| WinPlatformError::InitFailed(err.to_string()))?;
+    let root = (!smoke).then(storage::root).transpose()?;
+    let core = storage::load(root.as_deref())?;
     let snapshot = core.state.snapshot();
     let window = Window::create(&class, &core.t("ollo-app-name"), true)?;
     let instance = gpu::instance();
@@ -241,7 +303,21 @@ pub(super) fn run(smoke: bool) -> Result<()> {
     let presented = overlay.render(&mut gpu, &snapshot, &core.i18n, false)?;
     overlay.window.show(false)?;
 
+    let hwnd = overlay.window.hwnd;
+    let target =
+        shelf::Registration::register(hwnd).map_err(|err| win32("RegisterDragDrop", err))?;
+    if !smoke && snapshot.config.features.file_shelf {
+        target.capacity(MAX_SHELF_ITEMS);
+    }
     let mut shell = Shell {
+        target,
+        clipboard: (!smoke)
+            .then(|| watchers::clipboard::Clipboard::listen(hwnd))
+            .transpose()
+            .map_err(|err| win32("AddClipboardFormatListener", err))?,
+        storage: root
+            .map(|path| storage::Storage::start(hwnd, path))
+            .transpose()?,
         watchers: (!smoke).then(|| Watchers::new(overlay.window.hwnd)),
         timers,
         settings: Settings::default(),

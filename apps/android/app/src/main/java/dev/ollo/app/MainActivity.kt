@@ -9,6 +9,7 @@ import android.os.BadParcelableException
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,6 +55,7 @@ import dev.ollo.app.storage.OlloSharedStore
 import dev.ollo.app.ui.OlloIslandHost
 import dev.ollo.app.ui.OlloSettingsPanel
 import dev.ollo.app.ui.olloAndroidString
+import dev.ollo.app.ui.olloColors
 import dev.ollo.app.ui.rememberOlloIslandState
 import dev.ollo.app.watchers.captureForegroundClipboard
 import kotlinx.coroutines.Job
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
             pendingShares.clear()
         }
         setContent {
-            MaterialTheme(colorScheme = settingsColors) {
+            MaterialTheme(colorScheme = olloColors) {
                 Box(
                     Modifier.fillMaxSize().background(Color(Colors.BG_OBSIDIAN))
                         .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -125,7 +126,11 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(Spacing.MD_DP.dp),
         ) {
             if (!OlloAccessibilityService.overlayVisible) {
-                OlloIslandHost(shared, rememberOlloIslandState(shared), onCaptureClipboard = captureClipboard)
+                val state = rememberOlloIslandState(shared)
+                BackHandler(enabled = state.value.isExpanded && state.value.assistantInputOpen) {
+                    shared.publish(shared.bridge.toggleAssistantInput(false))
+                }
+                OlloIslandHost(shared, state, onCaptureClipboard = captureClipboard)
             } else {
                 val reserved = if (expanded) Geometry.EXPANDED_HEIGHT_DP else Geometry.MIN_TOUCH_TARGET_DP
                 Spacer(Modifier.height(reserved.dp))
@@ -188,15 +193,3 @@ private fun Intent.sharedFileUris(): List<Uri> {
         emptyList()
     }
 }
-
-private val settingsColors = darkColorScheme(
-    primary = Color(Colors.ACCENT_EMERALD),
-    onPrimary = Color(Colors.BG_OBSIDIAN),
-    secondaryContainer = Color(Colors.BG_ELEVATED),
-    onSecondaryContainer = Color(Colors.TEXT_PRIMARY),
-    surface = Color(Colors.BG_OBSIDIAN),
-    onSurface = Color(Colors.TEXT_PRIMARY),
-    onSurfaceVariant = Color(Colors.TEXT_SECONDARY),
-    outline = Color(Colors.TEXT_MUTED),
-    error = Color(Colors.ACCENT_CRIMSON),
-)

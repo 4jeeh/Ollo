@@ -3,10 +3,17 @@ package dev.ollo.app.overlay
 import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.os.Build
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,10 +34,12 @@ import androidx.lifecycle.lifecycleScope
 import dev.ollo.app.storage.OlloRuntime
 import dev.ollo.app.storage.OlloSharedStore
 import dev.ollo.app.ui.OlloIslandHost
+import dev.ollo.app.ui.olloColors
 import dev.ollo.app.ui.rememberOlloIslandState
 import dev.ollo.app.watchers.IslandWatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import uniffi.ollo_ffi.FfiActiveTab
 
 /**
  * Non-focus-stealing Android overlay host using TYPE_ACCESSIBILITY_OVERLAY.
@@ -45,7 +54,8 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
     private var windowManager: WindowManager? = null
-    private var overlayView: ComposeView? = null
+    private var overlayView: FrameLayout? = null
+    private var composeView: ComposeView? = null
     private var runtime: OlloRuntime? = null
     private var connecting: Job? = null
     private var displayRevision by mutableIntStateOf(0)
@@ -83,8 +93,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             initialBounds.width,
             initialBounds.height,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            overlayWindowFlags(isExpanded = false, assistantInputOpen = false),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -95,6 +104,30 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
+        fun closeAssistant() {
+            val state = shared.state.value
+            if (state.isExpanded && state.assistantInputOpen) {
+                shared.publish(shared.bridge.toggleAssistantInput(false))
+            }
+        }
+        val root = object : FrameLayout(this) {
+            override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+                if (handleBackKey(event)) return true
+                return super.dispatchKeyEventPreIme(event)
+            }
+
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (handleBackKey(event)) return true
+                return super.dispatchKeyEvent(event)
+            }
+
+            private fun handleBackKey(event: KeyEvent): Boolean {
+                val state = shared.state.value
+                if (event.keyCode != KeyEvent.KEYCODE_BACK || !state.isExpanded || !state.assistantInputOpen) return false
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) closeAssistant()
+                return true
+            }
+        }
         val view = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@OlloAccessibilityService)
             setViewTreeSavedStateRegistryOwner(this@OlloAccessibilityService)
@@ -111,23 +144,39 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
                 val uiState = rememberOlloIslandState(shared)
                 val density = LocalDensity.current.density
                 val metrics = remember(displayRevision) { wm.currentWindowMetrics }
-                val bounds = overlayBoundsPx(uiState.value, density, metrics)
+                val state = uiState.value
+                val inputOpen = state.assistantInputOpen && state.activeTab == FfiActiveTab.COMPANION
+                val flags = overlayWindowFlags(state.isExpanded, inputOpen)
+                val bounds = overlayBoundsPx(state, density, metrics)
                 SideEffect {
-                    if (bounds != appliedBounds) {
+                    if (bounds != appliedBounds || params.flags != flags) {
                         params.width = bounds.width
                         params.height = bounds.height
                         params.x = bounds.centerOffsetX
                         params.y = bounds.topMargin
-                        wm.updateViewLayout(this, params)
+                        params.flags = flags
+                        wm.updateViewLayout(root, params)
                         appliedBounds = bounds
                     }
                 }
-                OlloIslandHost(shared, uiState)
+                if (Build.VERSION.SDK_INT >= 33 && state.isExpanded && inputOpen) {
+                    DisposableEffect(Unit) {
+                        val dispatcher = root.findOnBackInvokedDispatcher()
+                        val callback = OnBackInvokedCallback { closeAssistant() }
+                        dispatcher?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+                        onDispose { dispatcher?.unregisterOnBackInvokedCallback(callback) }
+                    }
+                }
+                MaterialTheme(colorScheme = olloColors) {
+                    OlloIslandHost(shared, uiState)
+                }
             }
         }
-        wm.addView(view, params)
+        root.addView(view)
+        wm.addView(root, params)
         windowManager = wm
-        overlayView = view
+        overlayView = root
+        composeView = view
         overlayVisible = true
         watchers = IslandWatchers(this, shared.bridge, shared::publish).also { it.start() }
     }
@@ -151,6 +200,9 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             } finally {
                 watchers = null
                 try {
+                    runtime?.let { shared ->
+                        if (shared.state.value.assistantInputOpen) shared.publish(shared.bridge.toggleAssistantInput(false))
+                    }
                     runtime?.updateOverlayInsets(0f, fullscreen = false)
                     runtime?.release()
                     runtime = null
@@ -168,10 +220,12 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
         } finally {
             val view = overlayView
             overlayView = null
+            val composition = composeView
+            composeView = null
             val wm = windowManager
             windowManager = null
             if (view != null) {
-                view.disposeComposition()
+                composition?.disposeComposition()
                 wm?.removeViewImmediate(view)
             }
         }

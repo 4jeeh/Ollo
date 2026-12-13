@@ -9,8 +9,8 @@
 - **Nama Worktree / Tab Chat Koordinator:** `phase3-coord` (buat worktree baru dari `main`)
 - **Pilih Model Koordinator di Chat UI:** `Gemini 4 Neon` (`xhigh`) *(eskalasi ke `Gemini 4 Carbon` hanya jika Step 0 / Track A menemui bug COM OLE `IDropTarget`/`DoDragDrop`, lifecycle `CompositionSurface`, atau audit keamanan CWE-22/CWE-200)*
 - **Worker Otomatis yang Dipanggil (`--agent opencode`):**
-  - Track A (`Windows`): `phase3-win-a` -> `openai/gpt-6.3-astra-fast` (`variant: xhigh` dari `~/.config/opencode/opencode.json`)
-  - Track B (`Android`): `phase3-android-b` -> `openai/gpt-6.3-astra-fast` (`variant: xhigh` dari `~/.config/opencode/opencode.json`)
+  - Track A (`Windows`): `phase3-win-a` -> `openai/gpt-6.3-astra-fast` (`variant: xhigh` dari `~/.config/opencode/opencode.json`, 1 langkah `--worktree new-child`)
+  - Track B (`Android`): `phase3-android-b` -> `openai/gpt-6.2-sol-fast` (`reasoningEffort: high` dikunci di `opencode.json` repo; di-launch 2 langkah `orca worktree create` -> `worker-start --worktree "path:..." --model openai/gpt-6.2-sol-fast` tanpa `--effort`)
   - *(Eskalasi jika mentok: `openai/gpt-6.3-astra` `variant: max`; Fallback limit mengikuti `.agents/tooling/README.md`: Vikey Claude -> NVIDIA NIM Free `nemotron-3-ultra-550b-a55b` / `minimax-m3.1-flash` / `glm-5.3-flash` -> OpenCode Free -> Finisher `Gemini 4 Neon`)*
 - **Prompt Awal di Chat `phase3-coord`:** `Terapkan @plans/phase-3.md`
 
@@ -29,7 +29,7 @@ Menghidupkan tiga pilar utama Phase 3 di Windows dan Android di atas fondasi Pha
 
 ## Worker Assignments (Eksekutor & Model per Track)
 
-> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `--agent opencode`** (tanpa `--model`/`--effort` saat `worker-start`, agar Orca membuat `--worktree new-child` dalam 1 langkah dan memakai default `~/.config/opencode/opencode.json`: `openai/gpt-6.3-astra-fast` + `variant: "xhigh"`).
+> Default rutin (80%): **Koordinator `Gemini 4 Neon` (`xhigh`)** + **Worker `--agent opencode`**: Track A memakai `config default` (1 langkah `--worktree new-child`, `openai/gpt-6.3-astra-fast` + `variant: "xhigh"` dari `~/.config/opencode/opencode.json`), sedangkan **Track B (`Android`)** memakai **jalur hemat-cepat `openai/gpt-6.2-sol-fast`** dengan **`reasoningEffort: "high"`** yang sudah dikunci di `opencode.json` repo (dipanggil lewat alur 2 langkah: `orca worktree create --name phase3-android-b --parent-worktree current --json` lalu `worker-start --worktree "path:<worktree-path>" --agent opencode --model openai/gpt-6.2-sol-fast --spec-file <brief.md>` tanpa `--effort`).
 > Fallback limit OpenAI (lihat `.agents/tooling/README.md`): `#1` `vikey/anthropic/claude-opus-5.5` (cadangan `vikey/anthropic/claude-sonnet-5.5`, tanpa `vikey/agent-coding`) -> `#2` bila saldo Vikey habis: NVIDIA NIM Free (`nvidia/nvidia/nemotron-3-ultra-550b-a55b` untuk Rust/reasoning -> `nvidia/minimaxai/minimax-m3.1-flash` / `nvidia/z-ai/glm-5.3-flash` untuk Kotlin/Android UI; hindari `kimi-k3.1-pro` kecuali darurat) -> OpenCode Free bila NVIDIA kena ~40 RPM (`opencode/deepseek-v4.1-flash-free` -> `opencode/mimo-v2.6-flash-free` -> `opencode/big-pickle`) -> `#3 / Finisher` ambil alih langsung oleh `Gemini 4 Neon` bila progres sudah `>70%` / masih mentok sampai Merge Gate & merge ke `main`.
 > Pakai **eskalasi (20%)** hanya bila perlu: **`Gemini 4 Carbon`** sebagai Koordinator jika muncul bug COM OLE `IDropTarget`/`DoDragDrop`, re-layout `CompositionSurface` Settings, atau review CWE-22/CWE-200, dan **`openai/gpt-6.3-astra` dengan `variant: "max"`** via `opencode`.
 
@@ -37,7 +37,7 @@ Menghidupkan tiga pilar utama Phase 3 di Windows dan Android di atas fondasi Pha
 | --- | --- | --- | --- | --- | --- | --- |
 | **Step 0 & Merge** | Koordinator / Eksekutor Utama | *(chat Orca aktif)* | `Gemini 4 Neon` (`Carbon` jika spike/audit) | `xhigh` | `phase3-coord` | Tokens Settings, kontrak Shelf/Pomodoro/Notes/Clipboard/Config di `ollo-core` + `ollo-ffi` + `ollo-renderer` + rebuild `.so`/Kotlin + PNG preview + Merge Gate |
 | **Track A (Windows)** | Worker A | `opencode` | `config default` (`openai/gpt-6.3-astra-fast`, eskalasi `max` jika mentok) | `config variant: xhigh` *(omit CLI `--effort`)* | `phase3-win-a` | OLE `IDropTarget` + `DoDragDrop`, sandbox file copy, `AddClipboardFormatListener`, 1s Pomodoro timer event-driven, persistensi Notes/Config, & klik kontrol Settings |
-| **Track B (Android)** | Worker B | `opencode` | `config default` (`openai/gpt-6.3-astra-fast`) | `config variant: xhigh` *(omit CLI `--effort`)* | `phase3-android-b` | Share Sheet intake (`ACTION_SEND`/`SEND_MULTIPLE`), `FileProvider` share-out, tab `Shelf` & `Focus` (Pomodoro live + Reset + Notes + Clipboard), plus Settings & tombol `RECORD_AUDIO` |
+| **Track B (Android)** | Worker B | `opencode` | `openai/gpt-6.2-sol-fast` *(2-step existing worktree; ganti `gpt-6.2-sol` setelah 31 Des 2026)* | `high` *(dikunci di `Ollo/opencode.json`; omit CLI `--effort`)* | `phase3-android-b` | Share Sheet intake (`ACTION_SEND`/`SEND_MULTIPLE`), `FileProvider` share-out, tab `Shelf` & `Focus` (Pomodoro live + Reset + Notes + Clipboard), plus Settings & tombol `RECORD_AUDIO` |
 
 > Catatan Track C (macOS & Linux): Pengembangan host berjalan di Windows, jadi `crates/ollo-platform-mac`, `apps/macos`, `crates/ollo-platform-linux`, dan `apps/gnome-extension` dijaga kompatibel penuh dengan kontrak Step 0 (`cargo clippy`/`test` lintas crate, Swift token checks, dan GitHub Actions `rust-matrix` + `macos-swift`). Adapter OS native Cocoa `NSDragging` dan Wayland `wl_data_device`/XDND disiapkan kontraknya di `ollo-core` tanpa mematahkan kompilasi Linux/macOS.
 

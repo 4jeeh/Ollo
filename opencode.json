@@ -45,5 +45,16 @@
         "disabled": true
       }
     }
+  },
+  "provider": {
+    "openai": {
+      "models": {
+        "gpt-6.2-sol-fast": {
+          "options": {
+            "reasoningEffort": "high"
+          }
+        }
+      }
+    }
   }
 }

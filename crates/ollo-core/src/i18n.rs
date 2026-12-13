@@ -195,7 +195,24 @@ impl I18nCatalog {
                 cam_active,
                 app_name,
             }) => self.format_privacy_label(locale, *mic_active, *cam_active, app_name.as_deref()),
-            Some(SlotPayload::Notification { title, .. }) => title.clone(),
+            Some(SlotPayload::Notification {
+                app_name,
+                title,
+                redacted,
+                ..
+            }) => {
+                if *redacted {
+                    let hidden = self.text(locale, "ollo-clipboard-redacted");
+                    let app = app_name.trim();
+                    if app.is_empty() {
+                        hidden
+                    } else {
+                        format!("{app} · {hidden}")
+                    }
+                } else {
+                    title.clone()
+                }
+            }
             Some(SlotPayload::DragDrop { file_count }) => {
                 if *file_count == 0 {
                     self.text(locale, "ollo-shelf-drop-hint")
@@ -307,5 +324,30 @@ mod tests {
         assert_eq!(catalog.text(LocaleId::IdId, "ollo-call-mute"), "Bisukan");
         assert_eq!(catalog.text(LocaleId::EnUs, "ollo-call-unmute"), "Unmute");
         assert_eq!(catalog.text(LocaleId::IdId, "ollo-call-unmute"), "Aktifkan");
+    }
+
+    #[test]
+    fn redacts_notification_summary_when_privacy_flag_is_set() {
+        let catalog = I18nCatalog::new().expect("catalog init");
+        let secret = SlotItem {
+            key: "notif:otp".to_owned(),
+            kind: crate::state::queue::SlotKind::SmartNotification,
+            payload: SlotPayload::Notification {
+                app_name: "BankApp".to_owned(),
+                title: "OTP 482910".to_owned(),
+                body: "Never share 482910".to_owned(),
+                redacted: true,
+            },
+            updated_at_ms: 100,
+            expires_at_ms: Some(5000),
+        };
+        let en = catalog.format_slot_summary(LocaleId::EnUs, Some(&secret));
+        assert!(!en.contains("482910"));
+        assert!(en.contains("BankApp"));
+        assert!(en.contains("Sensitive content hidden"));
+
+        let id = catalog.format_slot_summary(LocaleId::IdId, Some(&secret));
+        assert!(!id.contains("482910"));
+        assert!(id.contains("BankApp"));
     }
 }

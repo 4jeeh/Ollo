@@ -1,56 +1,62 @@
 # Ollo
 
-**Ollo** is an open-source, cross-platform Dynamic Island and notch-style companion for **Windows**, **Linux**, **macOS** (built primarily for non-notch displays while staying notch-safe), and **Android**.
+Ollo is an open-source, cross-platform Dynamic Island and notch-style companion for Windows, Linux, macOS (built primarily for non-notch displays while staying notch-safe), and Android.
 
-A single pure-Rust core powers all four targets: media playback with live synced lyrics, transient system HUDs, smart notifications and call/meeting pills, a drag-in/drag-out file shelf, mini productivity tools, and a format-agnostic Tamagotchi mascot and assistant slot.
+A single pure-Rust core drives all four platforms with an obsidian-and-emerald interface, an event-driven architecture that rests at 0.00% idle CPU, and a procedural `O ll o` companion mascot that responds to focus sessions, music, privacy sensors, file drags, and offline assistant queries.
 
-## Platform Targets
+## Features in v0.1.0
 
-| Platform | Minimum Target | Shell Layer | Rendering |
+- Procedural `O ll o` mascot rendered from shared JSON tokens (`tokens/mascot-spec.json`) across seven moods (`Calm`, `Curious`, `Focused`, `Sleepy`, `Playful`, `Alert`, `Proud`) and six parallel activities, with Organic Mood or Monochrome tinting, hover/gaze tracking, two-tier petting (`Tap` and `Rub`), and one-shot wake timers that stay silent while you focus or idle.
+- Stage-first Companion tab with four quick chips (`Focus 25m`, `File Shelf`, `Status`, `Ask...`) and an on-demand prompt backed by `LocalAssistantEngine`, including a safe recursive-descent arithmetic parser (`+ - * / ( )`) with zero network calls and zero shell execution.
+- Media controls and live synced lyrics via SMTC (Windows) and `MediaSession` (Android), bounded LRCLIB lookups, and a 6-band audio visualizer (WASAPI loopback on Windows, Android `Visualizer` with synthetic fallback when microphone permission is absent).
+- Active call and meeting pill showing a live elapsed timer and one-tap microphone mute/unmute at top priority.
+- Temporary File Shelf with sandboxed drag-in/drag-out on Windows (OLE) and Share Sheet / `FileProvider` export on Android, capped at 24 files and 100 MiB per file without modifying original source files.
+- Focus timer (25-minute Pomodoro), 16 KiB quick scratch notes, and 12-item clipboard history that redacts OTP codes, tokens, and OS-marked sensitive entries automatically.
+- Destroy-on-Close Desktop Settings window rendering a 1:1 live Island preview through `ollo-renderer` while open, then releasing its window and GPU swapchain immediately on close.
+- Full `accesskit` semantic trees wired to Windows UI Automation (`accesskit_windows`) and Android TalkBack roles/live regions, localized via Project Fluent (`.ftl`) in `en-US` and `id-ID`.
+
+## Platform targets
+
+| Platform | Minimum target | Shell layer | Rendering |
 | --- | --- | --- | --- |
-| Windows | Windows 10 2004 (Build 19041)+ / Windows 11 (`x86_64`, `arm64`) | Win32 `HWND` + DirectComposition | Shared `ollo-renderer` (`vello` / `wgpu`) + `accesskit` |
-| macOS | macOS 13 Ventura+ (Universal `arm64` + `x86_64`) | Non-activating `NSPanel` | Shared `ollo-renderer` (`wgpu` Metal) + `accesskit` |
+| Windows | Windows 10 2004 (Build 19041)+ / Windows 11 (`x86_64`, `arm64`) | Win32 `HWND` + DirectComposition | Shared `ollo-renderer` (`vello` / `wgpu` DX12) + `accesskit_windows` |
+| macOS | macOS 13 Ventura+ (Universal `arm64` + `x86_64`) | Non-activating `NSPanel` (`apps/macos`) | Shared `ollo-renderer` (`wgpu` Metal) + `accesskit` |
 | Linux | `glibc >= 2.35` (X11, Wayland `zwlr_layer_shell_v1`, GNOME 45+ bridge) | Wayland layer-shell / X11 / GNOME Shell extension | Shared `ollo-renderer` (`wgpu` Vulkan/GLES) + `accesskit` |
-| Android | Android 12+ (API 31+, `arm64-v8a` & `armeabi-v7a`) | `AccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) | Kotlin + Jetpack Compose via UniFFI (`ollo-ffi`) |
+| Android | Android 12+ (API 31+, `arm64-v8a`, `armeabi-v7a`, `x86_64`) | `AccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) | Kotlin + Jetpack Compose via UniFFI (`ollo-ffi`) |
 
-## Core Architecture Principles
+## Privacy and security posture
 
-1. **Shared Rust Core (`crates/ollo-core`)**: Houses the 3-layer state machine (Shell Geometry, Priority Slot Queue, Mascot & Assistant state), configuration, Fluent i18n, and local feature utilities (LRCLIB parser, Pomodoro timer, safe file shelf metadata).
-2. **Event-Driven 0% Idle CPU**: No permanent idle polling timers. Platforms wake only on OS events (WinRT/WinEvent, AppKit/CoreAudio notifications, Wayland/D-Bus events, Android callbacks) or active spring/visualizer frames.
-3. **Zero Focus Stealing**: Overlay windows never steal keyboard focus on passive HUDs, media updates, or notifications.
-4. **Destroy-on-Close Desktop Settings**: The desktop settings window renders through `ollo-renderer` with a 1:1 live island preview when open, and tears down its window and GPU swapchain completely when closed.
-5. **Local-First by Default**: Desktop and Android run independently in v0.1, with an optional `SyncBridge` trait slot and local Wi-Fi QR transfer path reserved for future opt-in pairing.
+Ollo runs locally by default with no user account, no analytics, and no cloud sync in v0.1.0.
 
-## Localization (i18n)
+- The only outbound network request is optional LRCLIB lyrics lookup (`https://lrclib.net/api/get`), pinned to HTTPS with redirects disabled, a 5-second timeout, and a 256 KiB response ceiling.
+- Overlay windows never steal foreground focus for passive HUDs, notifications, or media updates (`WS_EX_NOACTIVATE` on Windows, non-activating `NSPanel` on macOS, `FLAG_NOT_FOCUSABLE` on Android except while the user explicitly opens `Ask...`).
+- On Android, `ollo_accessibility_service.xml` keeps `android:canRetrieveWindowContent="false"`, `android:allowBackup="false"`, and explicit `data_extraction_rules.xml` exclusions so Ollo never inspects third-party window trees or exports shelf files to backups.
+- See [Security Audit v0.1](docs/security-audit-v0.1.md) for the full seven-point CWE verification report.
 
-Ollo uses **Project Fluent (`.ftl`)** in `crates/ollo-core/locales/` with built-in defaults for:
-- `en-US` (English, fallback locale)
-- `id-ID` (Bahasa Indonesia)
-
-All user-facing UI strings live in `.ftl` files rather than hardcoded platform strings. See `crates/ollo-core/locales/` to contribute new locales.
-
-## Repository Layout
+## Repository layout
 
 ```text
 Ollo/
 ├── tokens/                  # Single source of truth JSON (design tokens & mascot spec)
 ├── scripts/                 # Token codegen + deterministic CI guard scripts
-├── docs/                    # Blueprint v0.1, OS capability matrix, Orca workflow
+├── docs/                    # Blueprint v0.1, mascot spec, OS matrix, workflow, CWE audit
 ├── crates/
 │   ├── ollo-core/           # Pure-Rust core state machine, i18n, local utilities (MIT OR Apache-2.0)
 │   ├── ollo-ffi/            # UniFFI bindings crate for Android Kotlin / Swift (Apache-2.0 / MPL boundary)
 │   ├── ollo-renderer/       # Shared vello/wgpu + vello_cpu + accesskit desktop renderer
-│   ├── ollo-platform-win/   # Thin Win32 + DirectComposition shell adapter
+│   ├── ollo-platform-win/   # Thin Win32 + DirectComposition + UIA shell adapter
 │   ├── ollo-platform-linux/ # Thin X11 + Wayland wlr-layer-shell + GNOME bridge adapter
 │   └── ollo-platform-mac/   # Thin macOS NSPanel adapter
 └── apps/
-    ├── desktop/             # Desktop binary entrypoint (--selftest, --render-preview, shell loop)
+    ├── desktop/             # Desktop binary entrypoint (--selftest, --render-preview, --run)
     ├── macos/               # Swift AppKit NSPanel host package
     ├── gnome-extension/     # GNOME Shell 45+ D-Bus geometry/input bridge
     └── android/             # Kotlin + Jetpack Compose Android host (APK release target)
 ```
 
-## Quickstart
+## Quickstart and build checks
+
+On Windows PowerShell 5.1:
 
 ```powershell
 # 1. Verify token generation (Rust, Swift, Kotlin)
@@ -64,18 +70,42 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -p ollo-desktop -- --selftest
+
+# 4. Render offscreen visual previews (Collapsed, Companion, Settings, mascot moods)
+cargo run -p ollo-desktop -- --render-preview .preview
+
+# 5. Run Windows DirectComposition overlay smoke test or live shell
+cargo run -p ollo-desktop -- --overlay-spike --smoke
+cargo run -p ollo-desktop -- --run
 ```
 
-On Linux/macOS, use `./scripts/check-guards.sh` in place of `check-guards.ps1`.
+On Linux and macOS, run `./scripts/check-guards.sh` instead of `check-guards.ps1`. On macOS, check the Swift shell package with `swift build` inside `apps/macos/`.
+
+To test and lint Android locally (requires JDK 17 and Android SDK):
+
+```powershell
+Set-Location apps/android
+.\gradlew.bat --no-daemon testDebugUnitTest lintDebug
+```
+
+## Localization
+
+All user-facing copy lives in Project Fluent (`.ftl`) bundles under `crates/ollo-core/locales/`:
+
+- `en-US` (English, fallback locale)
+- `id-ID` (Bahasa Indonesia)
 
 ## Documentation
 
-- [Blueprint v0.1](docs/blueprint-v0.1.md) — Renderer ADR, 3-layer state machine, MVP scope, and milestone plan
-- [OS Capabilities Matrix](docs/os-capabilities-matrix.md) — Verified API surfaces and hard OS limits per platform
-- [Orca Workflow](docs/orca-workflow.md) — Multi-agent orchestration SOP, task brief template, and CWE audit checklist
-- [AGENTS.md](AGENTS.md) — Strict repository rules and merge gate contract
+- [Blueprint v0.1](docs/blueprint-v0.1.md): renderer architecture, three-layer state machine, and milestone scope
+- [Mascot Design](docs/mascot-design.md): procedural `O ll o` geometry ratios, organic mood palette, and interaction rules
+- [OS Capabilities Matrix](docs/os-capabilities-matrix.md): verified API surfaces and OS constraints per platform
+- [Security Audit v0.1](docs/security-audit-v0.1.md): seven-point CWE audit sign-off and deferred debt ledger
+- [Orca Workflow](docs/orca-workflow.md): multi-agent orchestration rules and merge gate checklist
+- [CHANGELOG.md](CHANGELOG.md): release history
+- [AGENTS.md](AGENTS.md): contributor invariants and mandatory merge gate
 
 ## License
 
-- Repository applications and platform shells: **Apache-2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
-- `crates/ollo-core` library crate: dual-licensed under **`MIT OR Apache-2.0`** (see `crates/ollo-core/LICENSE-MIT` and `crates/ollo-core/LICENSE-APACHE`).
+- Repository applications and platform shells: Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+- `crates/ollo-core` library crate: dual-licensed under `MIT OR Apache-2.0` (see `crates/ollo-core/LICENSE-MIT` and `crates/ollo-core/LICENSE-APACHE`).

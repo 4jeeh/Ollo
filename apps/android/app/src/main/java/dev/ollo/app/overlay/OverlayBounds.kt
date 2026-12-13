@@ -3,6 +3,8 @@ package dev.ollo.app.overlay
 import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+import android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
 import android.view.WindowMetrics
 import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.generated.OlloDesignTokens
@@ -20,8 +22,11 @@ internal data class OverlayBoundsPx(
 internal data class CutoutInsetsPx(val left: Int = 0, val top: Int = 0, val right: Int = 0)
 
 internal fun overlayWindowFlags(isExpanded: Boolean, assistantInputOpen: Boolean): Int =
-    if (isExpanded && assistantInputOpen) FLAG_LAYOUT_IN_SCREEN
-    else FLAG_LAYOUT_IN_SCREEN or FLAG_NOT_FOCUSABLE
+    if (isExpanded && assistantInputOpen) {
+        FLAG_LAYOUT_IN_SCREEN or FLAG_NOT_TOUCH_MODAL or FLAG_WATCH_OUTSIDE_TOUCH
+    } else {
+        FLAG_LAYOUT_IN_SCREEN or FLAG_NOT_FOCUSABLE
+    }
 
 internal val OlloIslandUiState.minimumOverlayTouchHeightDp: Float
     get() = touchHeightDp.coerceAtLeast(OlloDesignTokens.Geometry.MIN_TOUCH_TARGET_DP)

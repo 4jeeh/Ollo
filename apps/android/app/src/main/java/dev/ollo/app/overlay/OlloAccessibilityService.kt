@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -119,6 +120,14 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (handleBackKey(event)) return true
                 return super.dispatchKeyEvent(event)
+            }
+
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                    closeAssistant()
+                    return true
+                }
+                return super.dispatchTouchEvent(event)
             }
 
             private fun handleBackKey(event: KeyEvent): Boolean {

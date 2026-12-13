@@ -19,7 +19,12 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
 
         let created = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 480),
+            contentRect: NSRect(
+                x: 0,
+                y: 0,
+                width: OlloDesignTokens.Geometry.settingsWidthDp,
+                height: OlloDesignTokens.Geometry.settingsHeightDp
+            ),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false

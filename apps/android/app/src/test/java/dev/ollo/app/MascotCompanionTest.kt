@@ -2,6 +2,8 @@ package dev.ollo.app
 
 import android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+import android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
 import dev.ollo.app.bridge.FallbackOlloCoreBridge
 import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.overlay.overlayWindowFlags
@@ -54,9 +56,10 @@ class MascotCompanionTest {
     @Test
     fun onlyExpandedAskInputMakesTheOverlayFocusable() {
         val passive = FLAG_LAYOUT_IN_SCREEN or FLAG_NOT_FOCUSABLE
+        val activeAsk = FLAG_LAYOUT_IN_SCREEN or FLAG_NOT_TOUCH_MODAL or FLAG_WATCH_OUTSIDE_TOUCH
         assertEquals(passive, overlayWindowFlags(isExpanded = false, assistantInputOpen = false))
         assertEquals(passive, overlayWindowFlags(isExpanded = false, assistantInputOpen = true))
-        assertEquals(FLAG_LAYOUT_IN_SCREEN, overlayWindowFlags(isExpanded = true, assistantInputOpen = true))
+        assertEquals(activeAsk, overlayWindowFlags(isExpanded = true, assistantInputOpen = true))
         assertEquals(passive, overlayWindowFlags(isExpanded = true, assistantInputOpen = false))
     }
 
@@ -64,8 +67,8 @@ class MascotCompanionTest {
     fun wakesOnlyForCoreDeadlinesAndHandlesDueAndLargeDeadlines() {
         assertNull(computeMascotWakeDelayMs(null, 200L))
         assertEquals(100L, computeMascotWakeDelayMs(300uL, 200L))
-        assertEquals(1L, computeMascotWakeDelayMs(200uL, 200L))
-        assertEquals(1L, computeMascotWakeDelayMs(199uL, 200L))
+        assertEquals(0L, computeMascotWakeDelayMs(200uL, 200L))
+        assertEquals(0L, computeMascotWakeDelayMs(199uL, 200L))
         assertEquals(Long.MAX_VALUE - 1, computeMascotWakeDelayMs(ULong.MAX_VALUE, 200L))
     }
 

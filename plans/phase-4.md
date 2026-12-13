@@ -130,10 +130,10 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 
 ## Pre-Flight Checklist
 
-- [ ] Working tree `main` bersih dan lulus `python scripts/gen-tokens.py --check`, `check-guards.ps1`, dan `cargo test --workspace` di `phase4-coord`.
-- [ ] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (`opencode.cmd debug config`).
-- [ ] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif (`opencode.cmd mcp list` / Antigravity).
-- [ ] Dokumen [docs/mascot-design.md](../docs/mascot-design.md), [docs/orca-workflow.md](../docs/orca-workflow.md) Section 4, dan skill `apply-plan`, `ponytail`, `test-driven-development`, `security-audit`, `verification-before-completion`, `humanizer` sudah dibaca.
+- [x] Working tree `main` bersih dan lulus `python scripts/gen-tokens.py --check`, `check-guards.ps1`, dan `cargo test --workspace` di `phase4-coord`.
+- [x] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (`opencode.cmd debug config`).
+- [x] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif (`opencode.cmd mcp list` / Antigravity).
+- [x] Dokumen [docs/mascot-design.md](../docs/mascot-design.md), [docs/orca-workflow.md](../docs/orca-workflow.md) Section 4, dan skill `apply-plan`, `ponytail`, `test-driven-development`, `security-audit`, `verification-before-completion`, `humanizer` sudah dibaca.
 
 ---
 
@@ -141,13 +141,13 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 
 ### Step 0: Shared Tokens, Core Mascot Engine, `LocalAssistantEngine`, UniFFI & Renderer (Koordinator di `phase4-coord`)
 
-- [ ] **0.1 Design Tokens, Mascot Geometry & Fluent Locales:**
+- [x] **0.1 Design Tokens, Mascot Geometry & Fluent Locales:**
   - Tambah 7 warna tint organik (`mascot_tint_calm` `#C5EDE6`, `mascot_tint_curious` `#BCE4FA`, `mascot_tint_focused` `#C3EEDB`, `mascot_tint_sleepy` `#8E97A6`, `mascot_tint_playful` `#AEF0D4`, `mascot_tint_alert` `#FAD57A`, `mascot_tint_proud` `#D6F0B8`) di `tokens/design-tokens.json`.
   - Tambah blok `geometry` (`Variasi B: Quirky Companion`) dan konstanta TTL mood (`playful_ttl_ms: 4000`, `playful_focused_ttl_ms: 2000`, `proud_ttl_ms: 12000`, `curious_ttl_ms: 4000`, `greeting_ttl_ms: 1500`, `thinking_ttl_ms: 400`, `sleepy_idle_ms: 900000`, `blink_duration_ms: 210`) di `tokens/mascot-spec.json`.
   - Perluas `scripts/gen-tokens.py` untuk menghasilkan modul `mascot_geometry` / `MascotGeometry` dan `mascot_timing` / `MascotTiming` secara sinkron ke Rust (`generated_tokens.rs`), Swift (`DesignTokens.swift`), dan Kotlin (`DesignTokens.kt`), lalu jalankan `python scripts/gen-tokens.py` dan `--check`.
   - Lengkapi copy Fluent di `crates/ollo-core/locales/en-US/main.ftl` dan `id-ID/main.ftl` untuk label 7 mood, chip Companion (`ollo-assistant-chip-focus`, `ollo-assistant-chip-shelf`, `ollo-assistant-chip-status`, `ollo-assistant-chip-ask`, `ollo-assistant-input-placeholder`), balasan `LocalAssistantEngine`, variasi sapaan akrab (`affection >= 70`), dan pengaturan `Mascot Tint` (`ollo-settings-mascot-tint`, `ollo-settings-mascot-tint-organic`, `ollo-settings-mascot-tint-mono`).
 
-- [ ] **0.2 Mesin Mood 3 Lapis, Interaksi Elusan & `LocalAssistantEngine` (`crates/ollo-core`):**
+- [x] **0.2 Mesin Mood 3 Lapis, Interaksi Elusan & `LocalAssistantEngine` (`crates/ollo-core`):**
   - Tambah `MascotTintMode` (`OrganicMood` | `Monochrome`) di `config.rs` (`OlloConfig` dengan `#[serde(default)]` agar file config lama tetap kompatibel) dan aksi `AppAction::SetMascotTintMode(MascotTintMode)`.
   - Tambah modul `crates/ollo-core/src/state/mascot_engine.rs` (memecah logika transisi agar `app.rs` tetap `< 800` baris):
     - Implementasikan `PetIntensity` (`Tap` | `Rub`), deteksi combo 3 tap dalam `1500 ms` -> `Rub`, serta evaluasi prioritas `Alert > Focused > Reactive TTL (Proud/Playful/Curious) > Baseline (Calm <-> Sleepy >= 15 menit idle)`.
@@ -158,12 +158,12 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
   - Tambah `AppAction::PetMascotWithIntensity { intensity, now_ms }`, `SetPointerHover { hovered, now_ms }`, `SetMascotGaze { x_norm, y_norm }`, `QueryAssistant { prompt, now_ms }`, `ToggleAssistantInput(bool)` serta `assistant_reply: Option<AssistantResponse>` dan `assistant_input_open: bool` pada `RenderSnapshot`.
   - Tulis unit test TDD lengkap untuk prioritas mood, auto-decay TTL, `Sleepy` -> `Greeting` wake, elusan `Tap`/`Rub` combo, `next_wake_ms` focus lock `0%` CPU, dan edge case parser aritmetika `LocalAssistantEngine`.
 
-- [ ] **0.3 UniFFI Surface & Android Bindings Alignment (`crates/ollo-ffi` + `apps/android`):**
+- [x] **0.3 UniFFI Surface & Android Bindings Alignment (`crates/ollo-ffi` + `apps/android`):**
   - Perluas `crates/ollo-ffi/src/lib.rs` untuk `FfiPetIntensity`, `FfiMascotTintMode`, `FfiAssistantReply`, field baru pada `FfiMascotIntent` dan `FfiSnapshot`, serta varian `FfiAction` baru.
   - Sinkronkan `OlloCoreBridge.kt`, `NativeOlloCoreBridge.kt`, `FallbackOlloCoreBridge.kt`, dan `OlloCoreBridgeTest.kt`.
   - Regenerate Kotlin bindings (`uniffi-bindgen` dengan `--config apps/android/uniffi.toml`) dan rebuild 3 ABI `libollo_ffi.so` via `cargo ndk`.
 
-- [ ] **0.4 Renderer Prosedural `O ll o`, Tab Companion & Full AccessKit Pass (`crates/ollo-renderer`):**
+- [x] **0.4 Renderer Prosedural `O ll o`, Tab Companion & Full AccessKit Pass (`crates/ollo-renderer`):**
   - Buat modul baru `crates/ollo-renderer/src/mascot.rs` (`< 400` baris):
     - Implementasikan `draw_ollo_mascot(canvas, cx, cy, unit_h, snapshot)` memakai konstanta `mascot_geometry` + `mascot_tint_*` (atau `TEXT_PRIMARY` pada mode `Monochrome`, kecuali `Alert`).
     - Gambar keempat elemen `O`, `l1`, `l2`, `o` untuk seluruh 7 mood dan 6 activity sesuai [docs/mascot-design.md](../docs/mascot-design.md), lalu hapus placeholder `draw_mascot_orb` lama di `canvas.rs`.
@@ -179,24 +179,24 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
     - Tambah test kelengkapan pohon AccessKit untuk seluruh 5 tab `Expanded`, `Collapsed`, `Compact`, `Peek`, `DragTarget`, dan `Settings`.
   - Perbarui `apps/desktop/src/main.rs` (`--render-preview`) agar menghasilkan PNG untuk `ollo_collapsed.png`, `ollo_companion.png`, serta 4 sampel ekspresi (`ollo_mascot_playful.png`, `ollo_mascot_focused.png`, `ollo_mascot_alert.png`, `ollo_mascot_holding_file.png`) lalu **inspeksi visual seluruh PNG** via `read_file`.
 
-- [ ] **0.5 Checkpoint Step 0:**
+- [x] **0.5 Checkpoint Step 0:**
   - Jalankan `python scripts/gen-tokens.py --check`, `check-guards.ps1`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `--selftest`, `--render-preview`, dan `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug`, lalu commit ke `phase4-coord`.
 
 ---
 
 ### Step 1: Track A — Windows One-Shot Wake, Direct Petting/Gaze, On-Demand Ask & UIA AccessKit (`phase4-win-a`)
 
-- [ ] **1.1 One-Shot Mascot Wake Timer & Disiplin `0.00%` Idle CPU (`crates/ollo-platform-win/src/shell/timers.rs`):**
+- [x] **1.1 One-Shot Mascot Wake Timer & Disiplin `0.00%` Idle CPU (`crates/ollo-platform-win/src/shell/timers.rs`):**
   - Tambah `MASCOT_WAKE_TIMER_ID` yang dijadwalkan **hanya** berdasarkan `snapshot.mascot.next_wake_ms` (di-`KillTimer` segera begitu `None`, saat `Focused`/`Sleepy`, atau saat `Reduce Motion` Windows aktif via `SPI_GETCLIENTAREAANIMATION`).
   - Pastikan micro-blink (`~210 ms`) dan burst elusan (`~420 ms`) kembali tidur ke `0.00%` CPU otomatis setelah selesai.
 
-- [ ] **1.2 Hover, Gaze, Elusan 2 Tingkat & Input On-Demand Anti Curi Fokus (`crates/ollo-platform-win/src/shell/`):**
+- [x] **1.2 Hover, Gaze, Elusan 2 Tingkat & Input On-Demand Anti Curi Fokus (`crates/ollo-platform-win/src/shell/`):**
   - Tangani `WM_MOUSEMOVE` + `TrackMouseEvent(TME_LEAVE)` -> `WM_MOUSELEAVE` di pill `Collapsed` untuk `SetPointerHover` (`Curious` halus tanpa mengaktifkan window) dan di panggung Companion untuk `SetMascotGaze` + deteksi usap lembut (`PetIntensity::Rub`) vs klik cepat (`PetIntensity::Tap`).
   - Hubungkan klik chip cepat (`Fokus 25m`, `Rak File`, `Status`) langsung ke `QueryAssistant` tanpa pernah mencuri fokus.
   - Untuk chip `Tanya...` (`assistant_input_open == true`): lepaskan sementara `WS_EX_NOACTIVATE` / terima input `WM_CHAR` + `Backspace` + `Enter` + `Esc` (dengan batas 128 byte, aman terhadap karakter kontrol), lalu **segera kembalikan `WS_EX_NOACTIVATE`** saat perintah dikirim, dibatalkan, atau fokus berpindah (`WM_KILLFOCUS` / `WM_ACTIVATE(WA_INACTIVE)`).
   - Hubungkan klik kontrol `Mascot Tint` di jendela Settings (`settings_ui.rs`) ke `SetMascotTintMode` + simpan config atomik.
 
-- [ ] **1.3 Verifikasi UIA AccessKit & Smoke Test (`crates/ollo-platform-win/src/shell/smoke.rs`):**
+- [x] **1.3 Verifikasi UIA AccessKit & Smoke Test (`crates/ollo-platform-win/src/shell/smoke.rs`):**
   - Verifikasi bahwa pembaruan `accesskit_windows::Adapter` mempublikasikan node Companion, Quick Chips, dan Settings terbaru tanpa panic (`catch_unwind` di semua callback Win32).
   - Perluas unit test `ollo-platform-win` dan `--overlay-spike --smoke` untuk memverifikasi: elusan `Tap`/`Rub` -> auto-decay ke `Calm`, `MASCOT_WAKE_TIMER_ID` mati pada `Focused`/`Sleepy`, `QueryAssistant` (aritmetika & fokus), serta restorasi `WS_EX_NOACTIVATE` setelah menutup input `Tanya...`.
 
@@ -204,20 +204,20 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 
 ### Step 2: Track B — Android Procedural `O ll o` Canvas, Companion Tab, On-Demand Ask & TalkBack A11y (`phase4-android-b`)
 
-- [ ] **2.1 Renderer Vektor `OlloMascotCanvas.kt` (`apps/android/app/src/main/java/dev/ollo/app/ui/OlloMascotCanvas.kt`):**
+- [x] **2.1 Renderer Vektor `OlloMascotCanvas.kt` (`apps/android/app/src/main/java/dev/ollo/app/ui/OlloMascotCanvas.kt`):**
   - Implementasikan gambar vektor prosedural `O ll o` (`Variasi B`) pada Jetpack Compose `Canvas` memakai konstanta `OlloDesignTokens.MascotGeometry` dan `OlloDesignTokens.Colors` (100% paritas visual 7 mood × 6 activity dengan Desktop, termasuk `OrganicMood` vs `Monochrome`).
   - Perbarui `OlloIslandOverlay.kt`:
     - `Collapsed` (`126 x 36 dp`): tampilkan `OlloMascotCanvas` (`unit_h = 16dp`) di tengah pill menggantikan teks `"Ollo"` saat `config.mascotCompanion == true` (pertahankan `contentDescription` / `semantics` `"Ollo"` + status mood untuk TalkBack).
     - `Compact`: maskot mengalah untuk media/timer/call.
 
-- [ ] **2.2 Tab Companion Stage-First, Elusan 2 Tingkat & Input On-Demand (`IslandCompanionContent.kt`):**
+- [x] **2.2 Tab Companion Stage-First, Elusan 2 Tingkat & Input On-Demand (`IslandCompanionContent.kt`):**
   - Buat sub-komponen baru `IslandCompanionContent.kt` (`< 300` baris) menggantikan placeholder Companion di `IslandExpandedContent.kt`:
     - Panggung kiri (`~148 dp`) dengan gesture `pointerInput` untuk klik cepat (`Tap`) dan usap lembut (`Rub`) + 1 baris mikro `Mood · Streak N`.
     - Kolom kanan dengan balasan `LocalAssistantEngine` + chip aksi cepat (`Fokus 25m`, `Rak File`, `Status`, `Tanya...`).
     - Saat `Tanya...` aktif: perbarui `WindowManager.LayoutParams` overlay di `OlloAccessibilityService` untuk melepas `FLAG_NOT_FOCUSABLE` **hanya** selama kolom ketik terbuka, lalu langsung pasang kembali `FLAG_NOT_FOCUSABLE` saat submit, back/dismiss, atau collapse.
   - Tambah coroutine *one-shot wake* berbasis `nextWakeMs` (`delay(wakeMs)` lalu dispatch tick sekali; batal otomatis saat `null` atau `Focused`/`Sleepy`).
 
-- [ ] **2.3 Settings `Mascot Tint`, TalkBack A11y Pass & Pengujian JVM (`apps/android`):**
+- [x] **2.3 Settings `Mascot Tint`, TalkBack A11y Pass & Pengujian JVM (`apps/android`):**
   - Tambah pemilih `Mascot Tint` (`Organic` / `Monochrome`) di `OlloSettingsPanel.kt` yang tersimpan di `OlloStorageRepository`.
   - Lakukan audit semantik TalkBack di seluruh komponen Compose overlay & Settings: pastikan seluruh target sentuh `>= 44dp` (`Geometry.MIN_TOUCH_TARGET_DP`), semua tombol/panggung memiliki `Role`, `contentDescription`, dan `stateDescription` terlokalisasi, serta `ollo_accessibility_service.xml` tetap `canRetrieveWindowContent="false"`.
   - Tambah unit test JVM untuk bridge action baru, gesture/state mapping Companion, `MascotTintMode` persistensi, dan one-shot wake scheduling, lalu jalankan `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug`.
@@ -226,11 +226,11 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 
 ### Step 3: Cross-OS A11y Sign-Off, Pre-Release CWE Security Audit & v0.1 Release Packaging (Koordinator `Gemini 4 Neon` di `phase4-coord`)
 
-- [ ] **3.1 Integrasi Track A & Track B + Verifikasi Lintas-OS:**
+- [x] **3.1 Integrasi Track A & Track B + Verifikasi Lintas-OS:**
   - Review diff `phase4-win-a` dan `phase4-android-b` memakai `ponytail-review`, merge berurutan ke `phase4-coord`, lalu release worker & hapus child worktrees (`orca orchestration worker-release` & `orca worktree rm`).
   - Pastikan crate `ollo-platform-mac`, `ollo-platform-linux`, `apps/macos`, dan `apps/gnome-extension` tetap sinkron penuh dengan kontrak `ollo-core` / `ollo-renderer` / `DesignTokens.swift` dan lulus CI 3 OS (`ubuntu-latest`, `macos-latest`, `windows-latest`).
 
-- [ ] **3.2 Pre-Release Security & CWE Audit:**
+- [x] **3.2 Pre-Release Security & CWE Audit:**
   - Dikerjakan langsung oleh Koordinator `Gemini 4 Neon` (`xhigh`) atau didelegasikan ke worker `--agent opencode --model openai/gpt-6.3-astra` (`max`, 2-step worktree) bila ingin audit mendalam terpisah.
   - Jalankan `security-audit`, `ponytail-audit`, dan `ponytail-debt` di seluruh workspace.
   - Verifikasi satu per satu seluruh 7 item di [docs/orca-workflow.md](../docs/orca-workflow.md) Section 4:
@@ -243,7 +243,7 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
     - `Permissions Minimization` (`canRetrieveWindowContent="false"`, graceful degradation `RECORD_AUDIO` / `WRITE_SETTINGS`)
   - Perbaiki setiap temuan risiko nyata dan dokumentasikan bukti verifikasi + status sign-off di `docs/security-audit-v0.1.md`.
 
-- [ ] **3.3 Paket Rilis `v0.1.0` & Dokumentasi Pengguna:**
+- [x] **3.3 Paket Rilis `v0.1.0` & Dokumentasi Pengguna:**
   - Buat `.github/workflows/release.yml` (dipicu tag `v*` atau `workflow_dispatch`) yang terlebih dulu menjalankan seluruh gate (`gen-tokens --check`, `check-guards`, `cargo test`), lalu membangun artefak rilis:
     - Windows (`ollo-desktop-vX.Y.Z-windows-x86_64.zip` + binary release stripped)
     - Linux (`ollo-desktop-vX.Y.Z-linux-x86_64.tar.gz`)
@@ -256,15 +256,15 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 
 ## Mandatory Merge Gate
 
-- [ ] `python scripts/gen-tokens.py --check`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1` (Windows) / `./scripts/check-guards.sh` (Unix)
-- [ ] `cargo fmt --all --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] `cargo run -p ollo-desktop -- --selftest`
-- [ ] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual semua PNG (`read_file`, termasuk `ollo_collapsed.png`, `ollo_companion.png`, `ollo_settings.png`, dan 4 sampel ekspresi maskot)
-- [ ] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
-- [ ] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
-- [ ] Laporan `docs/security-audit-v0.1.md` terisi penuh untuk 7 poin CWE dan lolos sign-off
+- [x] `python scripts/gen-tokens.py --check`
+- [x] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1` (Windows) / `./scripts/check-guards.sh` (Unix)
+- [x] `cargo fmt --all --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] `cargo run -p ollo-desktop -- --selftest`
+- [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual semua PNG (`read_file`, termasuk `ollo_collapsed.png`, `ollo_companion.png`, `ollo_settings.png`, dan 4 sampel ekspresi maskot)
+- [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
+- [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
+- [x] Laporan `docs/security-audit-v0.1.md` terisi penuh untuk 7 poin CWE dan lolos sign-off
 - [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest` + `android-check`)
-- [ ] Jalankan `ponytail-review` pada diff final sebelum merge ke `main` dan pembuatan tag `v0.1.0`
+- [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main` dan pembuatan tag `v0.1.0`

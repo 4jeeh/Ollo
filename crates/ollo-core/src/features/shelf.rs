@@ -12,9 +12,10 @@ pub const MAX_SHELF_FILE_BYTES: u64 = 100 * 1024 * 1024;
 
 const MAX_FILENAME_CHARS: usize = 200;
 
-const RESERVED_WINDOWS_NAMES: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+const RESERVED_WINDOWS_NAMES: [&str; 26] = [
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM0", "COM1", "COM2", "COM3", "COM4",
+    "COM5", "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6",
+    "LPT7", "LPT8", "LPT9",
 ];
 
 /// Metadata record for an item staged on Ollo's temporary File Shelf.
@@ -147,6 +148,13 @@ impl ShelfStore {
         sandbox_root: &Path,
         candidate: &Path,
     ) -> Result<PathBuf, OlloError> {
+        let root_meta = std::fs::symlink_metadata(sandbox_root)
+            .map_err(|_| OlloError::UnsafeShelfPath(sandbox_root.display().to_string()))?;
+        if root_meta.file_type().is_symlink() {
+            return Err(OlloError::UnsafeShelfPath(
+                sandbox_root.display().to_string(),
+            ));
+        }
         let meta = std::fs::symlink_metadata(candidate)
             .map_err(|_| OlloError::UnsafeShelfPath(candidate.display().to_string()))?;
         if meta.file_type().is_symlink() {
@@ -194,8 +202,13 @@ pub fn sanitize_shelf_filename(raw: &str) -> Result<String, OlloError> {
         .split('.')
         .next()
         .unwrap_or(trimmed)
+        .trim_end()
         .to_ascii_uppercase();
-    if RESERVED_WINDOWS_NAMES.contains(&stem.as_str()) {
+    let is_superscript_device = (stem.starts_with("COM") || stem.starts_with("LPT"))
+        && stem
+            .get(3..)
+            .is_some_and(|suffix| matches!(suffix, "¹" | "²" | "³"));
+    if RESERVED_WINDOWS_NAMES.contains(&stem.as_str()) || is_superscript_device {
         return Err(OlloError::UnsafeShelfPath(raw.to_owned()));
     }
     Ok(trimmed.to_owned())
@@ -245,5 +258,12 @@ mod tests {
         let root = Path::new("/tmp/ollo-shelf");
         assert!(ShelfStore::resolve_inside_sandbox(root, "notes.md").is_ok());
         assert!(ShelfStore::resolve_inside_sandbox(root, "../etc/passwd").is_err());
+
+        for reserved in ["CON .txt", "conin$.log", "COM0.txt", "LPT¹.dat", "nul.bin"] {
+            assert!(
+                sanitize_shelf_filename(reserved).is_err(),
+                "expected reserved device filename to be rejected: {reserved}"
+            );
+        }
     }
 }

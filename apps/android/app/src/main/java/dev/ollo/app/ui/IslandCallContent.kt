@@ -40,6 +40,6 @@ internal fun IslandCallContent(
             fontSize = Typography.BODY_SP.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(clock(call.elapsedSecs.toULong()), color = accent, fontSize = Typography.BODY_SP.sp)
-        IslandAction(localize(if (call.muted) "ollo-call-unmute" else "ollo-call-mute"), onMute)
+        IslandAction(localize(if (call.muted) "ollo-call-unmute" else "ollo-call-mute"), onClick = onMute)
     }
 }

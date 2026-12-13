@@ -8,6 +8,7 @@ import dev.ollo.app.overlay.overlayBoundsPx
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShellMode
 
 class OverlayBoundsTest {
@@ -42,6 +43,13 @@ class OverlayBoundsTest {
         val collapsed = OlloIslandUiState()
         assertEquals(OverlayBoundsPx(126, 36, 36), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 28)))
         assertEquals(OverlayBoundsPx(126, 36, 60), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 52)))
+    }
+
+    @Test
+    fun notchPlacementDoesNotAddTheFloatingGap() {
+        val initial = OlloIslandUiState()
+        val attached = initial.copy(config = initial.config.copy(placement = FfiPlacement.NOTCH_ATTACHED))
+        assertEquals(52, overlayBoundsPx(attached, 2f, cutout = CutoutInsetsPx(top = 52)).topMargin)
     }
 
     @Test

@@ -106,6 +106,7 @@ interface OlloCoreBridge : AutoCloseable {
     fun setLocale(localeTag: String): OlloIslandUiState
     fun setPlacement(placement: FfiPlacement, physicalNotchWidthDp: Float = 0f): OlloIslandUiState
     fun setAutoShrinkFullscreen(enabled: Boolean): OlloIslandUiState
+    fun setFullscreenSuppressed(suppressed: Boolean): OlloIslandUiState
     fun setFeatureFlag(flag: FfiFeatureFlag, enabled: Boolean): OlloIslandUiState
     fun takeConfigDirty(): Boolean
     fun takeNotesDirty(): Boolean
@@ -131,11 +132,14 @@ fun createOlloCoreBridgeFromStorage(
 ): OlloCoreBridge {
     val fallbackLocale = fallbackLocaleTag.toFfiLocale()
     return runCatching<OlloCoreBridge> {
-        NativeOlloCoreBridge(OlloCoreHandle.newFromConfigJson(configJson, initialNotes))
+        val json = configJson.ifBlank {
+            """{"locale":"${fallbackLocale.tag.lowercase()}","placement":"floating_capsule"}"""
+        }
+        NativeOlloCoreBridge(OlloCoreHandle.newFromConfigJson(json, initialNotes))
     }.getOrElse { failure ->
         if (failure !is Exception && failure !is LinkageError) throw failure
         Logger.getLogger("dev.ollo.app.bridge").log(Level.WARNING, "Ollo native core unavailable", failure)
-        FallbackOlloCoreBridge(fallbackLocale.tag, initialNotes)
+        FallbackOlloCoreBridge(fallbackLocale.tag, initialNotes, fallbackStoredConfig(configJson, fallbackLocale))
     }
 }
 

@@ -98,6 +98,9 @@ internal class NativeOlloCoreBridge(private val handle: OlloCoreHandle) : OlloCo
     override fun setAutoShrinkFullscreen(enabled: Boolean): OlloIslandUiState =
         dispatch(FfiAction.SetAutoShrinkFullscreen(enabled))
 
+    override fun setFullscreenSuppressed(suppressed: Boolean): OlloIslandUiState =
+        dispatch(FfiAction.SetFullscreenSuppressed(suppressed))
+
     override fun setFeatureFlag(flag: FfiFeatureFlag, enabled: Boolean): OlloIslandUiState =
         dispatch(FfiAction.SetFeatureFlag(flag, enabled))
 

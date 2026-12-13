@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.SideEffect
@@ -22,12 +23,14 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import dev.ollo.app.bridge.OlloCoreBridge
-import dev.ollo.app.bridge.OlloIslandUiState
-import dev.ollo.app.bridge.createOlloCoreBridge
+import androidx.lifecycle.lifecycleScope
+import dev.ollo.app.storage.OlloRuntime
+import dev.ollo.app.storage.OlloSharedStore
 import dev.ollo.app.ui.OlloIslandHost
 import dev.ollo.app.ui.rememberOlloIslandState
 import dev.ollo.app.watchers.IslandWatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Non-focus-stealing Android overlay host using TYPE_ACCESSIBILITY_OVERLAY.
@@ -43,8 +46,8 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     private val savedStateController = SavedStateRegistryController.create(this)
     private var windowManager: WindowManager? = null
     private var overlayView: ComposeView? = null
-    private lateinit var bridge: OlloCoreBridge
-    private val state = mutableStateOf(OlloIslandUiState())
+    private var runtime: OlloRuntime? = null
+    private var connecting: Job? = null
     private var displayRevision by mutableIntStateOf(0)
     private var watchers: IslandWatchers? = null
 
@@ -56,20 +59,25 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
 
     override fun onCreate() {
         super.onCreate()
-        bridge = createOlloCoreBridge(resources.configuration.locales[0].toLanguageTag())
-        state.value = bridge.currentState()
         savedStateController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        if (overlayView != null) return
+        if (overlayView != null || connecting?.isActive == true) return
+        connecting = lifecycleScope.launch {
+            val shared = OlloSharedStore.acquire(application)
+            runtime = shared
+            attachOverlay(shared)
+        }
+    }
 
-        val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return
+    private fun attachOverlay(shared: OlloRuntime) {
+        val wm = getSystemService(WindowManager::class.java) ?: return
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
-        val initialBounds = overlayBoundsPx(state.value, resources.displayMetrics.density, wm.currentWindowMetrics)
+        val initialBounds = overlayBoundsPx(shared.state.value, resources.displayMetrics.density, wm.currentWindowMetrics)
         var appliedBounds = initialBounds
         val params = WindowManager.LayoutParams(
             initialBounds.width,
@@ -92,10 +100,15 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             setViewTreeSavedStateRegistryOwner(this@OlloAccessibilityService)
             setOnApplyWindowInsetsListener { _, insets ->
                 displayRevision++
+                val notchWidth = insets.displayCutout?.boundingRectTop?.width() ?: 0
+                shared.updateOverlayInsets(
+                    notchWidth / resources.displayMetrics.density,
+                    fullscreen = !insets.isVisible(WindowInsets.Type.statusBars()),
+                )
                 insets
             }
             setContent {
-                val uiState = rememberOlloIslandState(bridge, state)
+                val uiState = rememberOlloIslandState(shared)
                 val density = LocalDensity.current.density
                 val metrics = remember(displayRevision) { wm.currentWindowMetrics }
                 val bounds = overlayBoundsPx(uiState.value, density, metrics)
@@ -109,19 +122,18 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
                         appliedBounds = bounds
                     }
                 }
-                OlloIslandHost(bridge, uiState)
+                OlloIslandHost(shared, uiState)
             }
         }
         wm.addView(view, params)
         windowManager = wm
         overlayView = view
         overlayVisible = true
-        watchers = IslandWatchers(this, bridge) { state.value = it }.also { it.start() }
+        watchers = IslandWatchers(this, shared.bridge, shared::publish).also { it.start() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        state.value = bridge.setLocale(newConfig.locales[0].toLanguageTag())
         displayRevision++
     }
 
@@ -130,6 +142,7 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        connecting?.cancel()
         try {
             watchers?.close()
         } finally {
@@ -138,7 +151,9 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             } finally {
                 watchers = null
                 try {
-                    bridge.close()
+                    runtime?.updateOverlayInsets(0f, fullscreen = false)
+                    runtime?.release()
+                    runtime = null
                 } finally {
                     super.onDestroy()
                 }
@@ -155,7 +170,10 @@ class OlloAccessibilityService : AccessibilityService(), LifecycleOwner, SavedSt
             overlayView = null
             val wm = windowManager
             windowManager = null
-            if (view != null) wm?.removeViewImmediate(view)
+            if (view != null) {
+                view.disposeComposition()
+                wm?.removeViewImmediate(view)
+            }
         }
     }
 }

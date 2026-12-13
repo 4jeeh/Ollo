@@ -24,11 +24,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,8 +41,7 @@ import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import dev.ollo.app.generated.OlloDesignTokens.Typography
-import java.text.NumberFormat
-import java.util.Locale
+import dev.ollo.app.storage.OlloRuntime
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiSlotKind
@@ -48,9 +50,10 @@ import uniffi.ollo_ffi.FfiSlotKind
 internal fun IslandExpandedContent(
     state: OlloIslandUiState,
     localize: (String) -> String,
+    runtime: OlloRuntime,
     onCollapse: () -> Unit,
     onSelectTab: (FfiActiveTab) -> Unit,
-    onTogglePomodoro: () -> Unit,
+    onCaptureClipboard: (() -> Unit)?,
     onPetMascot: () -> Unit,
     onCommand: (FfiMediaCommand) -> Unit,
     onMute: () -> Unit,
@@ -58,8 +61,9 @@ internal fun IslandExpandedContent(
 ) {
     val collapse = localize("ollo-action-collapse")
     val withCall = state.call != null
+    val scroll = key(state.activeTab) { rememberScrollState() }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(
+        modifier.verticalScroll(scroll).padding(
             horizontal = Spacing.MD_DP.dp,
             vertical = if (withCall) Spacing.XS_DP.dp else Spacing.MD_DP.dp,
         ),
@@ -81,10 +85,11 @@ internal fun IslandExpandedContent(
             }
         }
         state.call?.let { IslandCallContent(it, localize, onMute, Modifier.fillMaxWidth()) }
-        if (state.activeTab == FfiActiveTab.MEDIA) {
-            IslandMediaContent(state, localize, onCommand)
-        } else {
-            ExpandedTabPanel(state, localize, onTogglePomodoro, onPetMascot)
+        when (state.activeTab) {
+            FfiActiveTab.MEDIA -> IslandMediaContent(state, localize, onCommand)
+            FfiActiveTab.SHELF -> IslandShelfContent(state, localize, runtime)
+            FfiActiveTab.FOCUS -> IslandFocusContent(state, localize, runtime, onCaptureClipboard)
+            else -> ExpandedTabPanel(state, localize, onPetMascot)
         }
     }
 }
@@ -128,15 +133,10 @@ private fun IslandTabs(
 private fun ExpandedTabPanel(
     state: OlloIslandUiState,
     localize: (String) -> String,
-    onTogglePomodoro: () -> Unit,
     onPetMascot: () -> Unit,
 ) {
     val label = when (state.activeTab) {
-        FfiActiveTab.MEDIA -> return
-        FfiActiveTab.SHELF -> if (state.shelfCount == 0u) localize("ollo-shelf-empty")
-            else NumberFormat.getIntegerInstance(Locale.forLanguageTag(state.localeTag)).format(state.shelfCount.toLong())
-        FfiActiveTab.FOCUS -> if (state.pomodoroRemainingSecs > 0u) state.focusTime()
-            else localize("ollo-tab-focus")
+        FfiActiveTab.MEDIA, FfiActiveTab.SHELF, FfiActiveTab.FOCUS -> return
         FfiActiveTab.ALERTS -> when (state.slotKind) {
             FfiSlotKind.CRITICAL_CALL, FfiSlotKind.PRIVACY_ALERT, FfiSlotKind.SMART_NOTIFICATION -> state.summaryText
             else -> localize("ollo-alerts-empty")
@@ -150,29 +150,25 @@ private fun ExpandedTabPanel(
         horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (state.activeTab == FfiActiveTab.COMPANION) MascotOrb(state.mascot)
+        if (state.activeTab == FfiActiveTab.COMPANION && state.config.mascotCompanion) MascotOrb(state.mascot)
         Text(
             label, Modifier.weight(1f), color = Color(Colors.TEXT_PRIMARY),
             fontSize = Typography.BODY_SP.sp,
         )
-        when (state.activeTab) {
-            FfiActiveTab.FOCUS -> IslandAction(
-                localize(if (state.pomodoroRunning) "ollo-action-focus-pause" else "ollo-action-focus-start"),
-                onTogglePomodoro,
-            )
-            FfiActiveTab.COMPANION -> IslandAction(localize("ollo-action-pet-mascot"), onPetMascot)
-            else -> Unit
+        if (state.activeTab == FfiActiveTab.COMPANION && state.config.mascotCompanion) {
+            IslandAction(localize("ollo-action-pet-mascot"), onClick = onPetMascot)
         }
     }
 }
 
 @Composable
-internal fun IslandAction(label: String, onClick: () -> Unit) {
+internal fun IslandAction(label: String, description: String? = null, onClick: () -> Unit) {
     Box(
         Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
             .clip(CircleShape)
             .background(Color(Colors.ACCENT_EMERALD))
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (description != null) stateDescription = description }
             .padding(horizontal = Spacing.MD_DP.dp),
         contentAlignment = Alignment.Center,
     ) {

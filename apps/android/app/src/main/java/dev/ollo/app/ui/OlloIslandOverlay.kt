@@ -26,6 +26,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,12 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.ollo.app.bridge.OlloCoreBridge
+import dev.ollo.app.R
 import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import dev.ollo.app.generated.OlloDesignTokens.Typography
 import dev.ollo.app.media.OlloNotificationListenerService
+import dev.ollo.app.storage.OlloRuntime
 import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.ollo_ffi.FfiActiveTab
@@ -54,16 +56,26 @@ import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 
 @Composable
-internal fun OlloIslandHost(bridge: OlloCoreBridge, state: MutableState<OlloIslandUiState>, modifier: Modifier = Modifier) {
+internal fun OlloIslandHost(
+    runtime: OlloRuntime,
+    state: MutableState<OlloIslandUiState>,
+    modifier: Modifier = Modifier,
+    onCaptureClipboard: (() -> Unit)? = null,
+) {
+    val bridge = runtime.bridge
     val source by OlloNotificationListenerService.connected.collectAsState()
     LaunchedEffect(bridge, source) {
         val session = source
         if (session == null) {
             bridge.updateCall(SystemClock.uptimeMillis(), null)
-            state.value = bridge.updateMedia(SystemClock.uptimeMillis(), null)
+            runtime.publish(bridge.updateMedia(SystemClock.uptimeMillis(), null))
         } else {
-            launch { session.media.collect { state.value = bridge.updateMedia(SystemClock.uptimeMillis(), it) } }
-            launch { session.call.collect { state.value = bridge.updateCall(SystemClock.uptimeMillis(), it) } }
+            launch {
+                snapshotFlow { state.value.config.let { it.mediaLyrics to it.audioVisualizer } }
+                    .collect { (lyrics, visualizer) -> session.setPresentationFeatures(lyrics, visualizer) }
+            }
+            launch { session.media.collect { runtime.publish(bridge.updateMedia(SystemClock.uptimeMillis(), it)) } }
+            launch { session.call.collect { runtime.publish(bridge.updateCall(SystemClock.uptimeMillis(), it)) } }
         }
     }
     val uiState = state.value.copy(notificationAccessGranted = source != null)
@@ -71,18 +83,19 @@ internal fun OlloIslandHost(bridge: OlloCoreBridge, state: MutableState<OlloIsla
     OlloIslandOverlay(
         uiState = uiState,
         localize = { key -> labels.getOrPut(key) { bridge.localize(key) } },
-        onToggleExpand = { state.value = bridge.toggleExpanded() },
-        onSelectTab = { state.value = bridge.selectTab(it) },
-        onTogglePomodoro = { state.value = bridge.togglePomodoro() },
-        onPetMascot = { state.value = bridge.petMascot() },
+        runtime = runtime,
+        onToggleExpand = { runtime.publish(bridge.toggleExpanded()) },
+        onSelectTab = { runtime.publish(bridge.selectTab(it)) },
+        onCaptureClipboard = onCaptureClipboard,
+        onPetMascot = { runtime.publish(bridge.petMascot()) },
         onCommand = { command ->
-            state.value = bridge.requestMediaCommand(command)
+            runtime.publish(bridge.requestMediaCommand(command))
             bridge.takeMediaCommands().forEach { source?.execute(it) }
         },
         onMute = {
             val call = state.value.call
             if (call != null && source?.mute?.invoke(!call.muted) == true && state.value.call?.muted == call.muted) {
-                state.value = bridge.toggleCallMute()
+                runtime.publish(bridge.toggleCallMute())
             }
         },
         modifier = modifier,
@@ -93,9 +106,10 @@ internal fun OlloIslandHost(bridge: OlloCoreBridge, state: MutableState<OlloIsla
 internal fun OlloIslandOverlay(
     uiState: OlloIslandUiState,
     localize: (String) -> String,
+    runtime: OlloRuntime,
     onToggleExpand: () -> Unit,
     onSelectTab: (FfiActiveTab) -> Unit,
-    onTogglePomodoro: () -> Unit,
+    onCaptureClipboard: (() -> Unit)?,
     onPetMascot: () -> Unit,
     onCommand: (FfiMediaCommand) -> Unit,
     onMute: () -> Unit,
@@ -116,7 +130,8 @@ internal fun OlloIslandOverlay(
             val content = Modifier.fillMaxSize().graphicsLayer { alpha = uiState.contentOpacity }
             if (uiState.isExpanded) {
                 IslandExpandedContent(
-                    uiState, localize, onToggleExpand, onSelectTab, onTogglePomodoro, onPetMascot, onCommand, onMute, content,
+                    uiState, localize, runtime, onToggleExpand, onSelectTab, onCaptureClipboard,
+                    onPetMascot, onCommand, onMute, content,
                 )
             } else {
                 val capsule = content.clickable(
@@ -127,11 +142,18 @@ internal fun OlloIslandOverlay(
                 when (uiState.shellMode) {
                     FfiShellMode.COLLAPSED -> CollapsedContent(uiState, localize("ollo-app-name"), capsule)
                     FfiShellMode.PEEK -> IslandPeekContent(uiState, localize, capsule)
+                    FfiShellMode.DRAG_TARGET -> Text(
+                        if (runtime.sharingIn.value) olloAndroidString(uiState.localeTag, R.string.shelf_importing)
+                        else uiState.summaryText.ifBlank { localize("ollo-shelf-drop-hint") },
+                        Modifier.padding(horizontal = Spacing.MD_DP.dp),
+                        color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.TITLE_SP.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
                     else -> when {
                         uiState.slotKind == FfiSlotKind.CRITICAL_CALL && uiState.call != null ->
                             IslandCallContent(uiState.call, localize, onMute, capsule)
                         uiState.slotKind == FfiSlotKind.MEDIA_LIVE && uiState.media != null ->
-                            CompactMedia(uiState.media, capsule)
+                            CompactMedia(uiState.media, capsule, uiState.config.audioVisualizer)
                         else -> CompactContent(uiState, capsule)
                     }
                 }
@@ -149,7 +171,7 @@ private fun CollapsedContent(state: OlloIslandUiState, appName: String, modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp),
     ) {
-        MascotOrb(state.mascot)
+        if (state.config.mascotCompanion) MascotOrb(state.mascot)
         Text(
             appName, Modifier.weight(1f), color = Color(Colors.TEXT_PRIMARY),
             fontSize = Typography.BODY_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

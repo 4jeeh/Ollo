@@ -5,6 +5,7 @@ import android.view.WindowMetrics
 import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.generated.OlloDesignTokens
 import kotlin.math.roundToInt
+import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShellMode
 
 internal data class OverlayBoundsPx(
@@ -42,7 +43,8 @@ internal fun overlayBoundsPx(
     return OverlayBoundsPx(
         width = if (hidden) 1 else (state.widthDp * density).roundToInt().coerceIn(1, safeWidth),
         height = if (hidden) 1 else (state.touchHeightDp * density).roundToInt().coerceAtLeast(1),
-        topMargin = cutout.top + (OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP * density).roundToInt(),
+        topMargin = cutout.top + if (state.config.placement == FfiPlacement.FLOATING_CAPSULE)
+            (OlloDesignTokens.Geometry.TOP_MARGIN_FLOATING_DP * density).roundToInt() else 0,
         centerOffsetX = (cutout.left - cutout.right) / 2,
     )
 }

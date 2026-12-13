@@ -1,4 +1,6 @@
-use ollo_core::generated_tokens::{RgbaToken, colors, mascot_bounds, mascot_geometry as mg};
+use ollo_core::generated_tokens::{
+    RgbaToken, colors, mascot_bounds, mascot_expression as me, mascot_geometry as mg,
+};
 use ollo_core::{MascotActivity, MascotMood, RenderSnapshot};
 use vello::kurbo::{BezPath, Cap, Circle, Ellipse, Join, RoundedRect, Shape, Stroke};
 
@@ -56,12 +58,12 @@ pub(crate) fn draw_ollo_mascot(
     };
     let pet_boost = f64::from(intent.pet_boost).clamp(0.0, 1.0);
     let squash_x = if mood == MascotMood::Playful {
-        1.0 + 0.08 * pet_boost
+        1.0 + f64::from(me::SQUASH_X_BOOST) * pet_boost
     } else {
         1.0
     };
     let squash_y = if mood == MascotMood::Playful {
-        1.0 - 0.06 * pet_boost
+        1.0 - f64::from(me::SQUASH_Y_BOOST) * pet_boost
     } else {
         1.0
     };
@@ -94,90 +96,101 @@ pub(crate) fn draw_ollo_mascot(
     match mood {
         MascotMood::Calm => {}
         MascotMood::Curious => {
-            rx_l *= 1.07;
-            ry_l *= 1.07;
-            o_right_lift = -0.09 * u;
-            bar_tilt_rad = (gaze_x * 8.0).to_radians();
+            rx_l *= f64::from(me::CURIOUS_EYE_SCALE);
+            ry_l *= f64::from(me::CURIOUS_EYE_SCALE);
+            o_right_lift = f64::from(me::CURIOUS_RIGHT_LIFT) * u;
+            bar_tilt_rad = (gaze_x * f64::from(me::CURIOUS_MAX_TILT_DEG)).to_radians();
         }
         MascotMood::Focused => {
-            h1 *= 0.86;
-            h2 *= 0.86;
-            gap_l *= 0.86;
-            bar_gap *= 0.86;
-            gap_r *= 0.86;
+            h1 *= f64::from(me::FOCUSED_BAR_SCALE);
+            h2 *= f64::from(me::FOCUSED_BAR_SCALE);
         }
         MascotMood::Sleepy => {
-            h1 *= 0.46;
-            h2 *= 0.46;
-            bar_y_extra = 0.16 * u;
+            h1 *= f64::from(me::SLEEPY_BAR_SCALE);
+            h2 *= f64::from(me::SLEEPY_BAR_SCALE);
+            bar_y_extra = f64::from(me::SLEEPY_BAR_Y_OFFSET) * u;
         }
         MascotMood::Playful => {
-            let alt = 0.14 * (0.5 + 0.5 * pet_boost);
+            let alt = f64::from(me::PLAYFUL_ALT_AMP)
+                * (f64::from(me::PLAYFUL_ALT_BASE) + f64::from(me::PLAYFUL_ALT_SCALE) * pet_boost);
             h1 *= 1.0 + alt;
-            h2 *= 1.0 - alt * 0.7;
+            h2 *= 1.0 - alt * f64::from(me::PLAYFUL_H2_DAMPING);
         }
         MascotMood::Alert => {
-            rx_l *= 1.05;
-            ry_l *= 1.05;
-            rx_r *= 1.05;
-            ry_r *= 1.05;
-            h1 *= 1.02;
-            h2 *= 1.02;
-            gap_l *= 0.86;
-            bar_gap *= 0.86;
-            gap_r *= 0.86;
+            let eye_scale = f64::from(me::ALERT_EYE_SCALE);
+            rx_l *= eye_scale;
+            ry_l *= eye_scale;
+            rx_r *= eye_scale;
+            ry_r *= eye_scale;
+            h1 *= f64::from(me::ALERT_BAR_SCALE);
+            h2 *= f64::from(me::ALERT_BAR_SCALE);
         }
         MascotMood::Proud => {
-            h1 *= 1.08;
-            h2 *= 1.08;
-            bar_y_extra = -0.06 * u;
+            h1 *= f64::from(me::PROUD_BAR_SCALE);
+            h2 *= f64::from(me::PROUD_BAR_SCALE);
+            bar_y_extra = f64::from(me::PROUD_BAR_Y_OFFSET) * u;
         }
     }
 
+    if matches!(mood, MascotMood::Focused | MascotMood::Alert) {
+        let scale = f64::from(me::FOCUSED_OR_ALERT_GAP_SCALE);
+        gap_l *= scale;
+        bar_gap *= scale;
+        gap_r *= scale;
+    }
+
     // Activity modifiers running in parallel on top of mood.
-    let mut wave = [0.0_f64; 4];
+    let mut wave = [0.0; 4];
     match activity {
         MascotActivity::Idle | MascotActivity::WorkingFocus => {}
         MascotActivity::ListeningMusic => {
             let (b1, b2) = snapshot
                 .media
                 .as_ref()
-                .map(|m| {
-                    (
-                        f64::from(m.spectrum_bands[1]),
-                        f64::from(m.spectrum_bands[4]),
-                    )
-                })
-                .unwrap_or((0.55, 0.35));
-            h1 *= 0.55 + 0.60 * b1.clamp(0.0, 1.0);
-            h2 *= 0.55 + 0.60 * b2.clamp(0.0, 1.0);
+                .map(|m| (m.spectrum_bands[1], m.spectrum_bands[4]))
+                .unwrap_or((me::MUSIC_FALLBACK_B1, me::MUSIC_FALLBACK_B2));
+            let base = f64::from(me::MUSIC_BAR_BASE);
+            let gain = f64::from(me::MUSIC_BAR_GAIN);
+            h1 *= base + gain * f64::from(b1.clamp(0.0, 1.0));
+            h2 *= base + gain * f64::from(b2.clamp(0.0, 1.0));
         }
         MascotActivity::Greeting => {
-            wave = [-0.07 * u, -0.10 * u, -0.05 * u, -0.08 * u];
+            wave = [
+                me::WAVE_GREET_LEFT,
+                me::WAVE_GREET_BAR1,
+                me::WAVE_GREET_BAR2,
+                me::WAVE_GREET_RIGHT,
+            ];
         }
         MascotActivity::HoldingFile => {
-            bar_gap *= 3.15;
-            wave = [0.04 * u, 0.0, 0.0, 0.04 * u];
+            bar_gap *= f64::from(me::HOLDING_FILE_GAP_SCALE);
+            wave = [me::WAVE_HOLD_EYE, 0.0, 0.0, me::WAVE_HOLD_EYE];
         }
         MascotActivity::Thinking => {
-            wave = [-0.03 * u, -0.09 * u, 0.07 * u, -0.04 * u];
+            wave = [
+                me::WAVE_THINK_LEFT,
+                me::WAVE_THINK_BAR1,
+                me::WAVE_THINK_BAR2,
+                me::WAVE_THINK_RIGHT,
+            ];
         }
     }
+
+    let wave = wave.map(|offset| f64::from(offset) * u);
 
     // Horizontal layout using stroke-edge-to-stroke-edge gaps (~40.7 dp total at unit_h = 16.0).
     let w_left = 2.0 * rx_l + sw_l;
     let w_right = 2.0 * rx_r + sw_r;
     let total_w = w_left + gap_l + sw_b + bar_gap + sw_b + gap_r + w_right;
 
-    let gaze_shift_x = if unit_h >= 24.0 {
-        gaze_x * u * 0.08
+    let show_detail = unit_h >= f64::from(me::DETAIL_MIN_UNIT_H);
+    let (gaze_shift_x, gaze_shift_y) = if show_detail {
+        (
+            gaze_x * u * f64::from(me::GAZE_SHIFT_X),
+            gaze_y * u * f64::from(me::GAZE_SHIFT_Y),
+        )
     } else {
-        0.0
-    };
-    let gaze_shift_y = if unit_h >= 24.0 {
-        gaze_y * u * 0.06
-    } else {
-        0.0
+        (0.0, 0.0)
     };
     let start_x = cx - total_w * 0.5 + gaze_shift_x;
     let base_y = cy + gaze_shift_y;
@@ -199,11 +212,11 @@ pub(crate) fn draw_ollo_mascot(
         canvas, o_left_x, o_left_y, rx_l, ry_l, sw_l, mood, blink, color,
     );
     if mood == MascotMood::Alert {
-        let ring_r = rx_l + sw_l * 0.72 + 0.06 * u;
+        let ring_r = rx_l + sw_l * 0.72 + f64::from(me::ALERT_RING_OFFSET) * u;
         canvas.stroke_circle(
             Circle::new((o_left_x, o_left_y), ring_r),
-            &round_stroke((0.055 * u).max(0.8)),
-            with_alpha(color, 115),
+            &round_stroke((f64::from(me::ALERT_RING_STROKE_RATIO) * u).max(0.8)),
+            with_alpha(color, (me::ALERT_RING_ALPHA * 255.0).round() as u8),
         );
     }
 
@@ -221,13 +234,13 @@ pub(crate) fn draw_ollo_mascot(
         canvas, o_right_x, o_right_y, rx_r, ry_r, sw_r, mood, blink, color,
     );
 
-    // 4. Proud 4-point diamond sparkle near `o` when `unit_h >= 24 dp`.
-    if mood == MascotMood::Proud && unit_h >= 24.0 {
+    // 4. Proud 4-point diamond sparkle near `o`.
+    if mood == MascotMood::Proud && show_detail {
         draw_diamond_sparkle(
             canvas,
-            o_right_x + rx_r * 1.15,
-            o_right_y - ry_r * 1.35,
-            0.16 * u,
+            o_right_x + rx_r * f64::from(me::PROUD_SPARKLE_OFFSET_X),
+            o_right_y + ry_r * f64::from(me::PROUD_SPARKLE_OFFSET_Y),
+            f64::from(me::PROUD_SPARKLE_SIZE) * u,
             color,
         );
     }
@@ -254,57 +267,55 @@ fn draw_eye(
     let stroke = round_stroke(stroke_w);
     match mood {
         MascotMood::Calm | MascotMood::Curious | MascotMood::Alert => {
-            if blink >= 0.85 {
+            if blink >= f64::from(me::BLINK_THRESHOLD) {
                 let mut line = BezPath::new();
                 line.move_to((cx - rx, cy));
                 line.line_to((cx + rx, cy));
                 canvas.stroke_path(&line, &stroke, color);
             } else {
-                let eff_ry = (ry * (1.0 - blink * 0.85)).max(stroke_w * 0.2);
+                let eff_ry = (ry * (1.0 - blink * f64::from(me::BLINK_COMPRESS)))
+                    .max(stroke_w * f64::from(me::BLINK_MIN_STROKE_SCALE));
                 let path = Ellipse::new((cx, cy), (rx, eff_ry), 0.0).to_path(0.05);
                 canvas.stroke_path(&path, &stroke, color);
             }
         }
         MascotMood::Focused => {
             // Top ~22% flattened calmly while preserving the crisp hollow `O`/`o` cavity.
-            let top_y = cy - ry * 0.56;
-            let chord_x = rx * (1.0 - 0.56_f64 * 0.56_f64).sqrt();
-            let kx = rx * 0.55228;
-            let ky = ry * 0.55228;
+            let flat = f64::from(me::FOCUSED_FLAT_TOP);
+            let top_y = cy - ry * flat;
+            let chord_x = rx * (1.0 - flat * flat).sqrt();
+            let kx = rx * f64::from(me::FOCUSED_KAPPA);
+            let ky = ry * f64::from(me::FOCUSED_KAPPA);
+            let approach_top = top_y + (cy - top_y) * f64::from(me::FOCUSED_APPROACH_TOP);
+            let approach_side = cy - ky * f64::from(me::FOCUSED_APPROACH_SIDE);
             let mut path = BezPath::new();
             path.move_to((cx - chord_x, top_y));
             path.line_to((cx + chord_x, top_y));
             path.curve_to(
-                (cx + rx, top_y + (cy - top_y) * 0.45),
-                (cx + rx, cy - ky * 0.35),
+                (cx + rx, approach_top),
+                (cx + rx, approach_side),
                 (cx + rx, cy),
             );
             path.curve_to((cx + rx, cy + ky), (cx + kx, cy + ry), (cx, cy + ry));
             path.curve_to((cx - kx, cy + ry), (cx - rx, cy + ky), (cx - rx, cy));
             path.curve_to(
-                (cx - rx, cy - ky * 0.35),
-                (cx - rx, top_y + (cy - top_y) * 0.45),
+                (cx - rx, approach_side),
+                (cx - rx, approach_top),
                 (cx - chord_x, top_y),
             );
             path.close_path();
             canvas.stroke_path(&path, &stroke, color);
         }
-        MascotMood::Sleepy => {
+        MascotMood::Sleepy | MascotMood::Playful | MascotMood::Proud => {
+            let (edge, apex) = match mood {
+                MascotMood::Sleepy => (me::SLEEPY_ARC_EDGE, me::SLEEPY_ARC_APEX),
+                MascotMood::Playful => (me::PLAYFUL_ARC_EDGE, me::PLAYFUL_ARC_APEX),
+                _ => (me::PROUD_ARC_EDGE, me::PROUD_ARC_APEX),
+            };
+            let edge_y = cy + ry * f64::from(edge);
             let mut arc = BezPath::new();
-            arc.move_to((cx - rx, cy - ry * 0.10));
-            arc.quad_to((cx, cy + ry * 0.82), (cx + rx, cy - ry * 0.10));
-            canvas.stroke_path(&arc, &stroke, color);
-        }
-        MascotMood::Playful => {
-            let mut arc = BezPath::new();
-            arc.move_to((cx - rx, cy + ry * 0.26));
-            arc.quad_to((cx, cy - ry * 0.94), (cx + rx, cy + ry * 0.26));
-            canvas.stroke_path(&arc, &stroke, color);
-        }
-        MascotMood::Proud => {
-            let mut arc = BezPath::new();
-            arc.move_to((cx - rx, cy + ry * 0.34));
-            arc.quad_to((cx, cy - ry * 1.12), (cx + rx, cy + ry * 0.34));
+            arc.move_to((cx - rx, edge_y));
+            arc.quad_to((cx, cy + ry * f64::from(apex)), (cx + rx, edge_y));
             canvas.stroke_path(&arc, &stroke, color);
         }
     }
@@ -337,27 +348,28 @@ fn draw_held_file(
     unit_h: f64,
     color: RgbaToken,
 ) {
-    if unit_h < 20.0 {
-        canvas.fill_circle(Circle::new((cx, cy), (0.095 * unit_h).max(1.4)), color);
+    if unit_h < f64::from(me::HELD_FILE_MIN_UNIT_H) {
+        let radius = (f64::from(me::HELD_FILE_DOT_RADIUS) * unit_h).max(1.4);
+        canvas.fill_circle(Circle::new((cx, cy), radius), color);
         return;
     }
-    let card_w = (bar_gap * 0.52).max(6.0);
-    let card_h = (bar_h * 0.72).max(8.0);
+    let card_w = (bar_gap * f64::from(me::HELD_FILE_WIDTH_RATIO)).max(6.0);
+    let card_h = (bar_h * f64::from(me::HELD_FILE_HEIGHT_RATIO)).max(8.0);
     let rrect = RoundedRect::new(
         cx - card_w * 0.5,
         cy - card_h * 0.5,
         cx + card_w * 0.5,
         cy + card_h * 0.5,
-        (0.07 * unit_h).max(1.5),
+        (f64::from(me::HELD_FILE_CORNER_RATIO) * unit_h).max(1.5),
     );
     canvas.fill_rrect(rrect, with_alpha(color, 34));
     canvas.stroke_rrect(
         rrect,
-        &round_stroke((0.06 * unit_h).max(1.0)),
+        &round_stroke((f64::from(me::HELD_FILE_STROKE_RATIO) * unit_h).max(1.0)),
         with_alpha(color, 215),
     );
 
-    let line_stroke = round_stroke((0.045 * unit_h).max(0.8));
+    let line_stroke = round_stroke((f64::from(me::HELD_FILE_LINE_STROKE_RATIO) * unit_h).max(0.8));
     let mut lines = BezPath::new();
     let pad_x = card_w * 0.24;
     lines.move_to((cx - card_w * 0.5 + pad_x, cy - card_h * 0.14));
@@ -374,13 +386,13 @@ fn draw_diamond_sparkle(
     radius: f64,
     color: RgbaToken,
 ) {
-    let inner = radius * 0.28;
+    let inner = radius * f64::from(me::SPARKLE_INNER_RATIO);
     let mut star = BezPath::new();
     star.move_to((cx, cy - radius));
-    star.quad_to((cx + inner * 0.4, cy - inner * 0.4), (cx + radius, cy));
-    star.quad_to((cx + inner * 0.4, cy + inner * 0.4), (cx, cy + radius));
-    star.quad_to((cx - inner * 0.4, cy + inner * 0.4), (cx - radius, cy));
-    star.quad_to((cx - inner * 0.4, cy - inner * 0.4), (cx, cy - radius));
+    star.quad_to((cx + inner, cy - inner), (cx + radius, cy));
+    star.quad_to((cx + inner, cy + inner), (cx, cy + radius));
+    star.quad_to((cx - inner, cy + inner), (cx - radius, cy));
+    star.quad_to((cx - inner, cy - inner), (cx, cy - radius));
     star.close_path();
     canvas.fill_path(&star, color);
 }

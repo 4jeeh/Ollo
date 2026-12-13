@@ -147,6 +147,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - name: Build host library for JVM tests
+        run: cargo build -p ollo-ffi
+      - name: Build Android native libraries
+        run: bash ./scripts/build-android-ffi.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -154,13 +165,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Verify prebuilt UniFFI native libraries
+      - name: Verify UniFFI native libraries
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do
             test -s "apps/android/app/src/main/jniLibs/${abi}/libollo_ffi.so"
           done
       - name: Run unit tests, lint, and release APK build
         working-directory: apps/android
+        env:
+          OLLO_FFI_LIB_DIR: ${{ github.workspace }}/target/debug
         run: gradle testDebugUnitTest lintDebug assembleRelease
       - name: Package Android APK (sign if release keystore secret is configured)
         env:

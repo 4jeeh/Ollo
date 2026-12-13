@@ -1,8 +1,8 @@
 # Ollo
 
-Ollo is an open-source, cross-platform Dynamic Island and notch-style companion for Windows, Linux, macOS (built primarily for non-notch displays while staying notch-safe), and Android.
+Ollo is an open-source, notch-style companion for Windows and Android. Developer previews are available for macOS and Linux.
 
-A single pure-Rust core drives all four platforms with an obsidian-and-emerald interface, an event-driven architecture that rests at 0.00% idle CPU, and a procedural `O ll o` companion mascot that responds to focus sessions, music, privacy sensors, file drags, and offline assistant queries.
+The shared Rust core drives the `O ll o` mascot, which responds to focus sessions, music, privacy sensors, file drags, and offline assistant queries.
 
 ## Features in v0.1.0
 
@@ -17,12 +17,14 @@ A single pure-Rust core drives all four platforms with an obsidian-and-emerald i
 
 ## Platform targets
 
-| Platform | Minimum target | Shell layer | Rendering |
+| Platform | Status | Minimum target | Shell and rendering |
 | --- | --- | --- | --- |
-| Windows | Windows 10 2004 (Build 19041)+ / Windows 11 (`x86_64`, `arm64`) | Win32 `HWND` + DirectComposition | Shared `ollo-renderer` (`vello` / `wgpu` DX12) + `accesskit_windows` |
-| macOS | macOS 13 Ventura+ (Universal `arm64` + `x86_64`) | Non-activating `NSPanel` (`apps/macos`) | Shared `ollo-renderer` (`wgpu` Metal) + `accesskit` |
-| Linux | `glibc >= 2.35` (X11, Wayland `zwlr_layer_shell_v1`, GNOME 45+ bridge) | Wayland layer-shell / X11 / GNOME Shell extension | Shared `ollo-renderer` (`wgpu` Vulkan/GLES) + `accesskit` |
-| Android | Android 12+ (API 31+, `arm64-v8a`, `armeabi-v7a`, `x86_64`) | `AccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) | Kotlin + Jetpack Compose via UniFFI (`ollo-ffi`) |
+| Windows | **Active (v0.1.0)** | Windows 10 2004 (Build 19041)+ / Windows 11 (`x86_64`, `arm64`) | Win32, DirectComposition, `ollo-renderer` (DX12), `accesskit_windows` |
+| Android | **Active (v0.1.0)** | Android 12+ (API 31+, `arm64-v8a`, `armeabi-v7a`, `x86_64`) | `AccessibilityService` overlay, Jetpack Compose and UniFFI (`ollo-ffi`) |
+| macOS | **Scaffold / Developer Preview** | macOS 13 Ventura+ (`arm64`, `x86_64`) | `apps/macos` (`NSPanel`) |
+| Linux | **Scaffold / Developer Preview** | `glibc >= 2.35` | `ollo-platform-linux` (X11, Wayland) and `apps/gnome-extension` (GNOME 45+) |
+
+On macOS and Linux, the desktop CLI supports `--selftest` and `--render-preview` today. Live overlays are planned for v0.2.
 
 ## Privacy and security posture
 
@@ -81,11 +83,31 @@ cargo run -p ollo-desktop -- --run
 
 On Linux and macOS, run `./scripts/check-guards.sh` instead of `check-guards.ps1`. On macOS, check the Swift shell package with `swift build` inside `apps/macos/`.
 
-To test and lint Android locally (requires JDK 17 and Android SDK):
+### Android
+
+Use JDK 17, the Android SDK and NDK, and stable Rust. From the repository root, install the Android build tools once:
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+cargo install cargo-ndk
+```
+
+JVM tests load the host library from `target/debug`. Before building the APK, run the helper without flags to generate `libollo_ffi.so` for all three Android ABIs in `apps/android/app/src/main/jniLibs/`.
+
+Windows PowerShell:
 
 ```powershell
-Set-Location apps/android
-.\gradlew.bat --no-daemon testDebugUnitTest lintDebug
+.\scripts\build-android-ffi.ps1 -HostOnly
+.\scripts\build-android-ffi.ps1
+.\apps\android\gradlew.bat -p apps/android --no-daemon testDebugUnitTest lintDebug assembleRelease
+```
+
+Linux and macOS:
+
+```sh
+./scripts/build-android-ffi.sh --host
+./scripts/build-android-ffi.sh
+./apps/android/gradlew -p apps/android --no-daemon testDebugUnitTest lintDebug assembleRelease
 ```
 
 ## Localization

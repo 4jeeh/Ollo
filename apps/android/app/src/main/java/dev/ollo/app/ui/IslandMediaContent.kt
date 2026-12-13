@@ -38,7 +38,7 @@ internal fun clock(seconds: ULong): String =
     String.format(Locale.ROOT, "%02d:%02d", (seconds / 60u).toLong(), (seconds % 60u).toInt())
 
 @Composable
-internal fun CompactMedia(media: FfiMediaState, modifier: Modifier) {
+internal fun CompactMedia(media: FfiMediaState, modifier: Modifier, showVisualizer: Boolean) {
     Row(
         modifier.padding(horizontal = Spacing.LG_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -49,7 +49,7 @@ internal fun CompactMedia(media: FfiMediaState, modifier: Modifier) {
             color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.BODY_SP.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Row(
+        if (showVisualizer) Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -92,11 +92,13 @@ internal fun IslandMediaContent(
             fontSize = Typography.BODY_SP.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
-    Text(
-        media.lyricLine ?: localize("ollo-lyrics-empty"),
-        color = Color(if (media.lyricLine != null) Colors.ACCENT_EMERALD else Colors.TEXT_SECONDARY),
-        fontSize = Typography.BODY_SP.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
+    if (state.config.mediaLyrics) {
+        Text(
+            media.lyricLine ?: localize("ollo-lyrics-empty"),
+            color = Color(if (media.lyricLine != null) Colors.ACCENT_EMERALD else Colors.TEXT_SECONDARY),
+            fontSize = Typography.BODY_SP.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
         val progress = (media.positionMs.toFloat() / media.durationMs.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
         Box(

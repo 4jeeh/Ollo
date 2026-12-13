@@ -2,9 +2,13 @@ package dev.ollo.app.bridge
 
 import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import dev.ollo.app.generated.OlloDesignTokens.Motion
+import dev.ollo.app.watchers.isClipboardSensitive
+import org.json.JSONException
+import org.json.JSONObject
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiCallState
 import uniffi.ollo_ffi.FfiClipboardEntry
+import uniffi.ollo_ffi.FfiConfigState
 import uniffi.ollo_ffi.FfiFeatureFlag
 import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotMood
@@ -19,16 +23,18 @@ import uniffi.ollo_ffi.FfiSlotKind
 internal class FallbackOlloCoreBridge(
     localeTag: String,
     initialNotes: String = "",
+    initialConfig: FfiConfigState = defaultFfiConfigState(locale = localeTag.toFfiLocale()),
 ) : OlloCoreBridge {
     private data class Hud(val metric: String, val percent: UByte, val expiresAtMs: Long)
     private data class StoredClip(val entry: FfiClipboardEntry, val rawText: String?)
 
     private var state = OlloIslandUiState(
-        localeTag = localeTag.toFfiLocale().tag,
-        config = defaultFfiConfigState(locale = localeTag.toFfiLocale()),
+        localeTag = initialConfig.locale.tag,
+        config = initialConfig,
         notesText = initialNotes,
     )
     private var expanded = false
+    private var fullscreenSuppressed = false
     private var dragHoverCount: UInt? = null
     private var hud: Hud? = null
     private var pomodoroAccumMs = 0u
@@ -54,6 +60,8 @@ internal class FallbackOlloCoreBridge(
         val dragCount = dragHoverCount.takeIf { call == null && privacyKey == null }
         val visibleHud = hud.takeIf { privacyKey == null && call == null && dragCount == null }
         val mode = when {
+            fullscreenSuppressed && state.config.autoShrinkFullscreen && call == null && privacyKey == null ->
+                FfiShellMode.COLLAPSED
             expanded -> FfiShellMode.EXPANDED
             call != null -> FfiShellMode.COMPACT
             privacyKey != null || visibleHud != null -> FfiShellMode.PEEK
@@ -233,7 +241,7 @@ internal class FallbackOlloCoreBridge(
     override fun pushClipboardEntry(text: String, sensitive: Boolean, nowMs: Long): OlloIslandUiState {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return currentState()
-        val redact = sensitive || state.config.privacyRedaction || looksSensitive(trimmed)
+        val redact = state.config.privacyRedaction || isClipboardSensitive(sensitive, trimmed)
         if (redact) {
             if (clipEntries.firstOrNull()?.entry?.redacted == true) {
                 val top = clipEntries[0]
@@ -296,6 +304,12 @@ internal class FallbackOlloCoreBridge(
         return currentState()
     }
 
+    override fun setFullscreenSuppressed(suppressed: Boolean): OlloIslandUiState {
+        fullscreenSuppressed = suppressed
+        if (suppressed && state.config.autoShrinkFullscreen) expanded = false
+        return currentState()
+    }
+
     override fun setFeatureFlag(flag: FfiFeatureFlag, enabled: Boolean): OlloIslandUiState {
         val cfg = state.config
         val updated = when (flag) {
@@ -309,6 +323,11 @@ internal class FallbackOlloCoreBridge(
             FfiFeatureFlag.PRIVACY_REDACTION -> cfg.copy(privacyRedaction = enabled)
         }
         if (updated != cfg) {
+            if (!enabled && flag == FfiFeatureFlag.FILE_SHELF) dragHoverCount = null
+            if (!enabled && flag == FfiFeatureFlag.POMODORO) {
+                state = state.copy(pomodoroRunning = false)
+                pomodoroAccumMs = 0u
+            }
             state = state.copy(config = updated)
             configDirty = true
         }
@@ -359,12 +378,33 @@ internal class FallbackOlloCoreBridge(
     override fun close() = Unit
 }
 
-private fun looksSensitive(text: String): Boolean {
-    val compact = text.replace(" ", "").replace("-", "")
-    if (compact.length in 4..8 && compact.all { it.isDigit() }) return true
-    val lower = text.lowercase()
-    return listOf("otp", "verification code", "kode verifikasi", "password=", "token=", "ghp_", "sk-", "bearer ")
-        .any { lower.contains(it) }
+internal fun fallbackStoredConfig(json: String, locale: FfiLocale): FfiConfigState {
+    val defaults = defaultFfiConfigState(locale)
+    if (json.isBlank()) return defaults
+    val config = try {
+        JSONObject(json)
+    } catch (_: JSONException) {
+        return defaults
+    }
+    val features = config.optJSONObject("features")
+    fun flag(name: String, default: Boolean) = features?.optBoolean(name, default) ?: default
+    return defaults.copy(
+        locale = config.optString("locale", locale.tag).toFfiLocale(),
+        placement = when (config.optString("placement")) {
+            "notch_attached" -> FfiPlacement.NOTCH_ATTACHED
+            "notch_split" -> FfiPlacement.NOTCH_SPLIT
+            else -> FfiPlacement.FLOATING_CAPSULE
+        },
+        autoShrinkFullscreen = config.optBoolean("auto_shrink_fullscreen", defaults.autoShrinkFullscreen),
+        mediaLyrics = flag("media_lyrics", defaults.mediaLyrics),
+        audioVisualizer = flag("audio_visualizer", defaults.audioVisualizer),
+        transientHuds = flag("transient_huds", defaults.transientHuds),
+        smartNotifications = flag("smart_notifications", defaults.smartNotifications),
+        fileShelf = flag("file_shelf", defaults.fileShelf),
+        pomodoro = flag("pomodoro", defaults.pomodoro),
+        mascotCompanion = flag("mascot_companion", defaults.mascotCompanion),
+        privacyRedaction = flag("privacy_redaction", defaults.privacyRedaction),
+    )
 }
 
 private val fallbackStrings = mapOf(

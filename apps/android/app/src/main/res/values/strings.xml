@@ -4,4 +4,13 @@
     <string name="accessibility_service_label">Ollo Overlay Shell</string>
     <string name="accessibility_service_description">Renders the Ollo Dynamic Island overlay without reading app screen contents.</string>
     <string name="notification_listener_label">Ollo Media &amp; Alerts Bridge</string>
+    <string name="enable_overlay">Enable accessibility overlay</string>
+    <string name="shelf_share_hint">To add files, choose Ollo from Android’s share sheet.</string>
+    <string name="shelf_importing">Adding files to Shelf…</string>
+    <string name="shelf_import_result">Files added: %1$d</string>
+    <string name="shelf_import_incomplete">Files added: %1$d. Some files could not be added.</string>
+    <string name="storage_error">Couldn’t complete a file operation.</string>
+    <string name="mic_permission_granted">Microphone access granted</string>
+    <string name="clipboard_capture">Capture clipboard</string>
+    <string name="feature_smart_notifications">Smart alerts</string>
 </resources>

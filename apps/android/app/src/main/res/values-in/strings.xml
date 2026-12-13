@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ollo</string>
+    <string name="accessibility_service_label">Overlay Ollo</string>
+    <string name="accessibility_service_description">Menampilkan Dynamic Island Ollo tanpa membaca isi layar aplikasi lain.</string>
+    <string name="notification_listener_label">Media dan Notifikasi Ollo</string>
+    <string name="enable_overlay">Aktifkan overlay aksesibilitas</string>
+    <string name="shelf_share_hint">Untuk menambah file, pilih Ollo dari menu Bagikan di Android.</string>
+    <string name="shelf_importing">Menambahkan file ke Rak…</string>
+    <string name="shelf_import_result">File ditambahkan: %1$d</string>
+    <string name="shelf_import_incomplete">File ditambahkan: %1$d. Beberapa file tidak dapat ditambahkan.</string>
+    <string name="storage_error">Operasi file tidak dapat diselesaikan.</string>
+    <string name="mic_permission_granted">Akses mikrofon diizinkan</string>
+    <string name="clipboard_capture">Ambil isi papan klip</string>
+    <string name="feature_smart_notifications">Notifikasi cerdas</string>
+</resources>

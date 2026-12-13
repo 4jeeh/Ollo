@@ -44,11 +44,14 @@ internal class MediaSessionCoordinator(
     private val lyrics = Channel<FfiMediaInput>(Channel.CONFLATED)
     private val playing = MutableStateFlow(false)
     private var playback: PlaybackState? = null
+    @Volatile private var lyricsEnabled = true
+    @Volatile private var visualizerEnabled = true
 
     init {
         scope.launch(Dispatchers.IO) {
             val client = LrclibClient()
             for (input in lyrics) {
+                if (!lyricsEnabled) continue
                 val line = client.line(input)
                 withContext(Dispatchers.Main.immediate) {
                     val current = media.value
@@ -56,7 +59,7 @@ internal class MediaSessionCoordinator(
                         if (it.positionMs >= input.positionMs) it.positionMs - input.positionMs
                         else input.positionMs - it.positionMs
                     } ?: ULong.MAX_VALUE
-                    if (current != null && current.isPlaying && Track(current) == Track(input) && drift < 1000u) {
+                    if (lyricsEnabled && current != null && current.isPlaying && Track(current) == Track(input) && drift < 1000u) {
                         media.value = current.copy(lyricLine = line)
                     }
                 }
@@ -71,7 +74,7 @@ internal class MediaSessionCoordinator(
                     var lastPosition: ULong? = null
                     while (isActive) {
                         val now = SystemClock.elapsedRealtime()
-                        val bands = visualizer.sample(true, now)
+                        val bands = visualizer.sample(visualizerEnabled, now)
                         withContext(Dispatchers.Main.immediate) {
                             val current = media.value ?: return@withContext
                             val state = playback ?: return@withContext
@@ -79,7 +82,7 @@ internal class MediaSessionCoordinator(
                             val position = state.positionAt(now, current.durationMs.toLong())
                             val next = current.copy(positionMs = position, spectrumBands = bands)
                             media.value = next
-                            if (lastPosition != position / 250u) {
+                            if (lyricsEnabled && lastPosition != position / 250u) {
                                 lastPosition = position / 250u
                                 lyrics.trySend(next)
                             }
@@ -89,6 +92,16 @@ internal class MediaSessionCoordinator(
                 }
             }
         }
+    }
+
+    fun setPresentationFeatures(lyrics: Boolean, visualizer: Boolean) {
+        lyricsEnabled = lyrics
+        visualizerEnabled = visualizer
+        val current = media.value ?: return
+        media.value = current.copy(
+            lyricLine = current.lyricLine.takeIf { lyrics },
+            spectrumBands = if (visualizer) current.spectrumBands else silentBands,
+        )
     }
 
     fun observe(controllers: List<MediaController>) = guarded {
@@ -142,7 +155,7 @@ internal class MediaSessionCoordinator(
             spectrumBands = if (active) previous?.spectrumBands ?: silentBands else silentBands,
         )
         playing.value = active
-        if (active && previous == null) lyrics.trySend(input)
+        if (lyricsEnabled && active && previous == null) lyrics.trySend(input)
     }
 
     private fun PlaybackState.positionAt(now: Long, duration: Long) =

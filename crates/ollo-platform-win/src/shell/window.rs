@@ -396,10 +396,9 @@ fn handle_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     .and_then(|layout| layout.action(point.x, point.y));
                 let mut drag = false;
                 if msg == WM_LBUTTONDOWN {
-                    state
-                        .export_pressed
-                        .set(matches!(action, Some(AppAction::RequestShelfExport { .. })));
-                    if !state.export_pressed.get() {
+                    let is_export = matches!(action, Some(AppAction::RequestShelfExport { .. }));
+                    state.export_pressed.set(false);
+                    if !is_export {
                         return LRESULT(0);
                     }
                     let mut screen = point;
@@ -407,6 +406,8 @@ fn handle_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                         unsafe { windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut screen) }
                             .as_bool()
                             && unsafe { DragDetect(hwnd, screen) }.as_bool();
+                    // Only suppress a trailing WM_LBUTTONUP if DragDetect left the button held.
+                    state.export_pressed.set(drag);
                 }
                 if let Some(action) = action {
                     state.signal(hwnd, |events| {

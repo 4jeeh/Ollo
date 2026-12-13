@@ -21,3 +21,4 @@ Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL
 | [phase-2.md](phase-2.md) | Selesai (CI Hijau) | Media controls (SMTC / MediaSession), LRCLIB live lyrics, 6-band loopback visualizer, & Call/Meeting mode |
 | [phase-3.md](phase-3.md) | Selesai (CI Hijau) | File Shelf (OLE drag-in/out & Android Share Sheet), Pomodoro 1s + Notes + Clipboard, & Settings interaktif (Destroy-on-Close) |
 | [phase-4.md](phase-4.md) | Selesai (CI Hijau) | Maskot prosedural `O ll o` (Variasi B), tab Companion & `LocalAssistantEngine`, full AccessKit/TalkBack pass, audit CWE, & rilis `v0.1.0` |
+| [phase-5.md](phase-5.md) | Siap Dijalankan | Single source of truth ekspresi maskot (`0` shortcut), host `ollo_ffi` di JVM test (pangkas fallback Kotlin), build `.so` via `cargo-ndk`, & rapikan status OS |

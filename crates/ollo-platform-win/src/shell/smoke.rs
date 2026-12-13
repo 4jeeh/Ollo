@@ -202,6 +202,31 @@ impl SmokeRun {
                 && unsafe { IsWindowVisible(hwnd) }.as_bool(),
             "Settings did not create a swapchain and present the live preview",
         )?;
+        let scale = dpi_scale(panel.window.dpi);
+        let (w, h) = panel.window.client_size()?;
+        let layout =
+            ollo_renderer::SettingsLayoutRegions::compute(w as f64 / scale, h as f64 / scale);
+        let (_, rect) = layout
+            .feature_toggles
+            .iter()
+            .find(|(flag, _)| *flag == ollo_core::FeatureFlagKind::PrivacyRedaction)
+            .ok_or(WinPlatformError::Smoke("Privacy toggle missing"))?;
+        let before = shell.snapshot.config.features.privacy_redaction;
+        click(
+            hwnd,
+            POINT {
+                x: (rect.center_x() * scale).round() as i32,
+                y: (rect.center_y() * scale).round() as i32,
+            },
+        );
+        let changed = shell.advance()?;
+        require(
+            changed.overlay_presented
+                && changed.settings_presented
+                && shell.snapshot.config.features.privacy_redaction != before,
+            "Settings click did not update both surfaces",
+        )?;
+        verify_productivity(shell)?;
         send(hwnd, WM_CLOSE, 0, 0);
         shell.advance()?;
         require(
@@ -236,15 +261,32 @@ impl SmokeRun {
             regions.primary_action.map(|(_, rect)| rect)
         })?;
         require(
-            shell.snapshot.pomodoro.is_running,
+            shell.snapshot.pomodoro.is_running && shell.timers.pomodoro,
             "Focus button did not start Pomodoro",
+        )?;
+        let initial = shell.snapshot.pomodoro.remaining_secs;
+        send(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::WM_TIMER,
+            super::timers::POMODORO_TIMER_ID,
+            0,
+        );
+        shell.advance()?;
+        require(
+            shell.snapshot.pomodoro.remaining_secs + 1 == initial,
+            "Pomodoro timer did not count down",
         )?;
         click_region(shell, |regions| {
             regions.primary_action.map(|(_, rect)| rect)
         })?;
         require(
-            !shell.snapshot.pomodoro.is_running,
+            !shell.snapshot.pomodoro.is_running && !shell.timers.pomodoro,
             "Focus button did not stop Pomodoro",
+        )?;
+        click_region(shell, |regions| regions.pomodoro_reset)?;
+        require(
+            shell.snapshot.pomodoro.remaining_secs == initial && !shell.timers.pomodoro,
+            "Pomodoro reset failed",
         )?;
 
         click_region(shell, |regions| regions.tab_rect(ActiveTab::Companion))?;
@@ -269,6 +311,85 @@ impl SmokeRun {
             "collapse button did not start a non-activating collapse",
         )
     }
+}
+
+fn verify_productivity(shell: &mut Shell<'_>) -> Result<()> {
+    let now_ms = shell.now_ms();
+    shell.dispatch(AppAction::SetDragHover {
+        active: true,
+        file_count: 1,
+        now_ms,
+    });
+    require(
+        shell
+            .snapshot
+            .active_slot
+            .as_ref()
+            .is_some_and(|s| s.kind == SlotKind::DragHover),
+        "Shelf hover missing",
+    )?;
+    shell.dispatch(AppAction::SetDragHover {
+        active: false,
+        file_count: 0,
+        now_ms,
+    });
+    let entry = ollo_core::ShelfEntry {
+        id: "test".into(),
+        display_name: "test.txt".into(),
+        safe_rel_path: "test.txt".into(),
+        size_bytes: 1,
+        mime_hint: String::new(),
+    };
+    shell.dispatch(AppAction::StageShelfItem(entry.clone()));
+    require(shell.snapshot.shelf_count == 1, "Shelf stage failed")?;
+    shell.dispatch(AppAction::RemoveShelfItem {
+        id: entry.id.clone(),
+    });
+    require(
+        shell.core.take_removed_shelf_items() == [entry.clone()],
+        "Shelf removal missing",
+    )?;
+    shell.dispatch(AppAction::StageShelfItem(entry.clone()));
+    shell.dispatch(AppAction::ClearShelf);
+    require(
+        shell.snapshot.shelf_count == 0 && shell.core.take_removed_shelf_items() == [entry],
+        "Shelf clear failed",
+    )?;
+    shell.dispatch(AppAction::PushClipboardEntry {
+        text: "private".into(),
+        sensitive: true,
+        now_ms,
+    });
+    require(
+        shell
+            .snapshot
+            .clipboard
+            .first()
+            .is_some_and(|e| e.redacted && e.text.is_none()),
+        "Clipboard leaked sensitive text",
+    )?;
+    shell.dispatch(AppAction::SetFeatureFlag {
+        flag: ollo_core::FeatureFlagKind::PrivacyRedaction,
+        enabled: false,
+    });
+    shell.dispatch(AppAction::PushClipboardEntry {
+        text: "ordinary".into(),
+        sensitive: false,
+        now_ms,
+    });
+    let id = shell
+        .snapshot
+        .clipboard
+        .first()
+        .ok_or(WinPlatformError::Smoke("Clipboard empty"))?
+        .id;
+    shell.dispatch(AppAction::CopyClipboardEntry { id });
+    require(
+        shell.core.take_clipboard_requests() == ["ordinary"],
+        "Clipboard copy missing",
+    )?;
+    shell.dispatch(AppAction::ClearClipboard);
+    Ok(())
 }
 
 fn verify_media(shell: &mut Shell<'_>) -> Result<()> {

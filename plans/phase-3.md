@@ -1,6 +1,6 @@
 # Plan: Phase 3 File Shelf, Productivity & Settings
 
-- **Status:** `In Progress (Local Merge Gate Passed — Awaiting CI)`
+- **Status:** `Done (CI Green — run 49054723912)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase3-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase3-coord`
@@ -212,7 +212,7 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 - [x] Review diff kedua worker (`phase3-win-a` dan `phase3-android-b`) memakai `ponytail-review`, `security-audit` fokus CWE-22 & CWE-200, dan `docs/os-capabilities-matrix.md`.
 - [x] Merge berurutan ke `phase3-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
-- [ ] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
+- [x] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
 
 ---
 
@@ -227,5 +227,5 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 - [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual semua PNG (`read_file`, termasuk `ollo_drag_target.png`, `ollo_expanded_shelf.png`, dan `ollo_settings.png`)
 - [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
 - [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
-- [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
+- [x] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`) — run `49054723912`
 - [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

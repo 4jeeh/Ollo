@@ -19,4 +19,4 @@ Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL
 | [phase-0.md](phase-0.md) | Selesai (CI Hijau) | Pembuktian overlay transparan non-focus-stealing Win32 DComp + Android UniFFI & macOS/Linux CI |
 | [phase-1.md](phase-1.md) | Selesai (CI Hijau) | Core shell 4 mode (`Collapsed`–`Expanded`), renderer HUD/tab, & system watchers Windows/Android |
 | [phase-2.md](phase-2.md) | Selesai (CI Hijau) | Media controls (SMTC / MediaSession), LRCLIB live lyrics, 6-band loopback visualizer, & Call/Meeting mode |
-| [phase-3.md](phase-3.md) | Siap Dijalankan | File Shelf (OLE drag-in/out & Android Share Sheet), Pomodoro 1s + Notes + Clipboard, & Settings interaktif (Destroy-on-Close) |
+| [phase-3.md](phase-3.md) | Selesai (CI Hijau) | File Shelf (OLE drag-in/out & Android Share Sheet), Pomodoro 1s + Notes + Clipboard, & Settings interaktif (Destroy-on-Close) |

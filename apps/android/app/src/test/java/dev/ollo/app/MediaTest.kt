@@ -1,6 +1,5 @@
 package dev.ollo.app
 
-import dev.ollo.app.bridge.FallbackOlloCoreBridge
 import dev.ollo.app.media.*
 import dev.ollo.app.watchers.AudioVisualizerWatcher
 import dev.ollo.app.watchers.fftBands
@@ -11,10 +10,11 @@ import uniffi.ollo_ffi.*
 class MediaTest {
     private val media = FfiMediaInput("A & B", "Artist", "Album", "app", 300u, 60000u, true, "line", List(6) { .4f })
 
-    @Test fun callPreemptsPrivacyHudMediaAndFocusThenRestoresEach() {
-        val bridge = FallbackOlloCoreBridge("id")
+    @Test fun callPreemptsPrivacyHudMediaAndFocusThenRestoresEach() = withNativeCore("id") { bridge ->
         bridge.togglePomodoro()
-        assertEquals("line", bridge.updateMedia(0, media).media?.lyricLine)
+        val playing = bridge.updateMedia(0, media).media
+        assertEquals("line", playing?.lyricLine)
+        assertEquals(media.spectrumBands, playing?.spectrumBands)
         bridge.triggerVolumeHud(50, 1)
         bridge.updatePrivacy(2, true, false, null)
         val active = bridge.updateCall(3, FfiCallState("Ada", 4u, false))
@@ -28,8 +28,7 @@ class MediaTest {
         assertEquals(FfiSlotKind.FOCUS_TIMER, bridge.updateMedia(2001, null).slotKind)
     }
 
-    @Test fun transportDrainsOnceInOrder() {
-        val bridge = FallbackOlloCoreBridge("en")
+    @Test fun transportDrainsOnceInOrder() = withNativeCore { bridge ->
         FfiMediaCommand.entries.forEach { bridge.requestMediaCommand(it) }
         assertEquals(FfiMediaCommand.entries, bridge.takeMediaCommands())
         assertTrue(bridge.takeMediaCommands().isEmpty())
@@ -55,8 +54,22 @@ class MediaTest {
         assertEquals(listOf("A & B/Artist/Album/60", "missing/Artist/Album/60"), requests)
     }
 
-    @Test fun unavailableNativeLibraryDegradesToNoLyrics() {
-        assertNull(LrclibClient().line(media))
+    @Test fun linkageErrorDegradesToNoLyrics() {
+        val client = LrclibClient(
+            url = { _, _, _, _ -> throw UnsatisfiedLinkError("missing") },
+            fetch = { error("No URL should be fetched") },
+        )
+        assertNull(client.line(media))
+    }
+
+    @Test fun nativeLyricsEncodeTrackAndResolveSyncedLinesOffline() {
+        val sampleJson = """{"syncedLyrics":"[00:00.00]Intro\n[00:01.00]Verse"}""".toByteArray()
+        val client = LrclibClient(fetch = { url ->
+            assertTrue(url.contains("track_name=A%20%26%20B"))
+            sampleJson
+        })
+        assertEquals("Intro", client.line(media))
+        assertEquals("Verse", client.line(media.copy(positionMs = 1500u)))
     }
 
     @Test fun lruEvictsColdTracksAndCachesFailures() {

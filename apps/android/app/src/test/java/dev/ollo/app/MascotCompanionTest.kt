@@ -4,7 +4,8 @@ import android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
 import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
 import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
 import android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-import dev.ollo.app.bridge.FallbackOlloCoreBridge
+import dev.ollo.app.bridge.NativeOlloCoreBridge
+import dev.ollo.app.bridge.createOlloCoreBridgeFromStorage
 import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.overlay.overlayWindowFlags
 import dev.ollo.app.storage.OlloStorageRepository
@@ -74,12 +75,12 @@ class MascotCompanionTest {
 
     @Test
     fun quickChipsStartFocusShowStatusAndOpenTheShelfThroughTheAssistant() {
-        FallbackOlloCoreBridge("id-ID").use { bridge ->
+        withNativeCore("id-ID") { bridge ->
             bridge.selectTab(FfiActiveTab.COMPANION)
             val focus = CompanionChip.FOCUS.dispatch(bridge, 1000L)
             assertTrue(focus.pomodoroRunning)
             assertEquals(1500u, focus.pomodoroRemainingSecs)
-            assertEquals(bridge.localize("ollo-assistant-reply-focus-started"), focus.assistantReply?.summary)
+            assertEquals("Sesi fokus dimulai (25m).", focus.assistantReply?.summary)
 
             val status = CompanionChip.STATUS.dispatch(bridge, 1100L)
             assertEquals(FfiActiveTab.COMPANION, status.activeTab)
@@ -94,7 +95,8 @@ class MascotCompanionTest {
 
     @Test
     fun askOpensInputUntilSubmitTabChangeOrCollapse() {
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
+            assertEquals("24*7 = 168", bridge.queryAssistant("24*7", 900L).assistantReply?.summary)
             assertTrue(CompanionChip.ASK.dispatch(bridge, 1000L).assistantInputOpen)
             assertFalse(bridge.queryAssistant("status", 1100L).assistantInputOpen)
             CompanionChip.ASK.dispatch(bridge, 1200L)
@@ -105,8 +107,19 @@ class MascotCompanionTest {
     }
 
     @Test
+    fun threeQuickTapsUpgradeToARub() = withNativeCore { bridge ->
+        val first = bridge.petMascotWithIntensity(FfiPetIntensity.TAP, 1000L)
+        val second = bridge.petMascotWithIntensity(FfiPetIntensity.TAP, 1400L)
+        val third = bridge.petMascotWithIntensity(FfiPetIntensity.TAP, 1900L)
+        assertEquals(bridge.localize("ollo-mascot-pet-tap"), first.mascot.speechText)
+        assertEquals(first.mascot.speechText, second.mascot.speechText)
+        assertEquals(bridge.localize("ollo-mascot-pet-rub"), third.mascot.speechText)
+        assertTrue(third.mascot.petBoost > second.mascot.petBoost)
+    }
+
+    @Test
     fun petGestureDispatchesATapOrOneCumulativeHorizontalRub() {
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             val tap = MascotPetGesture(rubDistance = 24f, touchSlop = 8f, tapTimeoutMs = 100L)
             assertNull(tap.move(2f, 1f))
             val tapped = bridge.petMascotWithIntensity(requireNotNull(tap.release(90L)), 1000L)
@@ -141,14 +154,17 @@ class MascotCompanionTest {
     @Test
     fun tintPersistsInTheAtomicConfigFileAndCanBeChangedBack() {
         val repository = OlloStorageRepository(temp.root)
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             assertTrue(bridge.setMascotTintMode(FfiMascotTintMode.MONOCHROME).mascot.moodTintMonochrome)
             assertTrue(bridge.takeConfigDirty())
             val monochrome = bridge.exportConfigJson()
             repository.saveConfig(monochrome)
             File(temp.root, "config.json.tmp").writeText("interrupted")
             assertEquals(monochrome, OlloStorageRepository(temp.root).loadConfig())
-            assertTrue(monochrome.contains("\"mascot_tint_mode\":\"monochrome\""))
+            createOlloCoreBridgeFromStorage(monochrome, "").use { restored ->
+                assertTrue(restored is NativeOlloCoreBridge)
+                assertEquals(FfiMascotTintMode.MONOCHROME, restored.currentState().config.mascotTintMode)
+            }
 
             assertFalse(bridge.setMascotTintMode(FfiMascotTintMode.ORGANIC_MOOD).mascot.moodTintMonochrome)
             assertTrue(bridge.takeConfigDirty())
@@ -156,7 +172,7 @@ class MascotCompanionTest {
             repository.saveConfig(organic)
             assertNotEquals(monochrome, organic)
             assertEquals(organic, OlloStorageRepository(temp.root).loadConfig())
-            assertTrue(organic.contains("\"mascot_tint_mode\":\"organic_mood\""))
+            assertTrue(organic.contains("\"organic_mood\""))
             assertFalse(File(temp.root, "config.json.tmp").exists())
         }
     }

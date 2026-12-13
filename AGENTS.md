@@ -1,6 +1,6 @@
-# Ollo Agent & Contributor Rules (`AGENTS.md`)
+# Ollo Contributor & Agent Rules (`AGENTS.md`)
 
-Rules in this file apply to all contributors and Orca agents (`Gemini 4 Neon`, `GPT-6.3 Astra` / `Sol`, `Gemini 4 Carbon`) working in `Ollo`.
+Rules in this file apply to all contributors and coding agents working in `Ollo`.
 
 ## 1. Architecture Boundaries (4-OS Discipline)
 
@@ -33,7 +33,7 @@ Rules in this file apply to all contributors and Orca agents (`Gemini 4 Neon`, `
 3. **Never Steal Foreground Focus.**
    - Passive HUDs, media transitions, incoming notifications, and drag hover states must NEVER activate or steal keyboard focus (`WS_EX_NOACTIVATE` on Windows, non-activating `NSPanel` on macOS, `zwlr_layer_surface_v1` keyboard interactivity `NONE` on Linux unless a text input inside Expanded mode is explicitly clicked, `FLAG_NOT_FOCUSABLE` on Android unless explicitly toggled for input).
 4. **No Blocking on UI/Render Threads.**
-   - `std::thread::sleep` is forbidden in `ollo-renderer`, `ollo-platform-*`, `ollo-core/src/state`, and `apps/desktop`. Network (LRCLIB, weather), audio capture, and file hashing run on bounded background workers with clean shutdown signals.
+   - `std::thread::sleep` is forbidden in `ollo-renderer`, `ollo-platform-*`, `ollo-core/src/state`, and `apps/desktop`. Network (LRCLIB), audio capture, and file hashing run on bounded background workers with clean shutdown signals.
 5. **Strict Module Size Ceilings.**
    - UI, renderer, platform, state, and native Kotlin/Swift files: **max 800 lines**.
    - Any other Rust module: **max 1,000 lines**. Split by responsibility before reaching the limit.
@@ -42,18 +42,9 @@ Rules in this file apply to all contributors and Orca agents (`Gemini 4 Neon`, `
 7. **Windows Host Shell Rule.**
    - On Windows hosts using PowerShell 5.1, never chain commands with `&&`; use `; if ($LASTEXITCODE -eq 0) { ... }` or separate lines, and call `npm.cmd`/`npx.cmd` instead of `.ps1` shims.
 
-## 3. Parallel Worktree Rules (Orca Multi-Model Setup)
+## 3. Mandatory Merge Gate
 
-- **Orchestrator:** Gemini 4 Neon (daily planning, contract ownership, integration, merge gate).
-- **Parallel Workers:** At most **2 concurrent worker worktrees** (`astra-a`/`sol-a`, `astra-b`/`sol-b`, default `openai/gpt-6.3-astra-fast` via OpenCode).
-- **Disjoint Ownership:** Two parallel workers must never edit the same crate or directory simultaneously.
-  - Good split: `worker-a` -> `crates/ollo-platform-win` while `worker-b` -> `apps/android`.
-  - Shared contracts (`tokens/`, `crates/ollo-core/src/state/`, `crates/ollo-ffi/src/lib.rs`, `AGENTS.md`) are owned sequentially by Neon (or one designated PR merged before the next starts).
-- **Escalation Path:** Gemini 4 Carbon & GPT-6.3 Astra (`max` effort) handle OS/GPU spikes, tricky OS compositor/permission bugs, and pre-release CWE security audits.
-
-## 4. Mandatory Merge Gate
-
-Every branch or worktree MUST pass all applicable checks before merging to `main`:
+Every branch or pull request MUST pass all applicable checks before merging to `main`:
 
 1. `python scripts/gen-tokens.py --check`
 2. `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1` (Windows) or `./scripts/check-guards.sh` (Linux/macOS)
@@ -62,12 +53,6 @@ Every branch or worktree MUST pass all applicable checks before merging to `main
 5. `cargo test --workspace`
 6. `cargo run -p ollo-desktop -- --selftest`
 7. **Platform builds when touched:**
-   - Android (`apps/android/`): Gradle unit tests + lint (`./gradlew testDebugUnitTest lintDebug`).
+   - Android (`apps/android/`): build host `ollo_ffi` + ABI `.so`s via `scripts/build-android-ffi.*`, then run `./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease`.
    - macOS (`apps/macos/`): `swift build` / `swift test`.
    - Desktop UI changes: render offscreen previews (`--render-preview`) and visually inspect before sign-off.
-
-## 5. Plan Execution & Tooling Registry
-
-- Execution plans live in `plans/` (e.g., `plans/phase-0.md`, template at `plans/TEMPLATE.md`).
-- Project skill, model roster, & MCP routing maps live in `.agents/tooling/` (`README.md`, `skills-plugins.md`, `mcp-servers.md`).
-- When the user asks to apply/run a plan (*"terapkan `plans/...`"*, *"apply plan"*), read `.agents/skills/apply-plan/SKILL.md` first: verify the plan's **Worker Assignments** (Coordinator role plus exact `--agent`, `--model`, `--effort` flags) and every listed **Skill**, **Plugin**, and **MCP Server** against `.agents/tooling/` before editing code, and flag any disabled or mismatched tool upfront.

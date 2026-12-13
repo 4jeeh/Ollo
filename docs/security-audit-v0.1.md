@@ -1,6 +1,6 @@
 # Ollo v0.1.0 security and CWE audit
 
-This report records the pre-release security review for Ollo v0.1.0 against the seven-point checklist in `docs/orca-workflow.md`. The assumed deployment is a single local user running Ollo on their own desktop (Windows, Linux, macOS) or Android phone, with untrusted input arriving from dropped/shared files, clipboard entries, media metadata, LRCLIB HTTP responses, and the offline assistant prompt.
+This report records the pre-release security review for Ollo v0.1.0 against a seven-point CWE hardening checklist (path traversal, OS command injection, uncaught panics, cleartext secrets, information exposure, resource exhaustion, and permissions minimization). The assumed deployment is a single local user running Ollo on their own desktop (Windows, Linux, macOS) or Android phone, with untrusted input arriving from dropped/shared files, clipboard entries, media metadata, LRCLIB HTTP responses, and the offline assistant prompt.
 
 ## Audit summary
 

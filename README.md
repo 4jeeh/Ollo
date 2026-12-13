@@ -41,7 +41,7 @@ Ollo runs locally by default with no user account, no analytics, and no cloud sy
 Ollo/
 ├── tokens/                  # Single source of truth JSON (design tokens & mascot spec)
 ├── scripts/                 # Token codegen + deterministic CI guard scripts
-├── docs/                    # Blueprint v0.1, mascot spec, OS matrix, workflow, CWE audit
+├── docs/                    # Blueprint v0.1, mascot spec, OS matrix, CWE security audit
 ├── crates/
 │   ├── ollo-core/           # Pure-Rust core state machine, i18n, local utilities (MIT OR Apache-2.0)
 │   ├── ollo-ffi/            # UniFFI bindings crate for Android Kotlin / Swift (Apache-2.0 / MPL boundary)
@@ -97,8 +97,8 @@ JVM tests load the host library from `target/debug`. Before building the APK, ru
 Windows PowerShell:
 
 ```powershell
-.\scripts\build-android-ffi.ps1 -HostOnly
-.\scripts\build-android-ffi.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\build-android-ffi.ps1 -HostOnly
+powershell -ExecutionPolicy Bypass -File .\scripts\build-android-ffi.ps1
 .\apps\android\gradlew.bat -p apps/android --no-daemon testDebugUnitTest lintDebug assembleRelease
 ```
 
@@ -123,7 +123,6 @@ All user-facing copy lives in Project Fluent (`.ftl`) bundles under `crates/ollo
 - [Mascot Design](docs/mascot-design.md): procedural `O ll o` geometry ratios, organic mood palette, and interaction rules
 - [OS Capabilities Matrix](docs/os-capabilities-matrix.md): verified API surfaces and OS constraints per platform
 - [Security Audit v0.1](docs/security-audit-v0.1.md): seven-point CWE audit sign-off and deferred debt ledger
-- [Orca Workflow](docs/orca-workflow.md): multi-agent orchestration rules and merge gate checklist
 - [CHANGELOG.md](CHANGELOG.md): release history
 - [AGENTS.md](AGENTS.md): contributor invariants and mandatory merge gate
 

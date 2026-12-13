@@ -49,7 +49,17 @@ impl HitLayout {
             ShellHitAction::SelectTab(tab) => Some(AppAction::SelectTab(tab)),
             ShellHitAction::TogglePomodoro => Some(AppAction::TogglePomodoro),
             ShellHitAction::ResetPomodoro => Some(AppAction::ResetPomodoro),
-            ShellHitAction::PetMascot => Some(AppAction::PetMascot),
+            ShellHitAction::PetMascot | ShellHitAction::PetMascotStage => {
+                Some(AppAction::PetMascot)
+            }
+            ShellHitAction::RunAssistantChip(chip) => {
+                chip.prompt().map(|prompt| AppAction::QueryAssistant {
+                    prompt: prompt.to_owned(),
+                    now_ms: 0,
+                })
+            }
+            ShellHitAction::ToggleAssistantInput => Some(AppAction::ToggleAssistantInput(true)),
+            ShellHitAction::SubmitAssistantInput => None,
             ShellHitAction::MediaPrev => {
                 Some(AppAction::RequestMediaCommand(MediaCommand::Previous))
             }

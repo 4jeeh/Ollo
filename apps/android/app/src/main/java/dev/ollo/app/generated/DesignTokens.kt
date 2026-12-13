@@ -17,6 +17,13 @@ object OlloDesignTokens {
         const val ACCENT_CRIMSON: Long = 0xFFF87171L
         const val ACCENT_SKY: Long = 0xFF38BDF8L
         const val MASCOT_AURA: Long = 0xFF2DD4BFL
+        const val MASCOT_TINT_CALM: Long = 0xFFC5EDE6L
+        const val MASCOT_TINT_CURIOUS: Long = 0xFFBCE4FAL
+        const val MASCOT_TINT_FOCUSED: Long = 0xFFC3EEDBL
+        const val MASCOT_TINT_SLEEPY: Long = 0xFF8E97A6L
+        const val MASCOT_TINT_PLAYFUL: Long = 0xFFAEF0D4L
+        const val MASCOT_TINT_ALERT: Long = 0xFFFAD57AL
+        const val MASCOT_TINT_PROUD: Long = 0xFFD6F0B8L
     }
 
     object Geometry {
@@ -72,5 +79,36 @@ object OlloDesignTokens {
         const val CANVAS_ASPECT_RATIO: Float = 1.00f
         const val MAX_SPEECH_CHARS: Int = 96
         const val TELEMETRY_MAX_LEVEL: Int = 100
+    }
+
+    object MascotGeometry {
+        const val RX_LEFT: Float = 0.455f
+        const val RY_LEFT: Float = 0.455f
+        const val RX_RIGHT: Float = 0.225f
+        const val RY_RIGHT: Float = 0.225f
+        const val STROKE_LEFT: Float = 0.175f
+        const val STROKE_BAR: Float = 0.162f
+        const val STROKE_RIGHT: Float = 0.142f
+        const val BAR_H1: Float = 0.780f
+        const val BAR_H2: Float = 0.620f
+        const val GAP_LEFT: Float = 0.195f
+        const val BAR_GAP: Float = 0.155f
+        const val GAP_RIGHT: Float = 0.195f
+        const val SMALL_Y_ALIGN: Float = 0.105f
+        const val BAR_Y_ALIGN: Float = 0.040f
+    }
+
+    object MascotTiming {
+        const val PLAYFUL_TTL_MS: Long = 4000L
+        const val PLAYFUL_FOCUSED_TTL_MS: Long = 2000L
+        const val PROUD_TTL_MS: Long = 12000L
+        const val CURIOUS_TTL_MS: Long = 4000L
+        const val GREETING_TTL_MS: Long = 1500L
+        const val THINKING_TTL_MS: Long = 400L
+        const val SLEEPY_IDLE_MS: Long = 900000L
+        const val BLINK_DURATION_MS: Long = 210L
+        const val CALM_BLINK_INTERVAL_MS: Long = 4200L
+        const val PET_COMBO_WINDOW_MS: Long = 1500L
+        const val PET_BURST_MS: Long = 420L
     }
 }

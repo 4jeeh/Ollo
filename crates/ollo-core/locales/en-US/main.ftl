@@ -80,3 +80,40 @@ ollo-settings-feature-pomodoro = Focus Timer
 ollo-settings-feature-privacy-redaction = Privacy Redaction
 ollo-settings-feature-mascot = Companion
 ollo-action-mic-permission = Allow Audio Visualizer (Mic)
+ollo-mascot-mood-calm = Calm
+ollo-mascot-mood-curious = Curious
+ollo-mascot-mood-focused = Focused
+ollo-mascot-mood-sleepy = Sleepy
+ollo-mascot-mood-playful = Playful
+ollo-mascot-mood-alert = Alert
+ollo-mascot-mood-proud = Proud
+ollo-mascot-streak = Streak { $count }
+ollo-mascot-greeting-warm = Good to see you again, partner.
+ollo-mascot-pet-tap = That feels nice.
+ollo-mascot-pet-rub = Warm headpats! Ready for anything.
+ollo-mascot-pet-warm = Always happy to work beside you.
+ollo-mascot-sleepy = Resting quietly until you need me.
+ollo-mascot-proud = Focus sprint complete! Nice work.
+ollo-mascot-alert = Privacy sensor is active.
+ollo-assistant-chip-focus = Focus 25m
+ollo-assistant-chip-shelf = File Shelf
+ollo-assistant-chip-status = Status
+ollo-assistant-chip-ask = Ask...
+ollo-assistant-input-placeholder = Ask offline (e.g. 24*7, status, focus)
+ollo-assistant-send = Send
+ollo-assistant-reply-focus-started = Focus sprint started ({ $minutes }m).
+ollo-assistant-reply-focus-paused = Focus sprint paused ({ $minutes }m left).
+ollo-assistant-reply-shelf-empty = Shelf is empty. Drop files to hold them.
+ollo-assistant-reply-shelf-count = { $count ->
+    [one] { $count } file on Shelf.
+   *[other] { $count } files on Shelf.
+}
+ollo-assistant-reply-status = { $mood } · Streak { $streak } · { $shelf } shelf · { $timer }
+ollo-assistant-reply-calc = { $expr } = { $result }
+ollo-assistant-reply-calc-error = Could not evaluate that expression.
+ollo-assistant-reply-default = Offline ready: try focus, shelf, status, or math.
+ollo-settings-mascot-tint = Mascot Tint
+ollo-settings-mascot-tint-organic = Organic
+ollo-settings-mascot-tint-mono = Monochrome
+ollo-a11y-mascot-stage = Ollo companion ({ $mood })
+ollo-a11y-assistant-reply = Assistant reply

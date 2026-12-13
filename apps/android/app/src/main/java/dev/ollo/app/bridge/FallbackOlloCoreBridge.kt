@@ -1,20 +1,25 @@
 package dev.ollo.app.bridge
 
 import dev.ollo.app.generated.OlloDesignTokens.Geometry
+import dev.ollo.app.generated.OlloDesignTokens.MascotTiming
 import dev.ollo.app.generated.OlloDesignTokens.Motion
 import dev.ollo.app.watchers.isClipboardSensitive
 import org.json.JSONException
 import org.json.JSONObject
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiAssistantReply
 import uniffi.ollo_ffi.FfiCallState
 import uniffi.ollo_ffi.FfiClipboardEntry
 import uniffi.ollo_ffi.FfiConfigState
 import uniffi.ollo_ffi.FfiFeatureFlag
 import uniffi.ollo_ffi.FfiLocale
+import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMascotTintMode
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiMediaInput
 import uniffi.ollo_ffi.FfiMediaState
+import uniffi.ollo_ffi.FfiPetIntensity
 import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
@@ -32,11 +37,18 @@ internal class FallbackOlloCoreBridge(
         localeTag = initialConfig.locale.tag,
         config = initialConfig,
         notesText = initialNotes,
-    )
+    ).let { initial ->
+        initial.copy(
+            mascot = initial.mascot.copy(
+                moodTintMonochrome = initialConfig.mascotTintMode == FfiMascotTintMode.MONOCHROME,
+            ),
+        )
+    }
     private var expanded = false
     private var fullscreenSuppressed = false
     private var dragHoverCount: UInt? = null
     private var hud: Hud? = null
+    private var mascotDecayAtMs: Long? = null
     private var pomodoroAccumMs = 0u
     private var nextClipId = 1uL
     private var configDirty = false
@@ -143,11 +155,15 @@ internal class FallbackOlloCoreBridge(
 
     override fun toggleExpanded(): OlloIslandUiState {
         expanded = !expanded
+        if (!expanded) state = state.copy(assistantInputOpen = false, assistantInputText = "")
         return currentState()
     }
 
     override fun selectTab(tab: FfiActiveTab): OlloIslandUiState {
         expanded = true
+        if (tab != FfiActiveTab.COMPANION) {
+            state = state.copy(assistantInputOpen = false, assistantInputText = "")
+        }
         state = state.copy(activeTab = tab)
         return currentState()
     }
@@ -155,18 +171,127 @@ internal class FallbackOlloCoreBridge(
     override fun togglePomodoro(): OlloIslandUiState {
         if (!state.config.pomodoro && !state.pomodoroRunning) return currentState()
         pomodoroAccumMs = 0u
-        state = state.copy(pomodoroRunning = !state.pomodoroRunning)
+        val running = !state.pomodoroRunning
+        state = state.copy(
+            pomodoroRunning = running,
+            mascot = state.mascot.copy(
+                mood = if (running) FfiMascotMood.FOCUSED else FfiMascotMood.CALM,
+                activity = if (running) FfiMascotActivity.WORKING_FOCUS else FfiMascotActivity.IDLE,
+                nextWakeMs = if (running) null else state.mascot.nextWakeMs,
+            ),
+        )
         return currentState()
     }
 
     override fun resetPomodoro(): OlloIslandUiState {
         pomodoroAccumMs = 0u
-        state = state.copy(pomodoroRunning = false, pomodoroRemainingSecs = 1500u)
+        state = state.copy(
+            pomodoroRunning = false,
+            pomodoroRemainingSecs = 1500u,
+            mascot = state.mascot.copy(mood = FfiMascotMood.CALM, activity = FfiMascotActivity.IDLE),
+        )
         return currentState()
     }
 
-    override fun petMascot(): OlloIslandUiState {
-        state = state.copy(mascot = state.mascot.copy(mood = FfiMascotMood.PLAYFUL))
+    override fun petMascot(): OlloIslandUiState = petMascotWithIntensity(FfiPetIntensity.TAP, 0L)
+
+    override fun petMascotWithIntensity(intensity: FfiPetIntensity, nowMs: Long): OlloIslandUiState {
+        val ttl = if (state.pomodoroRunning) MascotTiming.PLAYFUL_FOCUSED_TTL_MS else MascotTiming.PLAYFUL_TTL_MS
+        val decayAt = nowMs + ttl
+        mascotDecayAtMs = decayAt
+        val mood = if (state.privacyMicActive || state.privacyCamActive) FfiMascotMood.ALERT else FfiMascotMood.PLAYFUL
+        state = state.copy(
+            mascot = state.mascot.copy(
+                mood = mood,
+                petBoost = if (intensity == FfiPetIntensity.RUB) 1f else 0.65f,
+                nextWakeMs = decayAt.toULong(),
+                speechText = localize(
+                    if (intensity == FfiPetIntensity.RUB) "ollo-mascot-pet-rub" else "ollo-mascot-pet-tap",
+                ),
+            ),
+        )
+        return currentState()
+    }
+
+    override fun setPointerHover(hovered: Boolean, nowMs: Long): OlloIslandUiState {
+        val mood = when {
+            state.privacyMicActive || state.privacyCamActive -> FfiMascotMood.ALERT
+            state.pomodoroRunning -> FfiMascotMood.FOCUSED
+            hovered -> FfiMascotMood.CURIOUS
+            else -> FfiMascotMood.CALM
+        }
+        state = state.copy(mascot = state.mascot.copy(mood = mood))
+        return currentState()
+    }
+
+    override fun setMascotGaze(xNorm: Float, yNorm: Float): OlloIslandUiState {
+        state = state.copy(
+            mascot = state.mascot.copy(
+                gazeXNorm = xNorm.coerceIn(-1f, 1f),
+                gazeYNorm = yNorm.coerceIn(-1f, 1f),
+            ),
+        )
+        return currentState()
+    }
+
+    override fun queryAssistant(prompt: String, nowMs: Long): OlloIslandUiState {
+        val clean = prompt.filterNot { it.isISOControl() }.trim().take(128)
+        val lower = clean.lowercase()
+        state = state.copy(assistantInputOpen = false, assistantInputText = "")
+        val reply = when {
+            listOf("focus", "fokus", "pomodoro", "timer").any { lower.contains(it) } -> {
+                togglePomodoro()
+                val key = if (state.pomodoroRunning) "ollo-assistant-reply-focus-started"
+                    else "ollo-assistant-reply-focus-paused"
+                FfiAssistantReply(localize(key), "timer:toggle_focus")
+            }
+            listOf("shelf", "rak", "file", "berkas").any { lower.contains(it) } -> {
+                selectTab(FfiActiveTab.SHELF)
+                val summary = if (shelfEntries.isEmpty()) localize("ollo-assistant-reply-shelf-empty")
+                    else "${shelfEntries.size} ${localize("ollo-tab-shelf")}"
+                FfiAssistantReply(summary, "tab:shelf")
+            }
+            listOf("status", "ringkasan", "streak", "mood").any { lower.contains(it) } -> {
+                val moodLabel = localize(state.mascot.mood.fallbackLabelKey)
+                FfiAssistantReply(
+                    "$moodLabel · Streak ${state.mascot.focusStreak} · ${shelfEntries.size} shelf",
+                    null,
+                )
+            }
+            else -> FfiAssistantReply(localize("ollo-assistant-reply-default"), null)
+        }
+        if (!state.pomodoroRunning && !state.privacyMicActive && !state.privacyCamActive) {
+            val decayAt = nowMs + MascotTiming.CURIOUS_TTL_MS
+            mascotDecayAtMs = decayAt
+            state = state.copy(
+                mascot = state.mascot.copy(
+                    mood = FfiMascotMood.CURIOUS,
+                    nextWakeMs = decayAt.toULong(),
+                ),
+            )
+        }
+        state = state.copy(assistantReply = reply)
+        return currentState()
+    }
+
+    override fun toggleAssistantInput(open: Boolean): OlloIslandUiState {
+        if (open) {
+            expanded = true
+            state = state.copy(activeTab = FfiActiveTab.COMPANION, assistantInputOpen = true)
+        } else {
+            state = state.copy(assistantInputOpen = false, assistantInputText = "")
+        }
+        return currentState()
+    }
+
+    override fun setMascotTintMode(mode: FfiMascotTintMode): OlloIslandUiState {
+        if (state.config.mascotTintMode != mode) {
+            state = state.copy(
+                config = state.config.copy(mascotTintMode = mode),
+                mascot = state.mascot.copy(moodTintMonochrome = mode == FfiMascotTintMode.MONOCHROME),
+            )
+            configDirty = true
+        }
         return currentState()
     }
 
@@ -346,7 +471,11 @@ internal class FallbackOlloCoreBridge(
             FfiPlacement.FLOATING_CAPSULE -> "floating_capsule"
             FfiPlacement.NOTCH_SPLIT -> "notch_split"
         }
-        return """{"locale":"$localeStr","placement":"$placementStr","auto_shrink_fullscreen":${cfg.autoShrinkFullscreen},"features":{"media_lyrics":${cfg.mediaLyrics},"audio_visualizer":${cfg.audioVisualizer},"transient_huds":${cfg.transientHuds},"smart_notifications":${cfg.smartNotifications},"file_shelf":${cfg.fileShelf},"pomodoro":${cfg.pomodoro},"mascot_companion":${cfg.mascotCompanion},"privacy_redaction":${cfg.privacyRedaction}}}"""
+        val tintStr = when (cfg.mascotTintMode) {
+            FfiMascotTintMode.ORGANIC_MOOD -> "organic_mood"
+            FfiMascotTintMode.MONOCHROME -> "monochrome"
+        }
+        return """{"locale":"$localeStr","placement":"$placementStr","auto_shrink_fullscreen":${cfg.autoShrinkFullscreen},"mascot_tint_mode":"$tintStr","features":{"media_lyrics":${cfg.mediaLyrics},"audio_visualizer":${cfg.audioVisualizer},"transient_huds":${cfg.transientHuds},"smart_notifications":${cfg.smartNotifications},"file_shelf":${cfg.fileShelf},"pomodoro":${cfg.pomodoro},"mascot_companion":${cfg.mascotCompanion},"privacy_redaction":${cfg.privacyRedaction}}}"""
     }
 
     override fun localize(key: String): String {
@@ -356,6 +485,21 @@ internal class FallbackOlloCoreBridge(
 
     override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState {
         if (hud?.let { nowMs >= it.expiresAtMs } == true) hud = null
+        if (mascotDecayAtMs?.let { nowMs >= it } == true) {
+            mascotDecayAtMs = null
+            val restored = when {
+                state.privacyMicActive || state.privacyCamActive -> FfiMascotMood.ALERT
+                state.pomodoroRunning -> FfiMascotMood.FOCUSED
+                else -> FfiMascotMood.CALM
+            }
+            state = state.copy(
+                mascot = state.mascot.copy(
+                    mood = restored,
+                    petBoost = 0f,
+                    nextWakeMs = if (restored == FfiMascotMood.FOCUSED) null else (nowMs + MascotTiming.CALM_BLINK_INTERVAL_MS).toULong(),
+                ),
+            )
+        }
         if (state.pomodoroRunning && dtMs > 0u) {
             pomodoroAccumMs += dtMs
             val secs = pomodoroAccumMs / 1000u
@@ -396,6 +540,10 @@ internal fun fallbackStoredConfig(json: String, locale: FfiLocale): FfiConfigSta
             else -> FfiPlacement.FLOATING_CAPSULE
         },
         autoShrinkFullscreen = config.optBoolean("auto_shrink_fullscreen", defaults.autoShrinkFullscreen),
+        mascotTintMode = when (config.optString("mascot_tint_mode")) {
+            "monochrome" -> FfiMascotTintMode.MONOCHROME
+            else -> FfiMascotTintMode.ORGANIC_MOOD
+        },
         mediaLyrics = flag("media_lyrics", defaults.mediaLyrics),
         audioVisualizer = flag("audio_visualizer", defaults.audioVisualizer),
         transientHuds = flag("transient_huds", defaults.transientHuds),
@@ -469,4 +617,42 @@ private val fallbackStrings = mapOf(
     "ollo-hud-mic-active" to ("Microphone active" to "Mikrofon aktif"),
     "ollo-hud-cam-active" to ("Camera active" to "Kamera aktif"),
     "ollo-hud-mic-cam-active" to ("Mic & Camera active" to "Mikrofon & Kamera aktif"),
+    "ollo-mascot-mood-calm" to ("Calm" to "Tenang"),
+    "ollo-mascot-mood-curious" to ("Curious" to "Penasaran"),
+    "ollo-mascot-mood-focused" to ("Focused" to "Fokus"),
+    "ollo-mascot-mood-sleepy" to ("Sleepy" to "Mengantuk"),
+    "ollo-mascot-mood-playful" to ("Playful" to "Ceria"),
+    "ollo-mascot-mood-alert" to ("Alert" to "Waspada"),
+    "ollo-mascot-mood-proud" to ("Proud" to "Bangga"),
+    "ollo-mascot-pet-tap" to ("That feels nice." to "Hehe, nyaman banget."),
+    "ollo-mascot-pet-rub" to ("Warm headpats! Ready for anything." to "Elusan hangat! Siap nemenin terus."),
+    "ollo-mascot-pet-warm" to ("Always happy to work beside you." to "Selalu senang kerja bareng kamu."),
+    "ollo-mascot-sleepy" to ("Resting quietly until you need me." to "Istirahat tenang sampai kamu panggil."),
+    "ollo-mascot-proud" to ("Focus sprint complete! Nice work." to "Sesi fokus selesai! Keren banget."),
+    "ollo-mascot-alert" to ("Privacy sensor is active." to "Sensor privasi sedang aktif."),
+    "ollo-assistant-chip-focus" to ("Focus 25m" to "Fokus 25m"),
+    "ollo-assistant-chip-shelf" to ("File Shelf" to "Rak File"),
+    "ollo-assistant-chip-status" to ("Status" to "Status"),
+    "ollo-assistant-chip-ask" to ("Ask..." to "Tanya..."),
+    "ollo-assistant-input-placeholder" to ("Ask offline (e.g. 24*7, status, focus)" to "Tanya offline (mis. 24*7, status, fokus)"),
+    "ollo-assistant-send" to ("Send" to "Kirim"),
+    "ollo-assistant-reply-focus-started" to ("Focus sprint started (25m)." to "Sesi fokus dimulai (25m)."),
+    "ollo-assistant-reply-focus-paused" to ("Focus sprint paused." to "Sesi fokus dijeda."),
+    "ollo-assistant-reply-shelf-empty" to ("Shelf is empty. Drop files to hold them." to "Rak masih kosong. Tarik file ke sini."),
+    "ollo-assistant-reply-default" to ("Offline ready: try focus, shelf, status, or math." to "Siap offline: coba fokus, rak, status, atau hitungan."),
+    "ollo-settings-mascot-tint" to ("Mascot Tint" to "Warna Maskot"),
+    "ollo-settings-mascot-tint-organic" to ("Organic" to "Organik"),
+    "ollo-settings-mascot-tint-mono" to ("Monochrome" to "Monokrom"),
+    "ollo-a11y-assistant-reply" to ("Assistant reply" to "Balasan asisten"),
 )
+
+private val FfiMascotMood.fallbackLabelKey: String
+    get() = when (this) {
+        FfiMascotMood.CALM -> "ollo-mascot-mood-calm"
+        FfiMascotMood.CURIOUS -> "ollo-mascot-mood-curious"
+        FfiMascotMood.FOCUSED -> "ollo-mascot-mood-focused"
+        FfiMascotMood.SLEEPY -> "ollo-mascot-mood-sleepy"
+        FfiMascotMood.PLAYFUL -> "ollo-mascot-mood-playful"
+        FfiMascotMood.ALERT -> "ollo-mascot-mood-alert"
+        FfiMascotMood.PROUD -> "ollo-mascot-mood-proud"
+    }

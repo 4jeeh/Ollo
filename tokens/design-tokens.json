@@ -17,7 +17,14 @@
     "accent_amber": "#FBBF24",
     "accent_crimson": "#F87171",
     "accent_sky": "#38BDF8",
-    "mascot_aura": "#2DD4BF"
+    "mascot_aura": "#2DD4BF",
+    "mascot_tint_calm": "#C5EDE6",
+    "mascot_tint_curious": "#BCE4FA",
+    "mascot_tint_focused": "#C3EEDB",
+    "mascot_tint_sleepy": "#8E97A6",
+    "mascot_tint_playful": "#AEF0D4",
+    "mascot_tint_alert": "#FAD57A",
+    "mascot_tint_proud": "#D6F0B8"
   },
   "geometry": {
     "collapsed_width_dp": 126.0,

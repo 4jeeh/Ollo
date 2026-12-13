@@ -4,6 +4,7 @@ import dev.ollo.app.generated.OlloDesignTokens
 import java.util.logging.Level
 import java.util.logging.Logger
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiAssistantReply
 import uniffi.ollo_ffi.FfiCallState
 import uniffi.ollo_ffi.FfiClipboardEntry
 import uniffi.ollo_ffi.FfiConfigState
@@ -12,9 +13,11 @@ import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMascotTintMode
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiMediaInput
 import uniffi.ollo_ffi.FfiMediaState
+import uniffi.ollo_ffi.FfiPetIntensity
 import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
@@ -28,6 +31,7 @@ fun defaultFfiConfigState(
     locale = locale,
     placement = placement,
     autoShrinkFullscreen = true,
+    mascotTintMode = FfiMascotTintMode.ORGANIC_MOOD,
     mediaLyrics = true,
     audioVisualizer = true,
     transientHuds = true,
@@ -65,8 +69,22 @@ data class OlloIslandUiState(
     val notesText: String = "",
     val clipboard: List<FfiClipboardEntry> = emptyList(),
     val mascot: FfiMascotIntent = FfiMascotIntent(
-        FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null,
+        mood = FfiMascotMood.CALM,
+        activity = FfiMascotActivity.IDLE,
+        gazeXNorm = 0f,
+        gazeYNorm = 0f,
+        bounceDp = 0f,
+        scalePulse = 1f,
+        blinkProgress = 0f,
+        petBoost = 0f,
+        nextWakeMs = null,
+        moodTintMonochrome = false,
+        focusStreak = 0u,
+        speechText = null,
     ),
+    val assistantReply: FfiAssistantReply? = null,
+    val assistantInputOpen: Boolean = false,
+    val assistantInputText: String = "",
 ) {
     val isExpanded: Boolean get() = shellMode == FfiShellMode.EXPANDED
     val touchHeightDp: Float get() =
@@ -82,6 +100,12 @@ interface OlloCoreBridge : AutoCloseable {
     fun togglePomodoro(): OlloIslandUiState
     fun resetPomodoro(): OlloIslandUiState
     fun petMascot(): OlloIslandUiState
+    fun petMascotWithIntensity(intensity: FfiPetIntensity, nowMs: Long): OlloIslandUiState
+    fun setPointerHover(hovered: Boolean, nowMs: Long): OlloIslandUiState
+    fun setMascotGaze(xNorm: Float, yNorm: Float): OlloIslandUiState
+    fun queryAssistant(prompt: String, nowMs: Long): OlloIslandUiState
+    fun toggleAssistantInput(open: Boolean): OlloIslandUiState
+    fun setMascotTintMode(mode: FfiMascotTintMode): OlloIslandUiState
     fun updateMedia(nowMs: Long, media: FfiMediaInput?): OlloIslandUiState
     fun requestMediaCommand(command: FfiMediaCommand): OlloIslandUiState
     fun takeMediaCommands(): List<FfiMediaCommand>

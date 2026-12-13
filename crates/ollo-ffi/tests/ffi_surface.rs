@@ -215,3 +215,55 @@ fn handle_roundtrips_shelf_productivity_clipboard_and_settings() -> TestResult {
     assert_eq!(reset.pomodoro_remaining_secs, 25 * 60);
     Ok(())
 }
+
+#[test]
+fn handle_roundtrips_mascot_engine_tint_gaze_and_local_assistant() -> TestResult {
+    let handle = OlloCoreHandle::new(FfiLocale::IdId, FfiPlacement::FloatingCapsule)?;
+
+    let mono = handle.dispatch(FfiAction::SetMascotTintMode {
+        mode: FfiMascotTintMode::Monochrome,
+    });
+    assert_eq!(mono.config.mascot_tint_mode, FfiMascotTintMode::Monochrome);
+    assert!(mono.mascot.mood_tint_monochrome);
+    assert!(handle.take_config_dirty());
+    assert!(
+        handle
+            .export_config_json()
+            .contains("\"mascot_tint_mode\": \"monochrome\"")
+    );
+
+    let hovered = handle.dispatch(FfiAction::SetPointerHover {
+        hovered: true,
+        now_ms: 100,
+    });
+    assert_eq!(hovered.mascot.mood, FfiMascotMood::Curious);
+
+    let gazed = handle.dispatch(FfiAction::SetMascotGaze {
+        x_norm: 0.6,
+        y_norm: -0.25,
+    });
+    assert_eq!(gazed.mascot.gaze_x_norm, 0.6);
+    assert_eq!(gazed.mascot.gaze_y_norm, -0.25);
+
+    let rubbed = handle.dispatch(FfiAction::PetMascotWithIntensity {
+        intensity: FfiPetIntensity::Rub,
+        now_ms: 200,
+    });
+    assert_eq!(rubbed.mascot.mood, FfiMascotMood::Playful);
+    assert!(rubbed.mascot.pet_boost > 0.5);
+    assert!(rubbed.mascot.next_wake_ms.is_some());
+
+    let opened = handle.dispatch(FfiAction::ToggleAssistantInput { open: true });
+    assert!(opened.assistant_input_open);
+
+    let reply = handle.dispatch(FfiAction::QueryAssistant {
+        prompt: "24 * 7".to_owned(),
+        now_ms: 500,
+    });
+    assert!(!reply.assistant_input_open);
+    assert_eq!(
+        reply.assistant_reply.as_ref().map(|r| r.summary.as_str()),
+        Some("24 * 7 = 168")
+    );
+    Ok(())
+}

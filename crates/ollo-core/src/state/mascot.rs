@@ -16,6 +16,30 @@ pub enum MascotMood {
     Proud,
 }
 
+impl MascotMood {
+    /// Returns the Fluent localization key for this mood's display label.
+    #[must_use]
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::Calm => "ollo-mascot-mood-calm",
+            Self::Curious => "ollo-mascot-mood-curious",
+            Self::Focused => "ollo-mascot-mood-focused",
+            Self::Sleepy => "ollo-mascot-mood-sleepy",
+            Self::Playful => "ollo-mascot-mood-playful",
+            Self::Alert => "ollo-mascot-mood-alert",
+            Self::Proud => "ollo-mascot-mood-proud",
+        }
+    }
+}
+
+/// Two-tier companion petting intensity (`Tap` quick click vs `Rub` gentle rub / 3-tap combo).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PetIntensity {
+    Tap,
+    Rub,
+}
+
 /// Current companion behavioral context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -61,8 +85,16 @@ impl MascotState {
     }
 
     pub fn pet_interaction(&mut self) {
+        self.pet_interaction_with(PetIntensity::Tap);
+    }
+
+    pub fn pet_interaction_with(&mut self, intensity: PetIntensity) {
         let max_lvl = mascot_bounds::TELEMETRY_MAX_LEVEL.min(u32::from(u8::MAX)) as u8;
-        self.affection = self.affection.saturating_add(3).min(max_lvl);
+        let boost = match intensity {
+            PetIntensity::Tap => 3,
+            PetIntensity::Rub => 6,
+        };
+        self.affection = self.affection.saturating_add(boost).min(max_lvl);
         self.mood = MascotMood::Playful;
     }
 }
@@ -76,6 +108,11 @@ pub struct MascotFrameIntent {
     pub gaze_y_norm: f32,
     pub bounce_dp: f32,
     pub scale_pulse: f32,
+    pub blink_progress: f32,
+    pub pet_boost: f32,
+    pub next_wake_ms: Option<u64>,
+    pub mood_tint_monochrome: bool,
+    pub focus_streak: u32,
     pub speech_key: Option<String>,
 }
 
@@ -135,6 +172,11 @@ impl MascotAdapter for DefaultTamagotchiAdapter {
             gaze_y_norm: 0.0_f32.clamp(-max_eye, max_eye),
             bounce_dp,
             scale_pulse,
+            blink_progress: 0.0,
+            pet_boost: 0.0,
+            next_wake_ms: None,
+            mood_tint_monochrome: false,
+            focus_streak: state.focus_streak,
             speech_key,
         }
     }
@@ -170,20 +212,26 @@ impl AssistantEngine for LocalAssistantEngine {
     }
 
     fn handle_sync(&self, request: &AssistantRequest) -> AssistantResponse {
-        let lower = request.prompt.trim().to_ascii_lowercase();
-        if lower.contains("focus") || lower.contains("pomodoro") {
-            AssistantResponse {
-                summary: "Ready to start a 25-minute focus sprint.".to_owned(),
-                suggested_action: Some("timer:start_focus".to_owned()),
-            }
-        } else if lower.contains("shelf") || lower.contains("file") {
-            AssistantResponse {
-                summary: "Open the Shelf tab to drop or drag out files.".to_owned(),
-                suggested_action: Some("tab:shelf".to_owned()),
-            }
+        let prompt = crate::features::sanitize_assistant_prompt(&request.prompt);
+        let intent = crate::features::classify_intent(&prompt);
+        let ctx = crate::features::AssistantContext {
+            mood: MascotMood::Calm,
+            focus_streak: 0,
+            pomodoro_running: false,
+            pomodoro_remaining_secs: 25 * 60,
+            shelf_count: 0,
+        };
+        if let Some(i18n) = crate::i18n::I18nCatalog::shared() {
+            crate::features::build_localized_reply(
+                crate::config::LocaleId::EnUs,
+                i18n,
+                &prompt,
+                intent,
+                ctx,
+            )
         } else {
             AssistantResponse {
-                summary: "Local assistant is ready (external AI disabled by default).".to_owned(),
+                summary: "Local assistant ready.".to_owned(),
                 suggested_action: None,
             }
         }

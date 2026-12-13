@@ -97,6 +97,48 @@ pub mod colors {
         b: 191,
         a: 255,
     };
+    pub const MASCOT_TINT_CALM: RgbaToken = RgbaToken {
+        r: 197,
+        g: 237,
+        b: 230,
+        a: 255,
+    };
+    pub const MASCOT_TINT_CURIOUS: RgbaToken = RgbaToken {
+        r: 188,
+        g: 228,
+        b: 250,
+        a: 255,
+    };
+    pub const MASCOT_TINT_FOCUSED: RgbaToken = RgbaToken {
+        r: 195,
+        g: 238,
+        b: 219,
+        a: 255,
+    };
+    pub const MASCOT_TINT_SLEEPY: RgbaToken = RgbaToken {
+        r: 142,
+        g: 151,
+        b: 166,
+        a: 255,
+    };
+    pub const MASCOT_TINT_PLAYFUL: RgbaToken = RgbaToken {
+        r: 174,
+        g: 240,
+        b: 212,
+        a: 255,
+    };
+    pub const MASCOT_TINT_ALERT: RgbaToken = RgbaToken {
+        r: 250,
+        g: 213,
+        b: 122,
+        a: 255,
+    };
+    pub const MASCOT_TINT_PROUD: RgbaToken = RgbaToken {
+        r: 214,
+        g: 240,
+        b: 184,
+        a: 255,
+    };
 }
 
 pub mod geometry {
@@ -152,4 +194,35 @@ pub mod mascot_bounds {
     pub const CANVAS_ASPECT_RATIO: f32 = 1.00;
     pub const MAX_SPEECH_CHARS: u32 = 96;
     pub const TELEMETRY_MAX_LEVEL: u32 = 100;
+}
+
+pub mod mascot_geometry {
+    pub const RX_LEFT: f32 = 0.455;
+    pub const RY_LEFT: f32 = 0.455;
+    pub const RX_RIGHT: f32 = 0.225;
+    pub const RY_RIGHT: f32 = 0.225;
+    pub const STROKE_LEFT: f32 = 0.175;
+    pub const STROKE_BAR: f32 = 0.162;
+    pub const STROKE_RIGHT: f32 = 0.142;
+    pub const BAR_H1: f32 = 0.780;
+    pub const BAR_H2: f32 = 0.620;
+    pub const GAP_LEFT: f32 = 0.195;
+    pub const BAR_GAP: f32 = 0.155;
+    pub const GAP_RIGHT: f32 = 0.195;
+    pub const SMALL_Y_ALIGN: f32 = 0.105;
+    pub const BAR_Y_ALIGN: f32 = 0.040;
+}
+
+pub mod mascot_timing {
+    pub const PLAYFUL_TTL_MS: u64 = 4000;
+    pub const PLAYFUL_FOCUSED_TTL_MS: u64 = 2000;
+    pub const PROUD_TTL_MS: u64 = 12000;
+    pub const CURIOUS_TTL_MS: u64 = 4000;
+    pub const GREETING_TTL_MS: u64 = 1500;
+    pub const THINKING_TTL_MS: u64 = 400;
+    pub const SLEEPY_IDLE_MS: u64 = 900000;
+    pub const BLINK_DURATION_MS: u64 = 210;
+    pub const CALM_BLINK_INTERVAL_MS: u64 = 4200;
+    pub const PET_COMBO_WINDOW_MS: u64 = 1500;
+    pub const PET_BURST_MS: u64 = 420;
 }

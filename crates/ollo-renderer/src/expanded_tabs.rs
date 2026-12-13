@@ -1,13 +1,16 @@
 use ollo_core::features::{PomodoroPhase, format_bytes_compact};
 use ollo_core::generated_tokens::{colors, typography};
-use ollo_core::{I18nCatalog, RenderSnapshot};
+use ollo_core::{I18nCatalog, RenderSnapshot, SlotPayload};
 use vello::kurbo::{Circle, RoundedRect, Stroke};
 
 use crate::canvas::{
     DrawCanvas, draw_action_button, draw_text_centered, draw_text_left, with_alpha,
 };
 use crate::icons;
-use crate::layout::{MAX_VISIBLE_CLIPBOARD_ROWS, ShellLayoutRegions};
+use crate::layout::{
+    AssistantChipKind, LogicalRect, MAX_VISIBLE_CLIPBOARD_ROWS, ShellLayoutRegions,
+};
+use crate::mascot::{draw_ollo_mascot, mascot_face_color, mascot_stage_haze_color};
 use crate::text::FontWeight;
 
 pub(crate) fn draw_shelf_tab(
@@ -322,6 +325,169 @@ pub(crate) fn draw_focus_tab(
                     colors::TEXT_SECONDARY,
                 );
             }
+        }
+    }
+}
+
+/// Resolves the localized companion speech or latest offline assistant reply.
+#[must_use]
+pub(crate) fn companion_display_message(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> String {
+    if let Some(reply) = &snapshot.assistant_reply
+        && !reply.summary.trim().is_empty()
+    {
+        return reply.summary.clone();
+    }
+    match snapshot.mascot.speech_key.as_deref() {
+        Some("ollo-mascot-music") => {
+            let title = snapshot
+                .media
+                .as_ref()
+                .map(|m| m.title.as_str())
+                .or_else(|| {
+                    snapshot
+                        .active_slot
+                        .as_ref()
+                        .and_then(|s| match &s.payload {
+                            SlotPayload::Media(m) => Some(m.title.as_str()),
+                            _ => None,
+                        })
+                })
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or("Ollo");
+            i18n.text_with_args(snapshot.locale, "ollo-mascot-music", &[("title", title)])
+        }
+        Some(key) => i18n.text(snapshot.locale, key),
+        None => i18n.text(snapshot.locale, "ollo-mascot-greeting"),
+    }
+}
+
+pub(crate) fn draw_companion_tab(
+    canvas: &mut impl DrawCanvas,
+    snapshot: &RenderSnapshot,
+    i18n: &I18nCatalog,
+    regions: &ShellLayoutRegions,
+) {
+    let Some(stage) = regions.companion_stage else {
+        return;
+    };
+    let mood = snapshot.mascot.mood;
+    let face_tint = mascot_face_color(mood, snapshot.mascot.mood_tint_monochrome);
+
+    // Stage-first left card: dark obsidian inset with subtle internal mood haze (<= 9% alpha).
+    let stage_rr = RoundedRect::from_rect(stage.to_kurbo(), 12.0);
+    canvas.fill_rrect(stage_rr, colors::BG_OBSIDIAN);
+    canvas.fill_rrect(stage_rr, mascot_stage_haze_color(mood));
+    canvas.stroke_rrect(stage_rr, &Stroke::new(0.9), colors::BORDER_SUBTLE);
+
+    let mascot_cy = stage.y + 37.0 + f64::from(snapshot.mascot.bounce_dp) * 0.45;
+    draw_ollo_mascot(canvas, stage.center_x(), mascot_cy, 38.0, snapshot);
+
+    let mood_label = i18n.format_mood_label(snapshot.locale, mood);
+    let micro_status = if snapshot.mascot.focus_streak > 0 {
+        let streak = i18n.text_with_number(
+            snapshot.locale,
+            "ollo-mascot-streak",
+            "count",
+            i64::from(snapshot.mascot.focus_streak),
+        );
+        format!("{mood_label} · {streak}")
+    } else {
+        mood_label.clone()
+    };
+    let micro_rect = LogicalRect::new(stage.x + 6.0, stage.y1() - 20.0, stage.width - 12.0, 16.0);
+    draw_text_centered(
+        canvas,
+        &micro_status,
+        typography::CAPTION_SP,
+        FontWeight::Semibold,
+        micro_rect,
+        colors::TEXT_SECONDARY,
+    );
+
+    // Right column: mood eyebrow, assistant/mascot copy, and quick chips or on-demand ask box.
+    if let Some(reply_rect) = regions.companion_reply {
+        draw_text_left(
+            canvas,
+            &mood_label,
+            typography::CAPTION_SP,
+            FontWeight::Semibold,
+            (reply_rect.x, reply_rect.y + 9.0),
+            reply_rect.width,
+            face_tint,
+        );
+        let message = companion_display_message(snapshot, i18n);
+        draw_text_left(
+            canvas,
+            &message,
+            typography::BODY_SP,
+            FontWeight::Regular,
+            (reply_rect.x, reply_rect.y + 27.0),
+            reply_rect.width,
+            colors::TEXT_PRIMARY,
+        );
+    }
+
+    if snapshot.assistant_input_open {
+        if let Some(input_rect) = regions.companion_input {
+            let input_rr = RoundedRect::from_rect(input_rect.to_kurbo(), 8.0);
+            canvas.fill_rrect(input_rr, colors::BG_OBSIDIAN);
+            canvas.stroke_rrect(input_rr, &Stroke::new(1.1), colors::BORDER_FOCUS);
+            let (display_text, color) = if snapshot.assistant_input_text.is_empty() {
+                (
+                    i18n.text(snapshot.locale, "ollo-assistant-input-placeholder"),
+                    colors::TEXT_MUTED,
+                )
+            } else {
+                (
+                    format!("{}|", snapshot.assistant_input_text),
+                    colors::TEXT_PRIMARY,
+                )
+            };
+            draw_text_left(
+                canvas,
+                &display_text,
+                typography::CAPTION_SP,
+                FontWeight::Regular,
+                (input_rect.x + 8.0, input_rect.center_y()),
+                (input_rect.width - 14.0).max(0.0),
+                color,
+            );
+        }
+        if let Some(send_rect) = regions.companion_send_button {
+            let send_label = i18n.text(snapshot.locale, "ollo-assistant-send");
+            draw_action_button(canvas, send_rect, &send_label, colors::ACCENT_EMERALD);
+        }
+    } else {
+        for &(chip, rect) in &regions.companion_chips {
+            let label = i18n.text(snapshot.locale, chip.label_key());
+            let rrect = RoundedRect::from_rect(rect.to_kurbo(), 9.0);
+            let (bg, border, text_color) = match chip {
+                AssistantChipKind::Ask => (
+                    with_alpha(colors::ACCENT_SKY, 26),
+                    with_alpha(colors::ACCENT_SKY, 150),
+                    colors::TEXT_PRIMARY,
+                ),
+                AssistantChipKind::Focus if snapshot.pomodoro.is_running => (
+                    with_alpha(colors::ACCENT_EMERALD, 32),
+                    colors::ACCENT_EMERALD,
+                    colors::TEXT_PRIMARY,
+                ),
+                _ => (
+                    colors::BG_OBSIDIAN,
+                    colors::BORDER_SUBTLE,
+                    colors::TEXT_SECONDARY,
+                ),
+            };
+            canvas.fill_rrect(rrect, bg);
+            canvas.stroke_rrect(rrect, &Stroke::new(0.9), border);
+            draw_text_centered(
+                canvas,
+                &label,
+                typography::CAPTION_SP,
+                FontWeight::Semibold,
+                rect,
+                text_color,
+            );
         }
     }
 }

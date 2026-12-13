@@ -5,8 +5,10 @@ import uniffi.ollo_ffi.FfiAction
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiCallState
 import uniffi.ollo_ffi.FfiFeatureFlag
+import uniffi.ollo_ffi.FfiMascotTintMode
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiMediaInput
+import uniffi.ollo_ffi.FfiPetIntensity
 import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiSnapshot
@@ -24,6 +26,24 @@ internal class NativeOlloCoreBridge(private val handle: OlloCoreHandle) : OlloCo
     override fun resetPomodoro(): OlloIslandUiState = dispatch(FfiAction.ResetPomodoro)
 
     override fun petMascot(): OlloIslandUiState = dispatch(FfiAction.PetMascot)
+
+    override fun petMascotWithIntensity(intensity: FfiPetIntensity, nowMs: Long): OlloIslandUiState =
+        dispatch(FfiAction.PetMascotWithIntensity(intensity, nowMs.toULong()))
+
+    override fun setPointerHover(hovered: Boolean, nowMs: Long): OlloIslandUiState =
+        dispatch(FfiAction.SetPointerHover(hovered, nowMs.toULong()))
+
+    override fun setMascotGaze(xNorm: Float, yNorm: Float): OlloIslandUiState =
+        dispatch(FfiAction.SetMascotGaze(xNorm, yNorm))
+
+    override fun queryAssistant(prompt: String, nowMs: Long): OlloIslandUiState =
+        dispatch(FfiAction.QueryAssistant(prompt, nowMs.toULong()))
+
+    override fun toggleAssistantInput(open: Boolean): OlloIslandUiState =
+        dispatch(FfiAction.ToggleAssistantInput(open))
+
+    override fun setMascotTintMode(mode: FfiMascotTintMode): OlloIslandUiState =
+        dispatch(FfiAction.SetMascotTintMode(mode))
 
     override fun updateMedia(nowMs: Long, media: FfiMediaInput?) =
         handle.updateMedia(nowMs.toULong(), media).toUiState()
@@ -144,4 +164,7 @@ internal fun FfiSnapshot.toUiState(): OlloIslandUiState = OlloIslandUiState(
     notesText = notesText,
     clipboard = clipboard,
     mascot = mascot,
+    assistantReply = assistantReply,
+    assistantInputOpen = assistantInputOpen,
+    assistantInputText = assistantInputText,
 )

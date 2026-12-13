@@ -128,14 +128,50 @@ fn shelf_and_focus_clipboard_controls_map_hits_cleanly() {
 }
 
 #[test]
-fn companion_tab_exposes_pet_mascot_action() {
-    let snap = settled_expanded(ActiveTab::Companion);
+fn companion_tab_exposes_stage_quick_chips_and_on_demand_input_actions() {
+    let mut app = OlloAppState::default();
+    app.dispatch(AppAction::SelectTab(ActiveTab::Companion));
+    for _ in 0..120 {
+        app.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 0,
+        });
+    }
+    let snap = app.snapshot();
     let regions = ShellLayoutRegions::compute(&snap, 520.0);
-    let (action, btn) = regions.primary_action.expect("pet button");
-    assert_eq!(action, ShellHitAction::PetMascot);
+
+    let (action, stage) = regions.primary_action.expect("companion stage");
+    assert_eq!(action, ShellHitAction::PetMascotStage);
     assert_eq!(
-        regions.hit_test(btn.center_x(), btn.center_y(), snap.shell_mode),
-        Some(ShellHitAction::PetMascot)
+        regions.hit_test(stage.center_x(), stage.center_y(), snap.shell_mode),
+        Some(ShellHitAction::PetMascotStage)
+    );
+    assert_eq!(regions.companion_chips.len(), 4);
+    assert_eq!(
+        regions.hit_test(
+            regions.companion_chips[0].1.center_x(),
+            regions.companion_chips[0].1.center_y(),
+            snap.shell_mode
+        ),
+        Some(ShellHitAction::RunAssistantChip(AssistantChipKind::Focus))
+    );
+    assert_eq!(
+        regions.hit_test(
+            regions.companion_chips[3].1.center_x(),
+            regions.companion_chips[3].1.center_y(),
+            snap.shell_mode
+        ),
+        Some(ShellHitAction::ToggleAssistantInput)
+    );
+
+    app.dispatch(AppAction::ToggleAssistantInput(true));
+    let open_snap = app.snapshot();
+    let open_regions = ShellLayoutRegions::compute(&open_snap, 520.0);
+    assert!(open_regions.companion_chips.is_empty());
+    let send = open_regions.companion_send_button.expect("send button");
+    assert_eq!(
+        open_regions.hit_test(send.center_x(), send.center_y(), open_snap.shell_mode),
+        Some(ShellHitAction::SubmitAssistantInput)
     );
 }
 

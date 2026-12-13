@@ -1,4 +1,6 @@
 use super::*;
+use crate::config::{LocaleId, MascotTintMode};
+use crate::state::mascot::{MascotActivity, MascotMood};
 
 #[test]
 fn app_state_transitions_and_pomodoro_mascot_sync() {
@@ -204,4 +206,84 @@ fn critical_call_preempts_hud_and_media_survives_fullscreen_and_toggles_mute() {
         app.snapshot().active_slot.as_ref().map(|s| s.kind),
         Some(SlotKind::MediaLive)
     );
+}
+
+#[test]
+fn companion_actions_petting_hover_gaze_tint_and_local_assistant_flow() {
+    let mut app = OlloAppState::new(OlloConfig {
+        locale: LocaleId::IdId,
+        ..OlloConfig::default()
+    });
+
+    app.dispatch(AppAction::SetMascotTintMode(MascotTintMode::Monochrome));
+    assert!(app.take_config_dirty());
+    assert!(app.snapshot().mascot.mood_tint_monochrome);
+
+    app.dispatch(AppAction::SetPointerHover {
+        hovered: true,
+        now_ms: 100,
+    });
+    assert_eq!(app.snapshot().mascot.mood, MascotMood::Curious);
+    app.dispatch(AppAction::SetPointerHover {
+        hovered: false,
+        now_ms: 200,
+    });
+    assert_eq!(app.snapshot().mascot.mood, MascotMood::Calm);
+
+    app.dispatch(AppAction::SetMascotGaze {
+        x_norm: 2.5,
+        y_norm: -0.5,
+    });
+    assert_eq!(app.snapshot().mascot.gaze_x_norm, 1.0);
+    assert_eq!(app.snapshot().mascot.gaze_y_norm, -0.5);
+
+    app.dispatch(AppAction::ToggleAssistantInput(true));
+    assert!(app.snapshot().assistant_input_open);
+    assert_eq!(app.snapshot().active_tab, ActiveTab::Companion);
+
+    app.dispatch(AppAction::SetAssistantInputText("24 * 7\x07".to_owned()));
+    assert_eq!(app.snapshot().assistant_input_text, "24 * 7");
+
+    app.dispatch(AppAction::QueryAssistant {
+        prompt: "24 * 7".to_owned(),
+        now_ms: 500,
+    });
+    let after_calc = app.snapshot();
+    assert!(!after_calc.assistant_input_open);
+    assert!(after_calc.assistant_input_text.is_empty());
+    assert_eq!(
+        after_calc
+            .assistant_reply
+            .as_ref()
+            .map(|r| r.summary.as_str()),
+        Some("24 * 7 = 168")
+    );
+    assert_eq!(after_calc.mascot.activity, MascotActivity::Thinking);
+
+    app.dispatch(AppAction::QueryAssistant {
+        prompt: "Fokus 25m".to_owned(),
+        now_ms: 600,
+    });
+    let after_focus = app.snapshot();
+    assert!(after_focus.pomodoro.is_running);
+    assert_eq!(after_focus.mascot.mood, MascotMood::Focused);
+    assert_eq!(after_focus.mascot.next_wake_ms, None);
+
+    app.dispatch(AppAction::PetMascotWithIntensity {
+        intensity: PetIntensity::Rub,
+        now_ms: 700,
+    });
+    assert_eq!(app.snapshot().mascot.mood, MascotMood::Playful);
+    app.dispatch(AppAction::Tick {
+        dt_ms: 16,
+        now_ms: 2700,
+    });
+    assert_eq!(app.snapshot().mascot.mood, MascotMood::Focused);
+    assert_eq!(app.snapshot().mascot.next_wake_ms, None);
+
+    app.dispatch(AppAction::QueryAssistant {
+        prompt: "Rak File".to_owned(),
+        now_ms: 3000,
+    });
+    assert_eq!(app.snapshot().active_tab, ActiveTab::Shelf);
 }

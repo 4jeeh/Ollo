@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use ollo_core::generated_tokens::geometry;
 use ollo_core::{
     ActiveTab, AppAction, CallSnapshot, FeatureFlagKind, LocaleId, MediaSnapshot, OlloConfig,
-    OlloCore, ShelfEntry, ShellMode, ShellPlacement,
+    OlloCore, PetIntensity, ShelfEntry, ShellMode, ShellPlacement,
 };
 use ollo_renderer::{
     build_accesskit_tree, build_gpu_scene, render_offscreen_png, render_settings_offscreen_png,
@@ -167,7 +167,7 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let previews: [(&str, Vec<AppAction>); 10] = [
+    let previews: [(&str, Vec<AppAction>); 15] = [
         ("collapsed", vec![]),
         (
             "compact",
@@ -311,6 +311,56 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
                 AppAction::SelectTab(ActiveTab::Focus),
             ],
         ),
+        (
+            "companion",
+            vec![
+                AppAction::SelectTab(ActiveTab::Companion),
+                AppAction::QueryAssistant {
+                    prompt: "24 * 7".to_owned(),
+                    now_ms: 200,
+                },
+            ],
+        ),
+        (
+            "mascot_playful",
+            vec![
+                AppAction::SelectTab(ActiveTab::Companion),
+                AppAction::PetMascotWithIntensity {
+                    intensity: PetIntensity::Rub,
+                    now_ms: 480,
+                },
+            ],
+        ),
+        (
+            "mascot_focused",
+            vec![
+                AppAction::TogglePomodoro,
+                AppAction::SelectTab(ActiveTab::Companion),
+            ],
+        ),
+        (
+            "mascot_alert",
+            vec![
+                AppAction::UpdatePrivacy {
+                    now_ms: 100,
+                    mic_active: true,
+                    cam_active: false,
+                    app_name: Some("Meet".to_owned()),
+                },
+                AppAction::SelectTab(ActiveTab::Companion),
+            ],
+        ),
+        (
+            "mascot_holding_file",
+            vec![
+                AppAction::SetDragHover {
+                    active: true,
+                    file_count: 1,
+                    now_ms: 100,
+                },
+                AppAction::SelectTab(ActiveTab::Companion),
+            ],
+        ),
     ];
 
     for (name, actions) in previews {
@@ -361,13 +411,6 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
     settings_core.dispatch(AppAction::SetFeatureFlag {
         flag: FeatureFlagKind::PrivacyRedaction,
         enabled: true,
-    });
-    settings_core.dispatch(AppAction::TriggerHud {
-        key: "hud:volume".to_owned(),
-        metric: "volume".to_owned(),
-        percent: 78,
-        now_ms: 100,
-        ttl_ms: 1800,
     });
     for _ in 0..120 {
         settings_core.dispatch(AppAction::Tick {

@@ -3,12 +3,12 @@ use ollo_core::{ActiveTab, I18nCatalog, RenderSnapshot, SlotPayload};
 use vello::kurbo::{Circle, RoundedRect, Stroke};
 
 use crate::canvas::{
-    DrawCanvas, draw_action_button, draw_equalizer, draw_mascot_orb, draw_text_centered,
-    draw_text_left, with_alpha,
+    DrawCanvas, draw_action_button, draw_equalizer, draw_text_centered, draw_text_left, with_alpha,
 };
-use crate::expanded_tabs::{draw_focus_tab, draw_shelf_tab};
+use crate::expanded_tabs::{draw_companion_tab, draw_focus_tab, draw_shelf_tab};
 use crate::icons;
 use crate::layout::{ShellLayoutRegions, tab_label_key};
+use crate::mascot::draw_ollo_mascot;
 use crate::text::FontWeight;
 
 pub(crate) fn draw_expanded(
@@ -18,15 +18,15 @@ pub(crate) fn draw_expanded(
     regions: &ShellLayoutRegions,
 ) {
     let header = regions.header;
-    draw_mascot_orb(canvas, header.x + 10.0, header.center_y(), 5.5, snapshot);
+    draw_ollo_mascot(canvas, header.x + 14.0, header.center_y(), 9.0, snapshot);
     let app_name = i18n.text(snapshot.locale, "ollo-app-name");
     draw_text_left(
         canvas,
         &app_name,
         typography::TITLE_SP,
         FontWeight::Semibold,
-        (header.x + 24.0, header.center_y()),
-        120.0,
+        (header.x + 32.0, header.center_y()),
+        112.0,
         colors::TEXT_PRIMARY,
     );
 
@@ -77,8 +77,8 @@ pub(crate) fn draw_expanded(
             &mode_text,
             typography::CAPTION_SP,
             FontWeight::Regular,
-            (header.x + 68.0, header.center_y() + 0.5),
-            140.0,
+            (header.x + 76.0, header.center_y() + 0.5),
+            132.0,
             colors::TEXT_MUTED,
         );
     }
@@ -148,7 +148,7 @@ fn draw_expanded_tab_content(
         ActiveTab::Shelf => draw_shelf_tab(canvas, snapshot, i18n, left_x, cy, regions),
         ActiveTab::Focus => draw_focus_tab(canvas, snapshot, i18n, left_x, regions),
         ActiveTab::Alerts => draw_alerts_tab(canvas, snapshot, i18n, left_x, cy, regions),
-        ActiveTab::Companion => draw_companion_tab(canvas, snapshot, i18n, left_x, cy, regions),
+        ActiveTab::Companion => draw_companion_tab(canvas, snapshot, i18n, regions),
     }
 }
 
@@ -451,50 +451,5 @@ fn draw_alerts_tab(
                 colors::TEXT_SECONDARY,
             );
         }
-    }
-}
-
-fn draw_companion_tab(
-    canvas: &mut impl DrawCanvas,
-    snapshot: &RenderSnapshot,
-    i18n: &I18nCatalog,
-    left_x: f64,
-    cy: f64,
-    regions: &ShellLayoutRegions,
-) {
-    let orb_cx = left_x + 18.0;
-    let orb_cy = cy + f64::from(snapshot.mascot.bounce_dp) * 0.4;
-    draw_mascot_orb(canvas, orb_cx, orb_cy, 12.0, snapshot);
-
-    let speech = match snapshot.mascot.speech_key.as_deref() {
-        Some("ollo-mascot-music") => {
-            let title = snapshot
-                .active_slot
-                .as_ref()
-                .and_then(|s| match &s.payload {
-                    SlotPayload::Media(m) => Some(m.title.as_str()),
-                    _ => None,
-                })
-                .unwrap_or("Ollo");
-            i18n.text_with_args(snapshot.locale, "ollo-mascot-music", &[("title", title)])
-        }
-        Some(key) => i18n.text(snapshot.locale, key),
-        None => i18n.text(snapshot.locale, "ollo-mascot-greeting"),
-    };
-
-    let text_w = (regions.content.width - 196.0).max(0.0);
-    draw_text_left(
-        canvas,
-        &speech,
-        typography::BODY_SP,
-        FontWeight::Regular,
-        (left_x + 42.0, cy),
-        text_w,
-        colors::TEXT_PRIMARY,
-    );
-
-    if let Some((_, btn)) = regions.primary_action {
-        let label = i18n.text(snapshot.locale, "ollo-action-pet-mascot");
-        draw_action_button(canvas, btn, &label, colors::MASCOT_AURA);
     }
 }

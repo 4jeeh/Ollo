@@ -1,7 +1,8 @@
 use ollo_core::features::{ClipboardEntry, ShelfEntry};
 use ollo_core::{
-    ActiveTab, AppAction, CallSnapshot, FeatureFlagKind, LocaleId, MascotActivity, MascotMood,
-    MediaCommand, MediaSnapshot, OlloConfig, ShellMode, ShellPlacement, SlotKind,
+    ActiveTab, AppAction, AssistantResponse, CallSnapshot, FeatureFlagKind, LocaleId,
+    MascotActivity, MascotMood, MascotTintMode, MediaCommand, MediaSnapshot, OlloConfig,
+    PetIntensity, ShellMode, ShellPlacement, SlotKind,
 };
 use thiserror::Error;
 
@@ -208,6 +209,60 @@ impl From<MascotActivity> for FfiMascotActivity {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiPetIntensity {
+    Tap,
+    Rub,
+}
+
+impl From<FfiPetIntensity> for PetIntensity {
+    fn from(value: FfiPetIntensity) -> Self {
+        match value {
+            FfiPetIntensity::Tap => Self::Tap,
+            FfiPetIntensity::Rub => Self::Rub,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiMascotTintMode {
+    OrganicMood,
+    Monochrome,
+}
+
+impl From<FfiMascotTintMode> for MascotTintMode {
+    fn from(value: FfiMascotTintMode) -> Self {
+        match value {
+            FfiMascotTintMode::OrganicMood => Self::OrganicMood,
+            FfiMascotTintMode::Monochrome => Self::Monochrome,
+        }
+    }
+}
+
+impl From<MascotTintMode> for FfiMascotTintMode {
+    fn from(value: MascotTintMode) -> Self {
+        match value {
+            MascotTintMode::OrganicMood => Self::OrganicMood,
+            MascotTintMode::Monochrome => Self::Monochrome,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiAssistantReply {
+    pub summary: String,
+    pub suggested_action: Option<String>,
+}
+
+impl From<AssistantResponse> for FfiAssistantReply {
+    fn from(value: AssistantResponse) -> Self {
+        Self {
+            summary: value.summary,
+            suggested_action: value.suggested_action,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiMascotIntent {
     pub mood: FfiMascotMood,
@@ -216,6 +271,11 @@ pub struct FfiMascotIntent {
     pub gaze_y_norm: f32,
     pub bounce_dp: f32,
     pub scale_pulse: f32,
+    pub blink_progress: f32,
+    pub pet_boost: f32,
+    pub next_wake_ms: Option<u64>,
+    pub mood_tint_monochrome: bool,
+    pub focus_streak: u32,
     pub speech_text: Option<String>,
 }
 
@@ -423,6 +483,7 @@ pub struct FfiConfigState {
     pub locale: FfiLocale,
     pub placement: FfiPlacement,
     pub auto_shrink_fullscreen: bool,
+    pub mascot_tint_mode: FfiMascotTintMode,
     pub media_lyrics: bool,
     pub audio_visualizer: bool,
     pub transient_huds: bool,
@@ -439,6 +500,7 @@ impl From<&OlloConfig> for FfiConfigState {
             locale: cfg.locale.into(),
             placement: cfg.placement.into(),
             auto_shrink_fullscreen: cfg.auto_shrink_fullscreen,
+            mascot_tint_mode: cfg.mascot_tint_mode.into(),
             media_lyrics: cfg.features.media_lyrics,
             audio_visualizer: cfg.features.audio_visualizer,
             transient_huds: cfg.features.transient_huds,
@@ -491,6 +553,9 @@ pub enum FfiAction {
     SetFeatureFlag {
         flag: FfiFeatureFlag,
         enabled: bool,
+    },
+    SetMascotTintMode {
+        mode: FfiMascotTintMode,
     },
     SetFullscreenSuppressed {
         suppressed: bool,
@@ -550,6 +615,28 @@ pub enum FfiAction {
     TogglePomodoro,
     ResetPomodoro,
     PetMascot,
+    PetMascotWithIntensity {
+        intensity: FfiPetIntensity,
+        now_ms: u64,
+    },
+    SetPointerHover {
+        hovered: bool,
+        now_ms: u64,
+    },
+    SetMascotGaze {
+        x_norm: f32,
+        y_norm: f32,
+    },
+    QueryAssistant {
+        prompt: String,
+        now_ms: u64,
+    },
+    ToggleAssistantInput {
+        open: bool,
+    },
+    SetAssistantInputText {
+        text: String,
+    },
 }
 
 impl From<FfiAction> for AppAction {
@@ -574,6 +661,7 @@ impl From<FfiAction> for AppAction {
                 flag: flag.into(),
                 enabled,
             },
+            FfiAction::SetMascotTintMode { mode } => Self::SetMascotTintMode(mode.into()),
             FfiAction::SetFullscreenSuppressed { suppressed } => {
                 Self::SetFullscreenSuppressed(suppressed)
             }
@@ -639,6 +727,19 @@ impl From<FfiAction> for AppAction {
             FfiAction::TogglePomodoro => Self::TogglePomodoro,
             FfiAction::ResetPomodoro => Self::ResetPomodoro,
             FfiAction::PetMascot => Self::PetMascot,
+            FfiAction::PetMascotWithIntensity { intensity, now_ms } => {
+                Self::PetMascotWithIntensity {
+                    intensity: intensity.into(),
+                    now_ms,
+                }
+            }
+            FfiAction::SetPointerHover { hovered, now_ms } => {
+                Self::SetPointerHover { hovered, now_ms }
+            }
+            FfiAction::SetMascotGaze { x_norm, y_norm } => Self::SetMascotGaze { x_norm, y_norm },
+            FfiAction::QueryAssistant { prompt, now_ms } => Self::QueryAssistant { prompt, now_ms },
+            FfiAction::ToggleAssistantInput { open } => Self::ToggleAssistantInput(open),
+            FfiAction::SetAssistantInputText { text } => Self::SetAssistantInputText(text),
         }
     }
 }
@@ -665,6 +766,9 @@ pub struct FfiSnapshot {
     pub media: Option<FfiMediaState>,
     pub call: Option<FfiCallState>,
     pub mascot: FfiMascotIntent,
+    pub assistant_reply: Option<FfiAssistantReply>,
+    pub assistant_input_open: bool,
+    pub assistant_input_text: String,
     pub pomodoro_remaining_secs: u32,
     pub pomodoro_running: bool,
     pub shelf_count: u32,

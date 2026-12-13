@@ -1,13 +1,17 @@
+use std::sync::OnceLock;
+
 use fluent::concurrent::FluentBundle;
 use fluent::{FluentArgs, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
 use crate::OlloError;
 use crate::config::LocaleId;
+use crate::state::mascot::MascotMood;
 use crate::state::queue::{SlotItem, SlotPayload};
 
 const EN_US_FTL: &str = include_str!("../locales/en-US/main.ftl");
 const ID_ID_FTL: &str = include_str!("../locales/id-ID/main.ftl");
+static SHARED_CATALOG: OnceLock<Option<I18nCatalog>> = OnceLock::new();
 
 /// Thread-safe Fluent catalog embedding built-in `en-US` and `id-ID` bundles.
 pub struct I18nCatalog {
@@ -29,6 +33,18 @@ impl I18nCatalog {
         let en_us = build_bundle("en-US", EN_US_FTL)?;
         let id_id = build_bundle("id-ID", ID_ID_FTL)?;
         Ok(Self { en_us, id_id })
+    }
+
+    /// Returns a lazily-initialized shared catalog for pure-state localization without panicking.
+    #[must_use]
+    pub fn shared() -> Option<&'static Self> {
+        SHARED_CATALOG.get_or_init(|| Self::new().ok()).as_ref()
+    }
+
+    /// Returns the localized label for a `MascotMood`.
+    #[must_use]
+    pub fn format_mood_label(&self, locale: LocaleId, mood: MascotMood) -> String {
+        self.text(locale, mood.label_key())
     }
 
     /// Formats a key with no interpolation arguments, falling back to `en-US` then key name.

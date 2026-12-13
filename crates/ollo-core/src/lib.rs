@@ -7,16 +7,18 @@ pub mod generated_tokens;
 pub mod i18n;
 pub mod state;
 
-pub use config::{FeatureFlagKind, FeatureFlags, LocaleId, OlloConfig, ShellPlacement};
+pub use config::{
+    FeatureFlagKind, FeatureFlags, LocaleId, MascotTintMode, OlloConfig, ShellPlacement,
+};
 pub use error::OlloError;
 pub use features::{ClipboardEntry, NotesStore, ShelfEntry};
 pub use i18n::I18nCatalog;
 pub use state::{
     ActiveTab, AppAction, AssistantEngine, AssistantRequest, AssistantResponse, CallSnapshot,
-    DefaultTamagotchiAdapter, LocalAssistantEngine, MascotActivity, MascotAdapter,
+    DefaultTamagotchiAdapter, LocalAssistantEngine, MascotActivity, MascotAdapter, MascotEngine,
     MascotFrameIntent, MascotMood, MascotState, MediaCommand, MediaSnapshot, NoopSyncBridge,
-    OlloAppState, PrioritySlotQueue, QrShareMetadata, RenderSnapshot, ShellGeometryState,
-    ShellMode, SlotItem, SlotKind, SlotPayload, Spring1D, SyncBridge,
+    OlloAppState, PetIntensity, PrioritySlotQueue, QrShareMetadata, RenderSnapshot,
+    ShellGeometryState, ShellMode, SlotItem, SlotKind, SlotPayload, Spring1D, SyncBridge,
 };
 
 /// Top-level facade combining application state and Fluent localization.

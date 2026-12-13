@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.ollo_ffi.FfiActiveTab
+import uniffi.ollo_ffi.FfiAssistantReply
 import uniffi.ollo_ffi.FfiCallState
 import uniffi.ollo_ffi.FfiClipboardEntry
 import uniffi.ollo_ffi.FfiFeatureFlag
@@ -19,7 +20,9 @@ import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMascotTintMode
 import uniffi.ollo_ffi.FfiMediaState
+import uniffi.ollo_ffi.FfiPetIntensity
 import uniffi.ollo_ffi.FfiPlacement
 import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
@@ -101,6 +104,20 @@ class OlloCoreBridgeTest {
             val updatedCfg = bridge.setFeatureFlag(FfiFeatureFlag.PRIVACY_REDACTION, true)
             assertTrue(updatedCfg.config.privacyRedaction)
             assertTrue(bridge.takeConfigDirty())
+
+            val mono = bridge.setMascotTintMode(FfiMascotTintMode.MONOCHROME)
+            assertEquals(FfiMascotTintMode.MONOCHROME, mono.config.mascotTintMode)
+            assertTrue(mono.mascot.moodTintMonochrome)
+            assertTrue(bridge.takeConfigDirty())
+            assertTrue(bridge.exportConfigJson().contains("\"mascot_tint_mode\":\"monochrome\""))
+
+            val rubbed = bridge.petMascotWithIntensity(FfiPetIntensity.RUB, 200L)
+            assertEquals(FfiMascotMood.PLAYFUL, rubbed.mascot.mood)
+            assertTrue(rubbed.mascot.petBoost > 0.5f)
+            assertTrue(bridge.toggleAssistantInput(true).assistantInputOpen)
+            val statusReply = bridge.queryAssistant("status", 300L)
+            assertFalse(statusReply.assistantInputOpen)
+            assertTrue(statusReply.assistantReply?.summary?.isNotBlank() == true)
         }
     }
 
@@ -129,7 +146,23 @@ class OlloCoreBridgeTest {
             activeSummary = "Siap",
             media = FfiMediaState("Track", "Artist", "Album", "app", 1u, 20u, true, "Line", List(6) { 0.5f }),
             call = FfiCallState("Caller", 5u, true),
-            mascot = FfiMascotIntent(FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null),
+            mascot = FfiMascotIntent(
+                mood = FfiMascotMood.CALM,
+                activity = FfiMascotActivity.IDLE,
+                gazeXNorm = 0f,
+                gazeYNorm = 0f,
+                bounceDp = 0f,
+                scalePulse = 1f,
+                blinkProgress = 0.2f,
+                petBoost = 0f,
+                nextWakeMs = 4200uL,
+                moodTintMonochrome = false,
+                focusStreak = 2u,
+                speechText = null,
+            ),
+            assistantReply = FfiAssistantReply("24*7 = 168", null),
+            assistantInputOpen = true,
+            assistantInputText = "24*7",
             pomodoroRemainingSecs = 42u,
             pomodoroRunning = true,
             shelfCount = 1u,
@@ -162,6 +195,9 @@ class OlloCoreBridgeTest {
                 notesText = "Draft",
                 clipboard = listOf(clipItem),
                 mascot = snapshot.mascot,
+                assistantReply = snapshot.assistantReply,
+                assistantInputOpen = true,
+                assistantInputText = "24*7",
                 media = snapshot.media,
                 call = snapshot.call,
             ),

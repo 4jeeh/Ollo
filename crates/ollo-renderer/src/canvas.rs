@@ -1,5 +1,4 @@
 use ollo_core::generated_tokens::{RgbaToken, colors, typography};
-use ollo_core::{MascotMood, RenderSnapshot};
 use vello::Scene;
 use vello::kurbo::{Affine, BezPath, Circle, Rect, RoundedRect, Shape, Stroke};
 use vello::peniko::{Color, Fill};
@@ -206,28 +205,6 @@ impl DrawCanvas for CpuCanvas<'_> {
                 y: g.y + oy,
             }));
     }
-}
-
-pub(crate) fn aura_color(mood: MascotMood) -> RgbaToken {
-    match mood {
-        MascotMood::Alert => colors::ACCENT_CRIMSON,
-        MascotMood::Playful | MascotMood::Proud => colors::ACCENT_AMBER,
-        MascotMood::Focused => colors::ACCENT_SKY,
-        _ => colors::MASCOT_AURA,
-    }
-}
-
-pub(crate) fn draw_mascot_orb(
-    canvas: &mut impl DrawCanvas,
-    cx: f64,
-    cy: f64,
-    base_r: f64,
-    snapshot: &RenderSnapshot,
-) {
-    let color = aura_color(snapshot.mascot.mood);
-    let r = base_r * f64::from(snapshot.mascot.scale_pulse);
-    canvas.fill_circle(Circle::new((cx, cy), r + 3.0), with_alpha(color, 44));
-    canvas.fill_circle(Circle::new((cx, cy), r), color);
 }
 
 pub(crate) fn draw_text_left(

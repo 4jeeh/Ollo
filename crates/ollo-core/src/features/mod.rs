@@ -1,3 +1,4 @@
+pub mod assistant;
 pub mod clipboard;
 pub mod lyrics;
 pub mod notes;
@@ -6,6 +7,11 @@ pub mod storage;
 pub mod timer;
 pub mod weather;
 
+pub use assistant::{
+    AssistantContext, AssistantIntent, MAX_ASSISTANT_PROMPT_BYTES, MAX_MATH_DEPTH, MathEvalError,
+    build_localized_reply, classify_intent, eval_safe_math, format_math_value,
+    sanitize_assistant_draft, sanitize_assistant_prompt,
+};
 pub use clipboard::{
     ClipboardEntry, ClipboardHistory, MAX_CLIPBOARD_ENTRY_BYTES, MAX_CLIPBOARD_ITEMS,
     is_sensitive_clipboard_text,

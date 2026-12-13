@@ -6,6 +6,7 @@ mod expanded;
 mod expanded_tabs;
 mod icons;
 pub mod layout;
+mod mascot;
 pub mod scene;
 pub mod settings_ui;
 pub mod surface;
@@ -13,7 +14,8 @@ mod text;
 
 pub use a11y::build_accesskit_tree;
 pub use layout::{
-    ALL_TABS, LogicalRect, ShelfRowRegions, ShellHitAction, ShellLayoutRegions, tab_label_key,
+    ALL_TABS, AssistantChipKind, LogicalRect, ShelfRowRegions, ShellHitAction, ShellLayoutRegions,
+    tab_label_key,
 };
 pub use scene::{RenderError, build_gpu_scene, render_offscreen_png};
 pub use settings_ui::{

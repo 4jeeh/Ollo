@@ -265,7 +265,7 @@ mod tests {
 
         snapshot.active_tab = ActiveTab::Companion;
         assert_eq!(
-            HitLayout::new(&snapshot, 750, 1.5).action(540, 195),
+            HitLayout::new(&snapshot, 750, 1.5).action(200, 195),
             Some(AppAction::PetMascot)
         );
     }

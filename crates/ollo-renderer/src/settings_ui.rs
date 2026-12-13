@@ -1,18 +1,19 @@
 use accesskit::{Action, Node, NodeId, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
 use ollo_core::generated_tokens::{colors, geometry, typography};
 use ollo_core::{
-    AppAction, FeatureFlagKind, I18nCatalog, LocaleId, OlloConfig, RenderSnapshot, ShellPlacement,
+    AppAction, FeatureFlagKind, I18nCatalog, LocaleId, MascotTintMode, OlloConfig, RenderSnapshot,
+    ShellPlacement,
 };
 use vello::Scene;
 use vello::kurbo::{Affine, RoundedRect, Stroke};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
 use crate::canvas::{
-    CpuCanvas, DrawCanvas, GpuCanvas, draw_mascot_orb, draw_text_centered, draw_text_left,
-    with_alpha,
+    CpuCanvas, DrawCanvas, GpuCanvas, draw_text_centered, draw_text_left, with_alpha,
 };
 use crate::icons;
 use crate::layout::LogicalRect;
+use crate::mascot::draw_ollo_mascot;
 use crate::scene::{RenderError, draw_shell};
 use crate::text::FontWeight;
 
@@ -20,6 +21,7 @@ pub const SETTINGS_ROOT_NODE_ID: NodeId = NodeId(100);
 pub const SETTINGS_PREVIEW_NODE_ID: NodeId = NodeId(101);
 pub const SETTINGS_LOCALE_BASE_ID: u64 = 110;
 pub const SETTINGS_PLACEMENT_BASE_ID: u64 = 120;
+pub const SETTINGS_MASCOT_TINT_BASE_ID: u64 = 125;
 pub const SETTINGS_AUTOSHRINK_NODE_ID: NodeId = NodeId(130);
 pub const SETTINGS_FEATURE_BASE_ID: u64 = 140;
 
@@ -40,6 +42,7 @@ pub const SETTINGS_FEATURES: [FeatureFlagKind; 8] = [
 pub enum SettingsHitAction {
     SetLocale(LocaleId),
     SetPlacement(ShellPlacement),
+    SetMascotTintMode(MascotTintMode),
     ToggleAutoShrink,
     ToggleFeature(FeatureFlagKind),
 }
@@ -54,6 +57,7 @@ impl SettingsHitAction {
                 placement,
                 physical_notch_width_dp: 0.0,
             },
+            Self::SetMascotTintMode(mode) => AppAction::SetMascotTintMode(mode),
             Self::ToggleAutoShrink => {
                 AppAction::SetAutoShrinkFullscreen(!config.auto_shrink_fullscreen)
             }
@@ -73,6 +77,7 @@ pub struct SettingsLayoutRegions {
     pub preview_stage: LogicalRect,
     pub locale_buttons: [(LocaleId, LogicalRect); 2],
     pub placement_buttons: [(ShellPlacement, LogicalRect); 3],
+    pub mascot_tint_buttons: [(MascotTintMode, LogicalRect); 2],
     pub auto_shrink_toggle: LogicalRect,
     pub feature_toggles: [(FeatureFlagKind, LogicalRect); 8],
 }
@@ -86,12 +91,12 @@ impl SettingsLayoutRegions {
         let pad = 16.0;
         let inner_w = (w - pad * 2.0).max(200.0);
 
-        let header = LogicalRect::new(pad, 10.0, inner_w, 34.0);
-        let preview_stage = LogicalRect::new(pad, 48.0, inner_w, 102.0);
+        let header = LogicalRect::new(pad, 8.0, inner_w, 30.0);
+        let preview_stage = LogicalRect::new(pad, 44.0, inner_w, 92.0);
 
         // Row 1: Language segmented control
-        let row1_y = 162.0;
-        let seg_h = 28.0;
+        let row1_y = 146.0;
+        let seg_h = 26.0;
         let label_col_w = 108.0;
         let ctrl_x = pad + label_col_w;
         let ctrl_w = (inner_w - label_col_w).max(120.0);
@@ -109,7 +114,7 @@ impl SettingsLayoutRegions {
         ];
 
         // Row 2: Placement segmented control
-        let row2_y = 198.0;
+        let row2_y = 178.0;
         let plc_w = ((ctrl_w - gap * 2.0) / 3.0).max(40.0);
         let placement_buttons = [
             (
@@ -126,13 +131,26 @@ impl SettingsLayoutRegions {
             ),
         ];
 
-        // Row 3: Auto-shrink fullscreen toggle
-        let auto_shrink_toggle = LogicalRect::new(pad, 236.0, inner_w, 32.0);
+        // Row 3: Mascot Tint segmented control
+        let row3_y = 210.0;
+        let mascot_tint_buttons = [
+            (
+                MascotTintMode::OrganicMood,
+                LogicalRect::new(ctrl_x, row3_y, loc_w, seg_h),
+            ),
+            (
+                MascotTintMode::Monochrome,
+                LogicalRect::new(ctrl_x + loc_w + gap, row3_y, loc_w, seg_h),
+            ),
+        ];
 
-        // Section 4: Feature flags 2x4 grid
+        // Row 4: Auto-shrink fullscreen toggle
+        let auto_shrink_toggle = LogicalRect::new(pad, 242.0, inner_w, 28.0);
+
+        // Section 5: Feature flags 2x4 grid
         let grid_top = 294.0;
         let col_gap = 8.0;
-        let row_gap = 8.0;
+        let row_gap = 7.0;
         let col_w = ((inner_w - col_gap) * 0.5).max(80.0);
         let tile_h = 32.0;
         let mut idx = 0_usize;
@@ -151,6 +169,7 @@ impl SettingsLayoutRegions {
             preview_stage,
             locale_buttons,
             placement_buttons,
+            mascot_tint_buttons,
             auto_shrink_toggle,
             feature_toggles,
         }
@@ -167,6 +186,11 @@ impl SettingsLayoutRegions {
         for (placement, rect) in self.placement_buttons {
             if rect.contains(x_dp, y_dp) {
                 return Some(SettingsHitAction::SetPlacement(placement));
+            }
+        }
+        for (tint, rect) in self.mascot_tint_buttons {
+            if rect.contains(x_dp, y_dp) {
+                return Some(SettingsHitAction::SetMascotTintMode(tint));
             }
         }
         if self.auto_shrink_toggle.contains(x_dp, y_dp) {
@@ -203,6 +227,15 @@ pub const fn placement_label_key(placement: ShellPlacement) -> &'static str {
         ShellPlacement::NotchAttached => "ollo-settings-placement-notch",
         ShellPlacement::FloatingCapsule => "ollo-settings-placement-floating",
         ShellPlacement::NotchSplit => "ollo-settings-placement-split",
+    }
+}
+
+/// Returns the Fluent localization key for a `MascotTintMode` Settings option.
+#[must_use]
+pub const fn mascot_tint_label_key(mode: MascotTintMode) -> &'static str {
+    match mode {
+        MascotTintMode::OrganicMood => "ollo-settings-mascot-tint-organic",
+        MascotTintMode::Monochrome => "ollo-settings-mascot-tint-mono",
     }
 }
 
@@ -311,6 +344,21 @@ pub fn build_settings_accesskit_tree(
         nodes.push((id, node));
     }
 
+    for (idx, (tint, rect)) in regions.mascot_tint_buttons.into_iter().enumerate() {
+        let id = NodeId(SETTINGS_MASCOT_TINT_BASE_ID + idx as u64);
+        let mut node = Node::new(Role::RadioButton);
+        node.set_label(i18n.text(snapshot.locale, mascot_tint_label_key(tint)));
+        node.set_toggled(if snapshot.config.mascot_tint_mode == tint {
+            Toggled::True
+        } else {
+            Toggled::False
+        });
+        node.add_action(Action::Click);
+        node.set_bounds(rect.to_accesskit());
+        children.push(id);
+        nodes.push((id, node));
+    }
+
     let mut auto_shrink = Node::new(Role::Switch);
     auto_shrink.set_label(i18n.text(snapshot.locale, "ollo-settings-autoshrink"));
     auto_shrink.set_toggled(if snapshot.config.auto_shrink_fullscreen {
@@ -367,11 +415,11 @@ fn draw_settings(
     );
 
     // Header
-    draw_mascot_orb(
+    draw_ollo_mascot(
         canvas,
-        regions.header.x + 10.0,
+        regions.header.x + 14.0,
         regions.header.y + 11.0,
-        6.0,
+        9.0,
         snapshot,
     );
     let title = i18n.text(snapshot.locale, "ollo-settings-title");
@@ -380,8 +428,8 @@ fn draw_settings(
         &title,
         typography::TITLE_SP,
         FontWeight::Semibold,
-        (regions.header.x + 26.0, regions.header.y + 10.0),
-        (regions.header.width - 30.0).max(0.0),
+        (regions.header.x + 32.0, regions.header.y + 9.0),
+        (regions.header.width - 36.0).max(0.0),
         colors::TEXT_PRIMARY,
     );
     let hint = i18n.text(snapshot.locale, "ollo-settings-destroy-hint");
@@ -390,8 +438,8 @@ fn draw_settings(
         &hint,
         typography::CAPTION_SP,
         FontWeight::Regular,
-        (regions.header.x + 26.0, regions.header.y + 26.0),
-        (regions.header.width - 30.0).max(0.0),
+        (regions.header.x + 32.0, regions.header.y + 24.0),
+        (regions.header.width - 36.0).max(0.0),
         colors::TEXT_MUTED,
     );
 
@@ -457,6 +505,26 @@ fn draw_settings(
     for (placement, rect) in regions.placement_buttons {
         let active = snapshot.config.placement == placement;
         let text = i18n.text(snapshot.locale, placement_label_key(placement));
+        draw_segment_button(canvas, rect, &text, active);
+    }
+
+    // Mascot Tint row
+    let tint_label = i18n.text(snapshot.locale, "ollo-settings-mascot-tint");
+    draw_text_left(
+        canvas,
+        &tint_label,
+        typography::BODY_SP,
+        FontWeight::Semibold,
+        (
+            regions.header.x,
+            regions.mascot_tint_buttons[0].1.center_y(),
+        ),
+        102.0,
+        colors::TEXT_SECONDARY,
+    );
+    for (tint, rect) in regions.mascot_tint_buttons {
+        let active = snapshot.config.mascot_tint_mode == tint;
+        let text = i18n.text(snapshot.locale, mascot_tint_label_key(tint));
         draw_segment_button(canvas, rect, &text, active);
     }
 
@@ -610,12 +678,25 @@ mod tests {
             SettingsHitAction::ToggleFeature(FeatureFlagKind::PrivacyRedaction)
         );
 
+        let mono_btn = regions.mascot_tint_buttons[1].1;
+        assert_eq!(
+            regions.hit_test(mono_btn.center_x(), mono_btn.center_y()),
+            Some(SettingsHitAction::SetMascotTintMode(
+                MascotTintMode::Monochrome
+            ))
+        );
+        let snap = core.dispatch(
+            SettingsHitAction::SetMascotTintMode(MascotTintMode::Monochrome)
+                .into_app_action(&core.state.config),
+        );
+        assert_eq!(snap.config.mascot_tint_mode, MascotTintMode::Monochrome);
+
         let snap = core.dispatch(hit.into_app_action(&core.state.config));
         assert!(snap.config.features.privacy_redaction);
 
         let tree = build_settings_accesskit_tree(&snap, &core.i18n, w, h);
-        // Root + Preview + 2 Locales + 3 Placements + AutoShrink + 8 Features = 16 nodes.
-        assert_eq!(tree.nodes.len(), 16);
+        // Root + Preview + 2 Locales + 3 Placements + 2 Mascot Tints + AutoShrink + 8 Features = 18 nodes.
+        assert_eq!(tree.nodes.len(), 18);
 
         let scene = build_settings_scene(&snap, &core.i18n, w, h);
         assert!(!scene.encoding().is_empty());

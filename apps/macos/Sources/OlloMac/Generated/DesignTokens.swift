@@ -24,6 +24,13 @@ public enum OlloDesignTokens {
         public static let accentCrimson = RgbaColor(r: 0.9725, g: 0.4431, b: 0.4431, a: 1.0000)
         public static let accentSky = RgbaColor(r: 0.2196, g: 0.7412, b: 0.9725, a: 1.0000)
         public static let mascotAura = RgbaColor(r: 0.1765, g: 0.8314, b: 0.7490, a: 1.0000)
+        public static let mascotTintCalm = RgbaColor(r: 0.7725, g: 0.9294, b: 0.9020, a: 1.0000)
+        public static let mascotTintCurious = RgbaColor(r: 0.7373, g: 0.8941, b: 0.9804, a: 1.0000)
+        public static let mascotTintFocused = RgbaColor(r: 0.7647, g: 0.9333, b: 0.8588, a: 1.0000)
+        public static let mascotTintSleepy = RgbaColor(r: 0.5569, g: 0.5922, b: 0.6510, a: 1.0000)
+        public static let mascotTintPlayful = RgbaColor(r: 0.6824, g: 0.9412, b: 0.8314, a: 1.0000)
+        public static let mascotTintAlert = RgbaColor(r: 0.9804, g: 0.8353, b: 0.4784, a: 1.0000)
+        public static let mascotTintProud = RgbaColor(r: 0.8392, g: 0.9412, b: 0.7216, a: 1.0000)
     }
 
     public enum Geometry {
@@ -72,5 +79,36 @@ public enum OlloDesignTokens {
         public static let canvasAspectRatio: Double = 1.00
         public static let maxSpeechChars: Int = 96
         public static let telemetryMaxLevel: Int = 100
+    }
+
+    public enum MascotGeometry {
+        public static let rxLeft: Double = 0.455
+        public static let ryLeft: Double = 0.455
+        public static let rxRight: Double = 0.225
+        public static let ryRight: Double = 0.225
+        public static let strokeLeft: Double = 0.175
+        public static let strokeBar: Double = 0.162
+        public static let strokeRight: Double = 0.142
+        public static let barH1: Double = 0.780
+        public static let barH2: Double = 0.620
+        public static let gapLeft: Double = 0.195
+        public static let barGap: Double = 0.155
+        public static let gapRight: Double = 0.195
+        public static let smallYAlign: Double = 0.105
+        public static let barYAlign: Double = 0.040
+    }
+
+    public enum MascotTiming {
+        public static let playfulTtlMs: UInt64 = 4000
+        public static let playfulFocusedTtlMs: UInt64 = 2000
+        public static let proudTtlMs: UInt64 = 12000
+        public static let curiousTtlMs: UInt64 = 4000
+        public static let greetingTtlMs: UInt64 = 1500
+        public static let thinkingTtlMs: UInt64 = 400
+        public static let sleepyIdleMs: UInt64 = 900000
+        public static let blinkDurationMs: UInt64 = 210
+        public static let calmBlinkIntervalMs: UInt64 = 4200
+        public static let petComboWindowMs: UInt64 = 1500
+        public static let petBurstMs: UInt64 = 420
     }
 }

@@ -6,12 +6,13 @@ use vello::kurbo::{BezPath, Circle, Rect, RoundedRect, Stroke};
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
 use crate::canvas::{
-    CpuCanvas, DrawCanvas, GpuCanvas, draw_equalizer, draw_mascot_orb, draw_text_centered,
-    draw_text_left, with_alpha,
+    CpuCanvas, DrawCanvas, GpuCanvas, draw_equalizer, draw_text_centered, draw_text_left,
+    with_alpha,
 };
 use crate::expanded::draw_expanded;
 use crate::icons;
 use crate::layout::{LogicalRect, ShellLayoutRegions};
+use crate::mascot::draw_ollo_mascot;
 use crate::text::FontWeight;
 
 #[derive(Debug, Error)]
@@ -121,24 +122,26 @@ fn draw_collapsed(
 ) {
     let pill = regions.pill;
     let cy = pill.center_y();
-    let orb_y = cy + f64::from(snapshot.mascot.bounce_dp) * 0.25;
-    draw_mascot_orb(canvas, pill.x + 18.0, orb_y, 5.5, snapshot);
-
-    let title = i18n.text(snapshot.locale, "ollo-app-name");
-    let label_rect = LogicalRect::new(
-        pill.x + 28.0,
-        pill.y,
-        (pill.width - 52.0).max(0.0),
-        pill.height,
-    );
-    draw_text_centered(
-        canvas,
-        &title,
-        typography::CAPTION_SP,
-        FontWeight::Semibold,
-        label_rect,
-        colors::TEXT_SECONDARY,
-    );
+    if snapshot.config.features.mascot_companion {
+        let bounce_y = f64::from(snapshot.mascot.bounce_dp) * 0.25;
+        draw_ollo_mascot(canvas, pill.center_x(), cy + bounce_y, 16.0, snapshot);
+    } else {
+        let title = i18n.text(snapshot.locale, "ollo-app-name");
+        let label_rect = LogicalRect::new(
+            pill.x + 14.0,
+            pill.y,
+            (pill.width - 36.0).max(0.0),
+            pill.height,
+        );
+        draw_text_centered(
+            canvas,
+            &title,
+            typography::CAPTION_SP,
+            FontWeight::Semibold,
+            label_rect,
+            colors::TEXT_SECONDARY,
+        );
+    }
 
     let dot_color = match snapshot.active_slot.as_ref().map(|s| &s.payload) {
         Some(SlotPayload::Privacy {
@@ -296,14 +299,14 @@ fn draw_compact(
             );
         }
         _ => {
-            draw_mascot_orb(canvas, icon_cx, cy, 6.0, snapshot);
+            draw_ollo_mascot(canvas, icon_cx + 6.0, cy, 10.0, snapshot);
             draw_text_left(
                 canvas,
                 &summary,
                 typography::BODY_SP,
                 FontWeight::Regular,
-                (pill.x + 36.0, cy),
-                (pill.width - 52.0).max(0.0),
+                (pill.x + 46.0, cy),
+                (pill.width - 62.0).max(0.0),
                 colors::TEXT_PRIMARY,
             );
         }
@@ -451,7 +454,7 @@ fn draw_peek(
             }
         }
         _ => {
-            draw_mascot_orb(canvas, badge_cx, cy, 6.0, snapshot);
+            draw_ollo_mascot(canvas, badge_cx, cy, 8.5, snapshot);
             let label = i18n.format_slot_summary(snapshot.locale, snapshot.active_slot.as_ref());
             draw_text_left(
                 canvas,

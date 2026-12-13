@@ -1,134 +1,20 @@
-use serde::{Deserialize, Serialize};
-
-use crate::config::{FeatureFlagKind, LocaleId, OlloConfig, ShellPlacement};
+use crate::config::{FeatureFlagKind, OlloConfig};
 use crate::features::{
-    ClipboardEntry, ClipboardHistory, NotesStore, PomodoroState, ShelfEntry, ShelfStore,
-    WeatherSnapshot,
+    AssistantContext, AssistantIntent, ClipboardHistory, NotesStore, PomodoroState, ShelfEntry,
+    ShelfStore, WeatherSnapshot, build_localized_reply, classify_intent, sanitize_assistant_draft,
+    sanitize_assistant_prompt,
 };
+use crate::i18n::I18nCatalog;
+pub use crate::state::actions::{ActiveTab, AppAction, RenderSnapshot};
 use crate::state::geometry::{ShellGeometryState, ShellMode};
-use crate::state::mascot::{
-    DefaultTamagotchiAdapter, MascotActivity, MascotAdapter, MascotFrameIntent, MascotMood,
-    MascotState,
-};
+use crate::state::mascot::{AssistantResponse, MascotState, PetIntensity};
+use crate::state::mascot_engine::MascotEngine;
 use crate::state::queue::{
     CallSnapshot, MediaCommand, MediaSnapshot, PrioritySlotQueue, SlotItem, SlotKind, SlotPayload,
 };
 
 const MAX_PENDING_COMMANDS: usize = 32;
 const MAX_PENDING_SHELF_REMOVALS: usize = 64;
-
-/// Expanded panel tabs in Ollo v0.1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum ActiveTab {
-    #[default]
-    Media,
-    Shelf,
-    Focus,
-    Alerts,
-    Companion,
-}
-
-/// Coarse-grained input actions dispatched from desktop/mobile shells into `ollo-core`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
-pub enum AppAction {
-    Tick {
-        dt_ms: u32,
-        now_ms: u64,
-    },
-    SetShellMode(ShellMode),
-    ToggleExpanded,
-    SelectTab(ActiveTab),
-    SetLocale(LocaleId),
-    SetPlacement {
-        placement: ShellPlacement,
-        physical_notch_width_dp: f32,
-    },
-    SetAutoShrinkFullscreen(bool),
-    SetFeatureFlag {
-        flag: FeatureFlagKind,
-        enabled: bool,
-    },
-    SetFullscreenSuppressed(bool),
-    UpdateMedia {
-        now_ms: u64,
-        media: Option<MediaSnapshot>,
-    },
-    RequestMediaCommand(MediaCommand),
-    UpdateCall {
-        now_ms: u64,
-        call: Option<CallSnapshot>,
-    },
-    ToggleCallMute,
-    TriggerHud {
-        key: String,
-        metric: String,
-        percent: u8,
-        now_ms: u64,
-        ttl_ms: u64,
-    },
-    UpdatePrivacy {
-        now_ms: u64,
-        mic_active: bool,
-        cam_active: bool,
-        app_name: Option<String>,
-    },
-    SetDragHover {
-        active: bool,
-        file_count: u32,
-        now_ms: u64,
-    },
-    StageShelfItem(ShelfEntry),
-    RemoveShelfItem {
-        id: String,
-    },
-    ClearShelf,
-    RequestShelfExport {
-        id: String,
-    },
-    UpdateNotes {
-        text: String,
-    },
-    PushClipboardEntry {
-        text: String,
-        sensitive: bool,
-        now_ms: u64,
-    },
-    CopyClipboardEntry {
-        id: u64,
-    },
-    ClearClipboard,
-    TogglePomodoro,
-    ResetPomodoro,
-    PetMascot,
-}
-
-/// Complete immutable snapshot consumed by `ollo-renderer` and Android Compose UI.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RenderSnapshot {
-    pub locale: LocaleId,
-    pub placement: ShellPlacement,
-    pub config: OlloConfig,
-    pub shell_mode: ShellMode,
-    pub active_tab: ActiveTab,
-    pub width_dp: f32,
-    pub height_dp: f32,
-    pub corner_radius_dp: f32,
-    pub content_opacity: f32,
-    pub is_animating: bool,
-    pub next_expiry_ms: Option<u64>,
-    pub active_slot: Option<SlotItem>,
-    pub media: Option<MediaSnapshot>,
-    pub call: Option<CallSnapshot>,
-    pub mascot: MascotFrameIntent,
-    pub pomodoro: PomodoroState,
-    pub shelf_count: usize,
-    pub shelf_items: Vec<ShelfEntry>,
-    pub notes_text: String,
-    pub clipboard: Vec<ClipboardEntry>,
-    pub weather: Option<WeatherSnapshot>,
-}
 
 /// Unified 3-layer core state machine coordinating geometry, priority slots, and mascot.
 #[derive(Debug)]
@@ -137,14 +23,19 @@ pub struct OlloAppState {
     pub geometry: ShellGeometryState,
     pub queue: PrioritySlotQueue,
     pub mascot: MascotState,
+    mascot_engine: MascotEngine,
     pub active_tab: ActiveTab,
     pub pomodoro: PomodoroState,
     pub shelf: ShelfStore,
     pub notes: NotesStore,
     pub clipboard: ClipboardHistory,
     pub weather: Option<WeatherSnapshot>,
+    assistant_reply: Option<AssistantResponse>,
+    assistant_input_open: bool,
+    assistant_input_text: String,
     fullscreen_suppressed: bool,
     elapsed_ms: u64,
+    last_now_ms: u64,
     pomodoro_accum_ms: u32,
     user_expanded: bool,
     pending_media_commands: Vec<MediaCommand>,
@@ -174,14 +65,19 @@ impl OlloAppState {
             geometry,
             queue: PrioritySlotQueue::new(),
             mascot: MascotState::default(),
+            mascot_engine: MascotEngine::new(),
             active_tab: ActiveTab::Media,
             pomodoro: PomodoroState::default(),
             shelf: ShelfStore::default(),
             notes: NotesStore::default(),
             clipboard: ClipboardHistory::new(),
             weather: None,
+            assistant_reply: None,
+            assistant_input_open: false,
+            assistant_input_text: String::new(),
             fullscreen_suppressed: false,
             elapsed_ms: 0,
+            last_now_ms: 0,
             pomodoro_accum_ms: 0,
             user_expanded: false,
             pending_media_commands: Vec::new(),
@@ -235,14 +131,29 @@ impl OlloAppState {
             AppAction::Tick { dt_ms, now_ms } => self.handle_tick(dt_ms, now_ms),
             AppAction::SetShellMode(mode) => {
                 self.user_expanded = mode == ShellMode::Expanded;
+                if !self.user_expanded {
+                    self.close_assistant_input();
+                }
                 self.geometry.set_mode(mode);
             }
             AppAction::ToggleExpanded => {
                 self.user_expanded = !self.user_expanded;
+                if self.user_expanded {
+                    let now = self.current_clock_ms();
+                    self.mascot_engine.note_interaction(&mut self.mascot, now);
+                } else {
+                    self.close_assistant_input();
+                }
                 self.recompute_target_mode();
             }
             AppAction::SelectTab(tab) => {
+                if tab != ActiveTab::Companion {
+                    self.close_assistant_input();
+                    self.mascot_engine.clear_gaze();
+                }
                 self.active_tab = tab;
+                let now = self.current_clock_ms();
+                self.mascot_engine.note_interaction(&mut self.mascot, now);
                 if !self.user_expanded {
                     self.user_expanded = true;
                     self.recompute_target_mode();
@@ -276,22 +187,20 @@ impl OlloAppState {
             AppAction::SetFeatureFlag { flag, enabled } => {
                 if self.config.features.set(flag, enabled) {
                     self.config_dirty = true;
+                    let now = self.current_clock_ms();
                     if !enabled {
                         match flag {
                             FeatureFlagKind::FileShelf => {
                                 self.queue.dismiss("drag:hover");
-                                if self.mascot.activity == MascotActivity::HoldingFile {
-                                    self.mascot.activity = MascotActivity::Idle;
-                                }
+                                self.mascot_engine
+                                    .set_holding_file(&mut self.mascot, false, now);
                             }
                             FeatureFlagKind::Pomodoro => {
                                 self.pomodoro.is_running = false;
                                 self.pomodoro_accum_ms = 0;
                                 self.queue.dismiss("focus:pomodoro");
-                                if self.mascot.activity == MascotActivity::WorkingFocus {
-                                    self.mascot.activity = MascotActivity::Idle;
-                                    self.mascot.mood = MascotMood::Calm;
-                                }
+                                self.mascot_engine
+                                    .set_focus_active(&mut self.mascot, false, now);
                             }
                             _ => {}
                         }
@@ -299,21 +208,29 @@ impl OlloAppState {
                     self.recompute_target_mode();
                 }
             }
+            AppAction::SetMascotTintMode(mode) => {
+                if self.config.mascot_tint_mode != mode {
+                    self.config.mascot_tint_mode = mode;
+                    self.config_dirty = true;
+                }
+            }
             AppAction::SetFullscreenSuppressed(suppressed) => {
                 self.fullscreen_suppressed = suppressed;
                 if suppressed && self.config.auto_shrink_fullscreen {
                     self.user_expanded = false;
+                    self.close_assistant_input();
                 }
                 self.recompute_target_mode();
             }
             AppAction::UpdateMedia { now_ms, media } => {
+                self.observe_clock(now_ms);
                 match media.map(MediaSnapshot::sanitized) {
                     Some(snapshot) => {
-                        if snapshot.is_playing {
-                            self.mascot.activity = MascotActivity::ListeningMusic;
-                        } else if self.mascot.activity == MascotActivity::ListeningMusic {
-                            self.mascot.activity = MascotActivity::Idle;
-                        }
+                        self.mascot_engine.set_music_playing(
+                            &mut self.mascot,
+                            snapshot.is_playing,
+                            now_ms,
+                        );
                         self.queue.upsert(SlotItem {
                             key: "media:active".to_owned(),
                             kind: SlotKind::MediaLive,
@@ -324,9 +241,8 @@ impl OlloAppState {
                     }
                     None => {
                         self.queue.dismiss("media:active");
-                        if self.mascot.activity == MascotActivity::ListeningMusic {
-                            self.mascot.activity = MascotActivity::Idle;
-                        }
+                        self.mascot_engine
+                            .set_music_playing(&mut self.mascot, false, now_ms);
                     }
                 }
                 self.recompute_target_mode();
@@ -393,8 +309,11 @@ impl OlloAppState {
                 cam_active,
                 app_name,
             } => {
-                if mic_active || cam_active {
-                    self.mascot.mood = MascotMood::Alert;
+                self.observe_clock(now_ms);
+                let active = mic_active || cam_active;
+                self.mascot_engine
+                    .set_privacy_alert(&mut self.mascot, active, now_ms);
+                if active {
                     self.queue.upsert(SlotItem {
                         key: "privacy:sensors".to_owned(),
                         kind: SlotKind::PrivacyAlert,
@@ -408,9 +327,6 @@ impl OlloAppState {
                     });
                 } else {
                     self.queue.dismiss("privacy:sensors");
-                    if self.mascot.mood == MascotMood::Alert {
-                        self.mascot.mood = MascotMood::Calm;
-                    }
                 }
                 self.recompute_target_mode();
             }
@@ -419,8 +335,11 @@ impl OlloAppState {
                 file_count,
                 now_ms,
             } => {
-                if active && self.config.features.file_shelf {
-                    self.mascot.activity = MascotActivity::HoldingFile;
+                self.observe_clock(now_ms);
+                let holding = active && self.config.features.file_shelf;
+                self.mascot_engine
+                    .set_holding_file(&mut self.mascot, holding, now_ms);
+                if holding {
                     self.queue.upsert(SlotItem {
                         key: "drag:hover".to_owned(),
                         kind: SlotKind::DragHover,
@@ -430,9 +349,6 @@ impl OlloAppState {
                     });
                 } else {
                     self.queue.dismiss("drag:hover");
-                    if self.mascot.activity == MascotActivity::HoldingFile {
-                        self.mascot.activity = MascotActivity::Idle;
-                    }
                 }
                 self.recompute_target_mode();
             }
@@ -497,39 +413,125 @@ impl OlloAppState {
                 self.clipboard.clear();
             }
             AppAction::TogglePomodoro => {
-                if !self.config.features.pomodoro && !self.pomodoro.is_running {
-                    return;
-                }
-                self.pomodoro.toggle();
-                self.pomodoro_accum_ms = 0;
-                if self.pomodoro.is_running {
-                    self.mascot.mood = MascotMood::Focused;
-                    self.mascot.activity = MascotActivity::WorkingFocus;
-                } else if self.mascot.activity == MascotActivity::WorkingFocus {
-                    self.mascot.activity = MascotActivity::Idle;
-                    self.mascot.mood = MascotMood::Calm;
-                }
-                self.sync_pomodoro_slot(self.elapsed_ms);
-                self.recompute_target_mode();
+                self.toggle_pomodoro_at(self.current_clock_ms());
             }
             AppAction::ResetPomodoro => {
+                let now = self.current_clock_ms();
                 self.pomodoro.reset();
                 self.pomodoro_accum_ms = 0;
                 self.queue.dismiss("focus:pomodoro");
-                if self.mascot.activity == MascotActivity::WorkingFocus {
-                    self.mascot.activity = MascotActivity::Idle;
-                    self.mascot.mood = MascotMood::Calm;
-                }
+                self.mascot_engine
+                    .set_focus_active(&mut self.mascot, false, now);
                 self.recompute_target_mode();
             }
             AppAction::PetMascot => {
-                self.mascot.pet_interaction();
+                let now = self.current_clock_ms();
+                self.mascot_engine
+                    .pet(&mut self.mascot, PetIntensity::Tap, now);
+            }
+            AppAction::PetMascotWithIntensity { intensity, now_ms } => {
+                self.observe_clock(now_ms);
+                self.mascot_engine.pet(&mut self.mascot, intensity, now_ms);
+            }
+            AppAction::SetPointerHover { hovered, now_ms } => {
+                self.observe_clock(now_ms);
+                self.mascot_engine
+                    .set_pointer_hover(&mut self.mascot, hovered, now_ms);
+            }
+            AppAction::SetMascotGaze { x_norm, y_norm } => {
+                self.mascot_engine.set_gaze(x_norm, y_norm);
+            }
+            AppAction::QueryAssistant { prompt, now_ms } => {
+                self.handle_assistant_query(&prompt, now_ms);
+            }
+            AppAction::ToggleAssistantInput(open) => {
+                self.assistant_input_open = open;
+                if open {
+                    self.active_tab = ActiveTab::Companion;
+                    self.user_expanded = true;
+                    let now = self.current_clock_ms();
+                    self.mascot_engine.note_interaction(&mut self.mascot, now);
+                    self.recompute_target_mode();
+                } else {
+                    self.assistant_input_text.clear();
+                }
+            }
+            AppAction::SetAssistantInputText(text) => {
+                self.assistant_input_text = sanitize_assistant_draft(&text);
             }
         }
     }
 
+    fn observe_clock(&mut self, now_ms: u64) {
+        if now_ms > self.last_now_ms {
+            self.last_now_ms = now_ms;
+        }
+    }
+
+    fn current_clock_ms(&self) -> u64 {
+        self.last_now_ms.max(self.elapsed_ms)
+    }
+
+    fn close_assistant_input(&mut self) {
+        self.assistant_input_open = false;
+        self.assistant_input_text.clear();
+    }
+
+    fn toggle_pomodoro_at(&mut self, now_ms: u64) {
+        if !self.config.features.pomodoro && !self.pomodoro.is_running {
+            return;
+        }
+        self.pomodoro.toggle();
+        self.pomodoro_accum_ms = 0;
+        self.mascot_engine
+            .set_focus_active(&mut self.mascot, self.pomodoro.is_running, now_ms);
+        self.sync_pomodoro_slot(now_ms);
+        self.recompute_target_mode();
+    }
+
+    fn handle_assistant_query(&mut self, raw_prompt: &str, now_ms: u64) {
+        self.observe_clock(now_ms);
+        self.close_assistant_input();
+        let prompt = sanitize_assistant_prompt(raw_prompt);
+        let intent = classify_intent(&prompt);
+
+        match intent {
+            AssistantIntent::ToggleFocus => self.toggle_pomodoro_at(now_ms),
+            AssistantIntent::OpenShelf => {
+                self.active_tab = ActiveTab::Shelf;
+                self.user_expanded = true;
+                self.mascot_engine.trigger_curious(&mut self.mascot, now_ms);
+                self.recompute_target_mode();
+            }
+            AssistantIntent::ShowStatus
+            | AssistantIntent::EvaluateMath
+            | AssistantIntent::Fallback => {
+                self.mascot_engine
+                    .trigger_thinking(&mut self.mascot, now_ms);
+            }
+        }
+
+        let ctx = AssistantContext {
+            mood: self.mascot.mood,
+            focus_streak: self.mascot.focus_streak,
+            pomodoro_running: self.pomodoro.is_running,
+            pomodoro_remaining_secs: self.pomodoro.remaining_secs,
+            shelf_count: self.shelf.len(),
+        };
+        let reply = I18nCatalog::shared().map_or_else(
+            || AssistantResponse {
+                summary: "Local assistant ready.".to_owned(),
+                suggested_action: None,
+            },
+            |i18n| build_localized_reply(self.config.locale, i18n, &prompt, intent, ctx),
+        );
+        self.assistant_reply = Some(reply);
+    }
+
     fn handle_tick(&mut self, dt_ms: u32, now_ms: u64) {
         self.elapsed_ms = self.elapsed_ms.saturating_add(u64::from(dt_ms));
+        self.observe_clock(now_ms);
+        let clock_ms = self.current_clock_ms();
         let _ = self.geometry.tick(dt_ms as f32 / 1000.0);
         let mut recompute = self.queue.prune_expired(now_ms);
 
@@ -541,21 +543,22 @@ impl OlloAppState {
                 let completed_focus = self.pomodoro.tick_secs(elapsed_secs);
                 if completed_focus {
                     self.pomodoro_accum_ms = 0;
-                    self.mascot.mood = MascotMood::Proud;
-                    self.mascot.activity = MascotActivity::Idle;
+                    self.mascot_engine
+                        .reward_focus_complete(&mut self.mascot, clock_ms);
                 } else if !self.pomodoro.is_running {
                     self.pomodoro_accum_ms = 0;
-                    if self.mascot.activity == MascotActivity::WorkingFocus {
-                        self.mascot.activity = MascotActivity::Idle;
-                        self.mascot.mood = MascotMood::Calm;
-                    }
+                    self.mascot_engine
+                        .set_focus_active(&mut self.mascot, false, clock_ms);
                 }
-                self.sync_pomodoro_slot(now_ms);
+                self.sync_pomodoro_slot(clock_ms);
                 recompute = true;
             }
         } else {
             self.pomodoro_accum_ms = 0;
         }
+
+        self.mascot_engine
+            .tick(&mut self.mascot, clock_ms, self.geometry.mode);
 
         if recompute {
             self.recompute_target_mode();
@@ -638,8 +641,13 @@ impl OlloAppState {
             .map(|m| m.spectrum_bands.iter().copied().sum::<f32>() / 6.0)
             .unwrap_or(0.0);
 
-        let mascot_adapter = DefaultTamagotchiAdapter;
-        let mascot = mascot_adapter.evaluate_frame(&self.mascot, self.elapsed_ms, audio_energy);
+        let mascot = self.mascot_engine.evaluate_frame(
+            &self.mascot,
+            self.current_clock_ms(),
+            audio_energy,
+            self.geometry.mode,
+            self.config.mascot_tint_mode,
+        );
 
         RenderSnapshot {
             locale: self.config.locale,
@@ -657,6 +665,9 @@ impl OlloAppState {
             media,
             call,
             mascot,
+            assistant_reply: self.assistant_reply.clone(),
+            assistant_input_open: self.assistant_input_open,
+            assistant_input_text: self.assistant_input_text.clone(),
             pomodoro: self.pomodoro.clone(),
             shelf_count: self.shelf.len(),
             shelf_items: self.shelf.entries().to_vec(),

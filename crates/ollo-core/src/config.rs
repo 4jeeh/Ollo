@@ -124,6 +124,15 @@ impl Default for FeatureFlags {
     }
 }
 
+/// Color tinting mode for the procedural `O ll o` mascot face.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MascotTintMode {
+    #[default]
+    OrganicMood,
+    Monochrome,
+}
+
 /// Top-level user configuration shared across all 4 platforms.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -132,6 +141,7 @@ pub struct OlloConfig {
     pub placement: ShellPlacement,
     pub auto_shrink_fullscreen: bool,
     pub lyrics_latency_comp_ms: i32,
+    pub mascot_tint_mode: MascotTintMode,
     pub features: FeatureFlags,
 }
 
@@ -142,6 +152,7 @@ impl Default for OlloConfig {
             placement: ShellPlacement::NotchAttached,
             auto_shrink_fullscreen: true,
             lyrics_latency_comp_ms: 250,
+            mascot_tint_mode: MascotTintMode::OrganicMood,
             features: FeatureFlags::default(),
         }
     }
@@ -175,6 +186,7 @@ mod tests {
 
         let partial = OlloConfig::from_json("{}").expect("empty json uses defaults");
         assert_eq!(partial.locale, LocaleId::EnUs);
+        assert_eq!(partial.mascot_tint_mode, MascotTintMode::OrganicMood);
         assert!(partial.features.mascot_companion);
     }
 }

@@ -12,6 +12,35 @@
     "max_speech_chars": 96,
     "telemetry_max_level": 100
   },
+  "geometry": {
+    "rx_left": 0.455,
+    "ry_left": 0.455,
+    "rx_right": 0.225,
+    "ry_right": 0.225,
+    "stroke_left": 0.175,
+    "stroke_bar": 0.162,
+    "stroke_right": 0.142,
+    "bar_h1": 0.780,
+    "bar_h2": 0.620,
+    "gap_left": 0.195,
+    "bar_gap": 0.155,
+    "gap_right": 0.195,
+    "small_y_align": 0.105,
+    "bar_y_align": 0.040
+  },
+  "timing": {
+    "playful_ttl_ms": 4000,
+    "playful_focused_ttl_ms": 2000,
+    "proud_ttl_ms": 12000,
+    "curious_ttl_ms": 4000,
+    "greeting_ttl_ms": 1500,
+    "thinking_ttl_ms": 400,
+    "sleepy_idle_ms": 900000,
+    "blink_duration_ms": 210,
+    "calm_blink_interval_ms": 4200,
+    "pet_combo_window_ms": 1500,
+    "pet_burst_ms": 420
+  },
   "moods": [
     {
       "id": "calm",
@@ -19,7 +48,7 @@
       "arousal": 0.2,
       "blink_interval_ms": 4200,
       "bounce_amp_dp": 1.5,
-      "tint_token": "mascot_aura"
+      "tint_token": "mascot_tint_calm"
     },
     {
       "id": "curious",
@@ -27,7 +56,7 @@
       "arousal": 0.55,
       "blink_interval_ms": 3000,
       "bounce_amp_dp": 2.5,
-      "tint_token": "accent_sky"
+      "tint_token": "mascot_tint_curious"
     },
     {
       "id": "focused",
@@ -35,7 +64,7 @@
       "arousal": 0.4,
       "blink_interval_ms": 5400,
       "bounce_amp_dp": 0.8,
-      "tint_token": "accent_emerald"
+      "tint_token": "mascot_tint_focused"
     },
     {
       "id": "sleepy",
@@ -43,7 +72,7 @@
       "arousal": 0.08,
       "blink_interval_ms": 6800,
       "bounce_amp_dp": 0.4,
-      "tint_token": "text_secondary"
+      "tint_token": "mascot_tint_sleepy"
     },
     {
       "id": "playful",
@@ -51,7 +80,7 @@
       "arousal": 0.8,
       "blink_interval_ms": 2400,
       "bounce_amp_dp": 4.0,
-      "tint_token": "accent_emerald"
+      "tint_token": "mascot_tint_playful"
     },
     {
       "id": "alert",
@@ -59,7 +88,7 @@
       "arousal": 0.9,
       "blink_interval_ms": 1800,
       "bounce_amp_dp": 3.0,
-      "tint_token": "accent_amber"
+      "tint_token": "mascot_tint_alert"
     },
     {
       "id": "proud",
@@ -67,7 +96,7 @@
       "arousal": 0.65,
       "blink_interval_ms": 2800,
       "bounce_amp_dp": 3.5,
-      "tint_token": "accent_emerald"
+      "tint_token": "mascot_tint_proud"
     }
   ],
   "activities": [

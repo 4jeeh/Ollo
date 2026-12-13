@@ -2090,6 +2090,44 @@ public object FfiConverterTypeOlloCoreHandle: FfiConverter<OlloCoreHandle, Long>
 
 
 
+data class FfiAssistantReply (
+    var `summary`: kotlin.String
+    , 
+    var `suggestedAction`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAssistantReply: FfiConverterRustBuffer<FfiAssistantReply> {
+    override fun read(buf: ByteBuffer): FfiAssistantReply {
+        return FfiAssistantReply(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiAssistantReply) = (
+            FfiConverterString.allocationSize(value.`summary`) +
+            FfiConverterOptionalString.allocationSize(value.`suggestedAction`)
+    )
+
+    override fun write(value: FfiAssistantReply, buf: ByteBuffer) {
+            FfiConverterString.write(value.`summary`, buf)
+            FfiConverterOptionalString.write(value.`suggestedAction`, buf)
+    }
+}
+
+
+
 data class FfiCallState (
     var `caller`: kotlin.String
     , 
@@ -2188,6 +2226,8 @@ data class FfiConfigState (
     , 
     var `autoShrinkFullscreen`: kotlin.Boolean
     , 
+    var `mascotTintMode`: FfiMascotTintMode
+    , 
     var `mediaLyrics`: kotlin.Boolean
     , 
     var `audioVisualizer`: kotlin.Boolean
@@ -2222,6 +2262,7 @@ public object FfiConverterTypeFfiConfigState: FfiConverterRustBuffer<FfiConfigSt
             FfiConverterTypeFfiLocale.read(buf),
             FfiConverterTypeFfiPlacement.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterTypeFfiMascotTintMode.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -2237,6 +2278,7 @@ public object FfiConverterTypeFfiConfigState: FfiConverterRustBuffer<FfiConfigSt
             FfiConverterTypeFfiLocale.allocationSize(value.`locale`) +
             FfiConverterTypeFfiPlacement.allocationSize(value.`placement`) +
             FfiConverterBoolean.allocationSize(value.`autoShrinkFullscreen`) +
+            FfiConverterTypeFfiMascotTintMode.allocationSize(value.`mascotTintMode`) +
             FfiConverterBoolean.allocationSize(value.`mediaLyrics`) +
             FfiConverterBoolean.allocationSize(value.`audioVisualizer`) +
             FfiConverterBoolean.allocationSize(value.`transientHuds`) +
@@ -2251,6 +2293,7 @@ public object FfiConverterTypeFfiConfigState: FfiConverterRustBuffer<FfiConfigSt
             FfiConverterTypeFfiLocale.write(value.`locale`, buf)
             FfiConverterTypeFfiPlacement.write(value.`placement`, buf)
             FfiConverterBoolean.write(value.`autoShrinkFullscreen`, buf)
+            FfiConverterTypeFfiMascotTintMode.write(value.`mascotTintMode`, buf)
             FfiConverterBoolean.write(value.`mediaLyrics`, buf)
             FfiConverterBoolean.write(value.`audioVisualizer`, buf)
             FfiConverterBoolean.write(value.`transientHuds`, buf)
@@ -2358,6 +2401,16 @@ data class FfiMascotIntent (
     , 
     var `scalePulse`: kotlin.Float
     , 
+    var `blinkProgress`: kotlin.Float
+    , 
+    var `petBoost`: kotlin.Float
+    , 
+    var `nextWakeMs`: kotlin.ULong?
+    , 
+    var `moodTintMonochrome`: kotlin.Boolean
+    , 
+    var `focusStreak`: kotlin.UInt
+    , 
     var `speechText`: kotlin.String?
     
 ){
@@ -2381,6 +2434,11 @@ public object FfiConverterTypeFfiMascotIntent: FfiConverterRustBuffer<FfiMascotI
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterOptionalString.read(buf),
         )
     }
@@ -2392,6 +2450,11 @@ public object FfiConverterTypeFfiMascotIntent: FfiConverterRustBuffer<FfiMascotI
             FfiConverterFloat.allocationSize(value.`gazeYNorm`) +
             FfiConverterFloat.allocationSize(value.`bounceDp`) +
             FfiConverterFloat.allocationSize(value.`scalePulse`) +
+            FfiConverterFloat.allocationSize(value.`blinkProgress`) +
+            FfiConverterFloat.allocationSize(value.`petBoost`) +
+            FfiConverterOptionalULong.allocationSize(value.`nextWakeMs`) +
+            FfiConverterBoolean.allocationSize(value.`moodTintMonochrome`) +
+            FfiConverterUInt.allocationSize(value.`focusStreak`) +
             FfiConverterOptionalString.allocationSize(value.`speechText`)
     )
 
@@ -2402,6 +2465,11 @@ public object FfiConverterTypeFfiMascotIntent: FfiConverterRustBuffer<FfiMascotI
             FfiConverterFloat.write(value.`gazeYNorm`, buf)
             FfiConverterFloat.write(value.`bounceDp`, buf)
             FfiConverterFloat.write(value.`scalePulse`, buf)
+            FfiConverterFloat.write(value.`blinkProgress`, buf)
+            FfiConverterFloat.write(value.`petBoost`, buf)
+            FfiConverterOptionalULong.write(value.`nextWakeMs`, buf)
+            FfiConverterBoolean.write(value.`moodTintMonochrome`, buf)
+            FfiConverterUInt.write(value.`focusStreak`, buf)
             FfiConverterOptionalString.write(value.`speechText`, buf)
     }
 }
@@ -2648,6 +2716,12 @@ data class FfiSnapshot (
     , 
     var `mascot`: FfiMascotIntent
     , 
+    var `assistantReply`: FfiAssistantReply?
+    , 
+    var `assistantInputOpen`: kotlin.Boolean
+    , 
+    var `assistantInputText`: kotlin.String
+    , 
     var `pomodoroRemainingSecs`: kotlin.UInt
     , 
     var `pomodoroRunning`: kotlin.Boolean
@@ -2695,6 +2769,9 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterOptionalTypeFfiMediaState.read(buf),
             FfiConverterOptionalTypeFfiCallState.read(buf),
             FfiConverterTypeFfiMascotIntent.read(buf),
+            FfiConverterOptionalTypeFfiAssistantReply.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
@@ -2725,6 +2802,9 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterOptionalTypeFfiMediaState.allocationSize(value.`media`) +
             FfiConverterOptionalTypeFfiCallState.allocationSize(value.`call`) +
             FfiConverterTypeFfiMascotIntent.allocationSize(value.`mascot`) +
+            FfiConverterOptionalTypeFfiAssistantReply.allocationSize(value.`assistantReply`) +
+            FfiConverterBoolean.allocationSize(value.`assistantInputOpen`) +
+            FfiConverterString.allocationSize(value.`assistantInputText`) +
             FfiConverterUInt.allocationSize(value.`pomodoroRemainingSecs`) +
             FfiConverterBoolean.allocationSize(value.`pomodoroRunning`) +
             FfiConverterUInt.allocationSize(value.`shelfCount`) +
@@ -2754,6 +2834,9 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterOptionalTypeFfiMediaState.write(value.`media`, buf)
             FfiConverterOptionalTypeFfiCallState.write(value.`call`, buf)
             FfiConverterTypeFfiMascotIntent.write(value.`mascot`, buf)
+            FfiConverterOptionalTypeFfiAssistantReply.write(value.`assistantReply`, buf)
+            FfiConverterBoolean.write(value.`assistantInputOpen`, buf)
+            FfiConverterString.write(value.`assistantInputText`, buf)
             FfiConverterUInt.write(value.`pomodoroRemainingSecs`, buf)
             FfiConverterBoolean.write(value.`pomodoroRunning`, buf)
             FfiConverterUInt.write(value.`shelfCount`, buf)
@@ -2832,6 +2915,15 @@ sealed class FfiAction {
     data class SetFeatureFlag(
         val `flag`: uniffi.ollo_ffi.FfiFeatureFlag, 
         val `enabled`: kotlin.Boolean) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetMascotTintMode(
+        val `mode`: uniffi.ollo_ffi.FfiMascotTintMode) : FfiAction()
         
     {
         
@@ -2987,6 +3079,64 @@ sealed class FfiAction {
     object PetMascot : FfiAction()
     
     
+    data class PetMascotWithIntensity(
+        val `intensity`: uniffi.ollo_ffi.FfiPetIntensity, 
+        val `nowMs`: kotlin.ULong) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetPointerHover(
+        val `hovered`: kotlin.Boolean, 
+        val `nowMs`: kotlin.ULong) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetMascotGaze(
+        val `xNorm`: kotlin.Float, 
+        val `yNorm`: kotlin.Float) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class QueryAssistant(
+        val `prompt`: kotlin.String, 
+        val `nowMs`: kotlin.ULong) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class ToggleAssistantInput(
+        val `open`: kotlin.Boolean) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetAssistantInputText(
+        val `text`: kotlin.String) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
 
     
 
@@ -3028,64 +3178,89 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterTypeFfiFeatureFlag.read(buf),
                 FfiConverterBoolean.read(buf),
                 )
-            9 -> FfiAction.SetFullscreenSuppressed(
+            9 -> FfiAction.SetMascotTintMode(
+                FfiConverterTypeFfiMascotTintMode.read(buf),
+                )
+            10 -> FfiAction.SetFullscreenSuppressed(
                 FfiConverterBoolean.read(buf),
                 )
-            10 -> FfiAction.UpdateMedia(
+            11 -> FfiAction.UpdateMedia(
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalTypeFfiMediaInput.read(buf),
                 )
-            11 -> FfiAction.RequestMediaCommand(
+            12 -> FfiAction.RequestMediaCommand(
                 FfiConverterTypeFfiMediaCommand.read(buf),
                 )
-            12 -> FfiAction.UpdateCall(
+            13 -> FfiAction.UpdateCall(
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalTypeFfiCallState.read(buf),
                 )
-            13 -> FfiAction.ToggleCallMute
-            14 -> FfiAction.TriggerHud(
+            14 -> FfiAction.ToggleCallMute
+            15 -> FfiAction.TriggerHud(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUByte.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            15 -> FfiAction.UpdatePrivacy(
+            16 -> FfiAction.UpdatePrivacy(
                 FfiConverterULong.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            16 -> FfiAction.SetDragHover(
+            17 -> FfiAction.SetDragHover(
                 FfiConverterBoolean.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            17 -> FfiAction.StageShelfItem(
+            18 -> FfiAction.StageShelfItem(
                 FfiConverterTypeFfiShelfEntry.read(buf),
                 )
-            18 -> FfiAction.RemoveShelfItem(
+            19 -> FfiAction.RemoveShelfItem(
                 FfiConverterString.read(buf),
                 )
-            19 -> FfiAction.ClearShelf
-            20 -> FfiAction.RequestShelfExport(
+            20 -> FfiAction.ClearShelf
+            21 -> FfiAction.RequestShelfExport(
                 FfiConverterString.read(buf),
                 )
-            21 -> FfiAction.UpdateNotes(
+            22 -> FfiAction.UpdateNotes(
                 FfiConverterString.read(buf),
                 )
-            22 -> FfiAction.PushClipboardEntry(
+            23 -> FfiAction.PushClipboardEntry(
                 FfiConverterString.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            23 -> FfiAction.CopyClipboardEntry(
+            24 -> FfiAction.CopyClipboardEntry(
                 FfiConverterULong.read(buf),
                 )
-            24 -> FfiAction.ClearClipboard
-            25 -> FfiAction.TogglePomodoro
-            26 -> FfiAction.ResetPomodoro
-            27 -> FfiAction.PetMascot
+            25 -> FfiAction.ClearClipboard
+            26 -> FfiAction.TogglePomodoro
+            27 -> FfiAction.ResetPomodoro
+            28 -> FfiAction.PetMascot
+            29 -> FfiAction.PetMascotWithIntensity(
+                FfiConverterTypeFfiPetIntensity.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            30 -> FfiAction.SetPointerHover(
+                FfiConverterBoolean.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            31 -> FfiAction.SetMascotGaze(
+                FfiConverterFloat.read(buf),
+                FfiConverterFloat.read(buf),
+                )
+            32 -> FfiAction.QueryAssistant(
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            33 -> FfiAction.ToggleAssistantInput(
+                FfiConverterBoolean.read(buf),
+                )
+            34 -> FfiAction.SetAssistantInputText(
+                FfiConverterString.read(buf),
+                )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -3147,6 +3322,13 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 4UL
                 + FfiConverterTypeFfiFeatureFlag.allocationSize(value.`flag`)
                 + FfiConverterBoolean.allocationSize(value.`enabled`)
+            )
+        }
+        is FfiAction.SetMascotTintMode -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiMascotTintMode.allocationSize(value.`mode`)
             )
         }
         is FfiAction.SetFullscreenSuppressed -> {
@@ -3289,6 +3471,52 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 4UL
             )
         }
+        is FfiAction.PetMascotWithIntensity -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiPetIntensity.allocationSize(value.`intensity`)
+                + FfiConverterULong.allocationSize(value.`nowMs`)
+            )
+        }
+        is FfiAction.SetPointerHover -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`hovered`)
+                + FfiConverterULong.allocationSize(value.`nowMs`)
+            )
+        }
+        is FfiAction.SetMascotGaze -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterFloat.allocationSize(value.`xNorm`)
+                + FfiConverterFloat.allocationSize(value.`yNorm`)
+            )
+        }
+        is FfiAction.QueryAssistant -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`prompt`)
+                + FfiConverterULong.allocationSize(value.`nowMs`)
+            )
+        }
+        is FfiAction.ToggleAssistantInput -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`open`)
+            )
+        }
+        is FfiAction.SetAssistantInputText -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
     }
 
     override fun write(value: FfiAction, buf: ByteBuffer) {
@@ -3335,34 +3563,39 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterBoolean.write(value.`enabled`, buf)
                 Unit
             }
-            is FfiAction.SetFullscreenSuppressed -> {
+            is FfiAction.SetMascotTintMode -> {
                 buf.putInt(9)
+                FfiConverterTypeFfiMascotTintMode.write(value.`mode`, buf)
+                Unit
+            }
+            is FfiAction.SetFullscreenSuppressed -> {
+                buf.putInt(10)
                 FfiConverterBoolean.write(value.`suppressed`, buf)
                 Unit
             }
             is FfiAction.UpdateMedia -> {
-                buf.putInt(10)
+                buf.putInt(11)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterOptionalTypeFfiMediaInput.write(value.`media`, buf)
                 Unit
             }
             is FfiAction.RequestMediaCommand -> {
-                buf.putInt(11)
+                buf.putInt(12)
                 FfiConverterTypeFfiMediaCommand.write(value.`command`, buf)
                 Unit
             }
             is FfiAction.UpdateCall -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterOptionalTypeFfiCallState.write(value.`call`, buf)
                 Unit
             }
             is FfiAction.ToggleCallMute -> {
-                buf.putInt(13)
+                buf.putInt(14)
                 Unit
             }
             is FfiAction.TriggerHud -> {
-                buf.putInt(14)
+                buf.putInt(15)
                 FfiConverterString.write(value.`key`, buf)
                 FfiConverterString.write(value.`metric`, buf)
                 FfiConverterUByte.write(value.`percent`, buf)
@@ -3371,7 +3604,7 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.UpdatePrivacy -> {
-                buf.putInt(15)
+                buf.putInt(16)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterBoolean.write(value.`micActive`, buf)
                 FfiConverterBoolean.write(value.`camActive`, buf)
@@ -3379,62 +3612,96 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.SetDragHover -> {
-                buf.putInt(16)
+                buf.putInt(17)
                 FfiConverterBoolean.write(value.`active`, buf)
                 FfiConverterUInt.write(value.`fileCount`, buf)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 Unit
             }
             is FfiAction.StageShelfItem -> {
-                buf.putInt(17)
+                buf.putInt(18)
                 FfiConverterTypeFfiShelfEntry.write(value.`entry`, buf)
                 Unit
             }
             is FfiAction.RemoveShelfItem -> {
-                buf.putInt(18)
+                buf.putInt(19)
                 FfiConverterString.write(value.`id`, buf)
                 Unit
             }
             is FfiAction.ClearShelf -> {
-                buf.putInt(19)
+                buf.putInt(20)
                 Unit
             }
             is FfiAction.RequestShelfExport -> {
-                buf.putInt(20)
+                buf.putInt(21)
                 FfiConverterString.write(value.`id`, buf)
                 Unit
             }
             is FfiAction.UpdateNotes -> {
-                buf.putInt(21)
+                buf.putInt(22)
                 FfiConverterString.write(value.`text`, buf)
                 Unit
             }
             is FfiAction.PushClipboardEntry -> {
-                buf.putInt(22)
+                buf.putInt(23)
                 FfiConverterString.write(value.`text`, buf)
                 FfiConverterBoolean.write(value.`sensitive`, buf)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 Unit
             }
             is FfiAction.CopyClipboardEntry -> {
-                buf.putInt(23)
+                buf.putInt(24)
                 FfiConverterULong.write(value.`id`, buf)
                 Unit
             }
             is FfiAction.ClearClipboard -> {
-                buf.putInt(24)
-                Unit
-            }
-            is FfiAction.TogglePomodoro -> {
                 buf.putInt(25)
                 Unit
             }
-            is FfiAction.ResetPomodoro -> {
+            is FfiAction.TogglePomodoro -> {
                 buf.putInt(26)
                 Unit
             }
-            is FfiAction.PetMascot -> {
+            is FfiAction.ResetPomodoro -> {
                 buf.putInt(27)
+                Unit
+            }
+            is FfiAction.PetMascot -> {
+                buf.putInt(28)
+                Unit
+            }
+            is FfiAction.PetMascotWithIntensity -> {
+                buf.putInt(29)
+                FfiConverterTypeFfiPetIntensity.write(value.`intensity`, buf)
+                FfiConverterULong.write(value.`nowMs`, buf)
+                Unit
+            }
+            is FfiAction.SetPointerHover -> {
+                buf.putInt(30)
+                FfiConverterBoolean.write(value.`hovered`, buf)
+                FfiConverterULong.write(value.`nowMs`, buf)
+                Unit
+            }
+            is FfiAction.SetMascotGaze -> {
+                buf.putInt(31)
+                FfiConverterFloat.write(value.`xNorm`, buf)
+                FfiConverterFloat.write(value.`yNorm`, buf)
+                Unit
+            }
+            is FfiAction.QueryAssistant -> {
+                buf.putInt(32)
+                FfiConverterString.write(value.`prompt`, buf)
+                FfiConverterULong.write(value.`nowMs`, buf)
+                Unit
+            }
+            is FfiAction.ToggleAssistantInput -> {
+                buf.putInt(33)
+                FfiConverterBoolean.write(value.`open`, buf)
+                Unit
+            }
+            is FfiAction.SetAssistantInputText -> {
+                buf.putInt(34)
+                FfiConverterString.write(value.`text`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -3717,6 +3984,40 @@ public object FfiConverterTypeFfiMascotMood: FfiConverterRustBuffer<FfiMascotMoo
 
 
 
+enum class FfiMascotTintMode {
+    
+    ORGANIC_MOOD,
+    MONOCHROME;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMascotTintMode: FfiConverterRustBuffer<FfiMascotTintMode> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiMascotTintMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiMascotTintMode) = 4UL
+
+    override fun write(value: FfiMascotTintMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiMediaCommand {
     
     PLAY_PAUSE,
@@ -3743,6 +4044,40 @@ public object FfiConverterTypeFfiMediaCommand: FfiConverterRustBuffer<FfiMediaCo
     override fun allocationSize(value: FfiMediaCommand) = 4UL
 
     override fun write(value: FfiMediaCommand, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiPetIntensity {
+    
+    TAP,
+    RUB;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPetIntensity: FfiConverterRustBuffer<FfiPetIntensity> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiPetIntensity.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiPetIntensity) = 4UL
+
+    override fun write(value: FfiPetIntensity, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -3986,6 +4321,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiAssistantReply: FfiConverterRustBuffer<FfiAssistantReply?> {
+    override fun read(buf: ByteBuffer): FfiAssistantReply? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiAssistantReply.read(buf)
+    }
+
+    override fun allocationSize(value: FfiAssistantReply?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiAssistantReply.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiAssistantReply?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiAssistantReply.write(value, buf)
         }
     }
 }

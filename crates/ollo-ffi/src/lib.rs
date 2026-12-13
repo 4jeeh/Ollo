@@ -107,7 +107,20 @@ impl OlloCoreHandle {
                 _ => (false, false),
             };
         let active_summary = core.format_slot_summary(snap.active_slot.as_ref());
-        let speech_text = snap.mascot.speech_key.as_deref().map(|key| core.t(key));
+        let speech_text = snap.mascot.speech_key.as_deref().map(|key| {
+            if key == "ollo-mascot-music" {
+                let title = snap
+                    .media
+                    .as_ref()
+                    .map(|m| m.title.as_str())
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or("Ollo");
+                core.i18n
+                    .text_with_args(snap.locale, key, &[("title", title)])
+            } else {
+                core.t(key)
+            }
+        });
 
         FfiSnapshot {
             locale: snap.locale.into(),
@@ -136,8 +149,16 @@ impl OlloCoreHandle {
                 gaze_y_norm: snap.mascot.gaze_y_norm,
                 bounce_dp: snap.mascot.bounce_dp,
                 scale_pulse: snap.mascot.scale_pulse,
+                blink_progress: snap.mascot.blink_progress,
+                pet_boost: snap.mascot.pet_boost,
+                next_wake_ms: snap.mascot.next_wake_ms,
+                mood_tint_monochrome: snap.mascot.mood_tint_monochrome,
+                focus_streak: snap.mascot.focus_streak,
                 speech_text,
             },
+            assistant_reply: snap.assistant_reply.map(Into::into),
+            assistant_input_open: snap.assistant_input_open,
+            assistant_input_text: snap.assistant_input_text,
             pomodoro_remaining_secs: snap.pomodoro.remaining_secs,
             pomodoro_running: snap.pomodoro.is_running,
             shelf_count: u32::try_from(snap.shelf_count).unwrap_or(u32::MAX),

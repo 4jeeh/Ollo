@@ -102,6 +102,12 @@ def render_rust(design: dict[str, Any], mascot: dict[str, Any]) -> str:
             lines.append(f"    pub const {to_upper_snake(key)}: u32 = {val};")
         else:
             lines.append(f"    pub const {to_upper_snake(key)}: f32 = {float(val):.2f};")
+    lines.extend(["}", "", "pub mod mascot_geometry {"])
+    for key, val in mascot["geometry"].items():
+        lines.append(f"    pub const {to_upper_snake(key)}: f32 = {float(val):.3f};")
+    lines.extend(["}", "", "pub mod mascot_timing {"])
+    for key, val in mascot["timing"].items():
+        lines.append(f"    pub const {to_upper_snake(key)}: u64 = {int(val)};")
     lines.extend(["}", ""])
     return "\n".join(lines)
 
@@ -145,6 +151,12 @@ def render_swift(design: dict[str, Any], mascot: dict[str, Any]) -> str:
             lines.append(f"        public static let {to_camel_case(key)}: Int = {val}")
         else:
             lines.append(f"        public static let {to_camel_case(key)}: Double = {float(val):.2f}")
+    lines.extend(["    }", "", "    public enum MascotGeometry {"])
+    for key, val in mascot["geometry"].items():
+        lines.append(f"        public static let {to_camel_case(key)}: Double = {float(val):.3f}")
+    lines.extend(["    }", "", "    public enum MascotTiming {"])
+    for key, val in mascot["timing"].items():
+        lines.append(f"        public static let {to_camel_case(key)}: UInt64 = {int(val)}")
     lines.extend(["    }", "}", ""])
     return "\n".join(lines)
 
@@ -183,6 +195,12 @@ def render_kotlin(design: dict[str, Any], mascot: dict[str, Any]) -> str:
             lines.append(f"        const val {to_upper_snake(key)}: Int = {val}")
         else:
             lines.append(f"        const val {to_upper_snake(key)}: Float = {float(val):.2f}f")
+    lines.extend(["    }", "", "    object MascotGeometry {"])
+    for key, val in mascot["geometry"].items():
+        lines.append(f"        const val {to_upper_snake(key)}: Float = {float(val):.3f}f")
+    lines.extend(["    }", "", "    object MascotTiming {"])
+    for key, val in mascot["timing"].items():
+        lines.append(f"        const val {to_upper_snake(key)}: Long = {int(val)}L")
     lines.extend(["    }", "}", ""])
     return "\n".join(lines)
 

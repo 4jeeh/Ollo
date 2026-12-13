@@ -20,4 +20,4 @@ Agent akan otomatis memuat skill [apply-plan](../.agents/skills/apply-plan/SKILL
 | [phase-1.md](phase-1.md) | Selesai (CI Hijau) | Core shell 4 mode (`Collapsed`–`Expanded`), renderer HUD/tab, & system watchers Windows/Android |
 | [phase-2.md](phase-2.md) | Selesai (CI Hijau) | Media controls (SMTC / MediaSession), LRCLIB live lyrics, 6-band loopback visualizer, & Call/Meeting mode |
 | [phase-3.md](phase-3.md) | Selesai (CI Hijau) | File Shelf (OLE drag-in/out & Android Share Sheet), Pomodoro 1s + Notes + Clipboard, & Settings interaktif (Destroy-on-Close) |
-| [phase-4.md](phase-4.md) | Verifikasi Akhir (`v0.1.0`) | Maskot prosedural `O ll o` (Variasi B), tab Companion & `LocalAssistantEngine`, full AccessKit/TalkBack pass, audit CWE, & rilis `v0.1.0` |
+| [phase-4.md](phase-4.md) | Selesai (CI Hijau) | Maskot prosedural `O ll o` (Variasi B), tab Companion & `LocalAssistantEngine`, full AccessKit/TalkBack pass, audit CWE, & rilis `v0.1.0` |

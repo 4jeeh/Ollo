@@ -1,6 +1,6 @@
 # Plan: Phase 4 Mascot, Local Assistant, Accessibility & v0.1 Release
 
-- **Status:** `Ready`
+- **Status:** `Done (CI Green — run 49087324942)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase4-coord`, lalu menjalankan Track A dan Track B secara paralel lewat `orca orchestration worker-start`, diikuti Step 3 audit keamanan & rilis)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase4-coord`
@@ -266,5 +266,5 @@ Kondisi codebase setelah Phase 3 (`CI Green`):
 - [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
 - [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
 - [x] Laporan `docs/security-audit-v0.1.md` terisi penuh untuk 7 poin CWE dan lolos sign-off
-- [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest` + `android-check`)
+- [x] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest` + `android-check`, run `49087324942`)
 - [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main` dan pembuatan tag `v0.1.0`

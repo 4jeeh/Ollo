@@ -1,6 +1,8 @@
 package dev.ollo.app
 
 import dev.ollo.app.bridge.FallbackOlloCoreBridge
+import dev.ollo.app.bridge.NativeOlloCoreBridge
+import dev.ollo.app.bridge.OlloCoreBridge
 import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.bridge.createOlloCoreBridge
 import dev.ollo.app.bridge.defaultFfiConfigState
@@ -29,40 +31,71 @@ import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 import uniffi.ollo_ffi.FfiSnapshot
 
+internal fun withNativeCore(locale: String = "en-US", test: (OlloCoreBridge) -> Unit) {
+    createOlloCoreBridge(locale).use { bridge ->
+        assertTrue("Build host ollo_ffi with cargo build -p ollo-ffi", bridge is NativeOlloCoreBridge)
+        test(bridge)
+    }
+}
+
 class OlloCoreBridgeTest {
+    private fun OlloCoreBridge.settle(startMs: Long): OlloIslandUiState {
+        var frame = currentState()
+        repeat(100) { step ->
+            if (!frame.isAnimating) return frame
+            frame = tick(16u, startMs + (step + 1) * 16L)
+        }
+        error("Geometry did not settle within 1600 ms")
+    }
+
     @Test
-    fun hostFallsBackAndTogglesBetweenTokenSizes() {
-        createOlloCoreBridge().use { bridge ->
-            assertTrue(bridge is FallbackOlloCoreBridge)
+    fun fallbackStaysIdleAndNeverWritesStorageOrCapturesClips() {
+        FallbackOlloCoreBridge("id-ID", "saved").use { bridge ->
+            val idle = bridge.currentState()
+            assertEquals("id-ID", idle.localeTag)
+            assertEquals("saved", idle.notesText)
+            assertNull(idle.nextTickAtMs)
+            assertEquals(idle, bridge.togglePomodoro())
+            assertEquals(idle, bridge.pushClipboardEntry("secret", false, 1))
+            assertEquals(idle, bridge.updateNotes("replacement"))
+            assertFalse(bridge.takeNotesDirty())
+            assertFalse(bridge.takeConfigDirty())
+        }
+    }
+
+    @Test
+    fun nativeCoreTogglesBetweenTokenSizes() {
+        withNativeCore { bridge ->
             assertFalse(bridge.currentState().isExpanded)
 
-            val expanded = bridge.toggleExpanded()
-            assertTrue(expanded.isExpanded)
+            assertTrue(bridge.toggleExpanded().isExpanded)
+            val expanded = bridge.settle(0)
             assertEquals(Geometry.EXPANDED_WIDTH_DP, expanded.widthDp, 0f)
             assertEquals(Geometry.EXPANDED_HEIGHT_DP, expanded.heightDp, 0f)
 
-            val collapsed = bridge.toggleExpanded()
-            assertFalse(collapsed.isExpanded)
+            assertFalse(bridge.toggleExpanded().isExpanded)
+            val collapsed = bridge.settle(1600)
             assertEquals(Geometry.COLLAPSED_WIDTH_DP, collapsed.widthDp, 0f)
             assertEquals(Geometry.COLLAPSED_HEIGHT_DP, collapsed.heightDp, 0f)
         }
     }
 
     @Test
-    fun fallbackClampsHudAndChangesLocale() {
-        createOlloCoreBridge().use { bridge ->
+    fun nativeCoreClampsHudAndChangesLocale() {
+        withNativeCore { bridge ->
             val hud = bridge.triggerVolumeHud(120, nowMs = 10)
             assertEquals("Volume 100%", hud.summaryText)
             assertEquals(100u.toUByte(), hud.hudPercent)
-            assertEquals(Geometry.PEEK_WIDTH_DP, hud.widthDp, 0f)
-            assertEquals(Geometry.PEEK_HEIGHT_DP, hud.heightDp, 0f)
+            val peek = bridge.settle(10)
+            assertEquals(Geometry.PEEK_WIDTH_DP, peek.widthDp, 0f)
+            assertEquals(Geometry.PEEK_HEIGHT_DP, peek.heightDp, 0f)
             assertEquals("Siap", bridge.setLocale("id-ID").let { bridge.localize("ollo-status-idle") })
         }
     }
 
     @Test
     fun batteryHudExpiresAtItsDeadlineAndPrivacyRemainsUntilCleared() {
-        FallbackOlloCoreBridge("id-ID").use { bridge ->
+        withNativeCore("id-ID") { bridge ->
             val battery = bridge.triggerBatteryHud(15, nowMs = 200)
             assertEquals("Baterai 15%", battery.summaryText)
             assertEquals("hud:battery", battery.activeSlotKey)
@@ -79,8 +112,8 @@ class OlloCoreBridgeTest {
     }
 
     @Test
-    fun fallbackActionsSelectTabsAndUpdateFocusShelfClipboardAndSettings() {
-        FallbackOlloCoreBridge("id-ID").use { bridge ->
+    fun nativeActionsSelectTabsAndUpdateFocusShelfClipboardAndSettings() {
+        withNativeCore("id-ID") { bridge ->
             val focus = bridge.selectTab(FfiActiveTab.FOCUS)
             assertTrue(focus.isExpanded)
             assertEquals(FfiActiveTab.FOCUS, focus.activeTab)
@@ -97,7 +130,7 @@ class OlloCoreBridgeTest {
             bridge.removeShelfItem("s1")
             assertEquals(listOf(item), bridge.takeRemovedShelfItems())
 
-            val clip = bridge.pushClipboardEntry("482910", sensitive = false, nowMs = 100L)
+            val clip = bridge.pushClipboardEntry("482910", sensitive = false, nowMs = 1100L)
             assertTrue(clip.clipboard.first().redacted)
             assertEquals("", clip.clipboard.first().preview)
 
@@ -109,13 +142,13 @@ class OlloCoreBridgeTest {
             assertEquals(FfiMascotTintMode.MONOCHROME, mono.config.mascotTintMode)
             assertTrue(mono.mascot.moodTintMonochrome)
             assertTrue(bridge.takeConfigDirty())
-            assertTrue(bridge.exportConfigJson().contains("\"mascot_tint_mode\":\"monochrome\""))
+            assertTrue(bridge.exportConfigJson().contains("\"monochrome\""))
 
-            val rubbed = bridge.petMascotWithIntensity(FfiPetIntensity.RUB, 200L)
+            val rubbed = bridge.petMascotWithIntensity(FfiPetIntensity.RUB, 1200L)
             assertEquals(FfiMascotMood.PLAYFUL, rubbed.mascot.mood)
             assertTrue(rubbed.mascot.petBoost > 0.5f)
             assertTrue(bridge.toggleAssistantInput(true).assistantInputOpen)
-            val statusReply = bridge.queryAssistant("status", 300L)
+            val statusReply = bridge.queryAssistant("status", 1300L)
             assertFalse(statusReply.assistantInputOpen)
             assertTrue(statusReply.assistantReply?.summary?.isNotBlank() == true)
         }

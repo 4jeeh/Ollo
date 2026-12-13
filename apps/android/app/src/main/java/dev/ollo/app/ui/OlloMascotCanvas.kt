@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.generated.OlloDesignTokens.MascotBounds
+import dev.ollo.app.generated.OlloDesignTokens.MascotExpression as Expr
 import dev.ollo.app.generated.OlloDesignTokens.MascotGeometry as Geometry
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import kotlin.math.cos
@@ -63,7 +64,6 @@ internal fun OlloMascotCanvas(
     }
 }
 
-// shortcut: Desktop expression coefficients live in mascot.rs until shared tokens expose them.
 private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: List<Float>?) {
     val u = unitH.coerceAtLeast(6.dp).toPx()
     val mood = mascot.mood
@@ -75,8 +75,8 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
     } else {
         1f
     }
-    val squashX = if (mood == FfiMascotMood.PLAYFUL) 1f + 0.08f * petBoost else 1f
-    val squashY = if (mood == FfiMascotMood.PLAYFUL) 1f - 0.06f * petBoost else 1f
+    val squashX = if (mood == FfiMascotMood.PLAYFUL) 1f + Expr.SQUASH_X_BOOST * petBoost else 1f
+    val squashY = if (mood == FfiMascotMood.PLAYFUL) 1f - Expr.SQUASH_Y_BOOST * petBoost else 1f
     var leftEye = Size(Geometry.RX_LEFT * u * pulse * squashX, Geometry.RY_LEFT * u * pulse * squashY)
     var rightEye = Size(Geometry.RX_RIGHT * u * pulse * squashX, Geometry.RY_RIGHT * u * pulse * squashY)
     val leftStroke = (Geometry.STROKE_LEFT * u).coerceAtLeast(1.2.dp.toPx())
@@ -84,7 +84,9 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
     val rightStroke = (Geometry.STROKE_RIGHT * u).coerceAtLeast(1.dp.toPx())
     var h1 = Geometry.BAR_H1 * u * squashY
     var h2 = Geometry.BAR_H2 * u * squashY
-    val gapScale = if (mood == FfiMascotMood.FOCUSED || mood == FfiMascotMood.ALERT) 0.86f else 1f
+    val gapScale = if (mood == FfiMascotMood.FOCUSED || mood == FfiMascotMood.ALERT) {
+        Expr.FOCUSED_OR_ALERT_GAP_SCALE
+    } else 1f
     val leftGap = Geometry.GAP_LEFT * u * gapScale
     val rightGap = Geometry.GAP_RIGHT * u * gapScale
     var barGap = Geometry.BAR_GAP * u * gapScale
@@ -97,34 +99,34 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
     when (mood) {
         FfiMascotMood.CALM -> Unit
         FfiMascotMood.CURIOUS -> {
-            leftEye *= 1.07f
-            rightLift = -0.09f * u
-            tilt = gazeX * 8f * (Math.PI / 180).toFloat()
+            leftEye *= Expr.CURIOUS_EYE_SCALE
+            rightLift = Expr.CURIOUS_RIGHT_LIFT * u
+            tilt = gazeX * Expr.CURIOUS_MAX_TILT_DEG * (Math.PI / 180).toFloat()
         }
         FfiMascotMood.FOCUSED -> {
-            h1 *= gapScale
-            h2 *= gapScale
+            h1 *= Expr.FOCUSED_BAR_SCALE
+            h2 *= Expr.FOCUSED_BAR_SCALE
         }
         FfiMascotMood.SLEEPY -> {
-            h1 *= 0.46f
-            h2 *= 0.46f
-            barOffset = 0.16f * u
+            h1 *= Expr.SLEEPY_BAR_SCALE
+            h2 *= Expr.SLEEPY_BAR_SCALE
+            barOffset = Expr.SLEEPY_BAR_Y_OFFSET * u
         }
         FfiMascotMood.PLAYFUL -> {
-            val alternate = 0.14f * (0.5f + 0.5f * petBoost)
+            val alternate = Expr.PLAYFUL_ALT_AMP * (Expr.PLAYFUL_ALT_BASE + Expr.PLAYFUL_ALT_SCALE * petBoost)
             h1 *= 1f + alternate
-            h2 *= 1f - alternate * 0.7f
+            h2 *= 1f - alternate * Expr.PLAYFUL_H2_DAMPING
         }
         FfiMascotMood.ALERT -> {
-            leftEye *= 1.05f
-            rightEye *= 1.05f
-            h1 *= 1.02f
-            h2 *= 1.02f
+            leftEye *= Expr.ALERT_EYE_SCALE
+            rightEye *= Expr.ALERT_EYE_SCALE
+            h1 *= Expr.ALERT_BAR_SCALE
+            h2 *= Expr.ALERT_BAR_SCALE
         }
         FfiMascotMood.PROUD -> {
-            h1 *= 1.08f
-            h2 *= 1.08f
-            barOffset = -0.06f * u
+            h1 *= Expr.PROUD_BAR_SCALE
+            h2 *= Expr.PROUD_BAR_SCALE
+            barOffset = Expr.PROUD_BAR_Y_OFFSET * u
         }
     }
 
@@ -135,36 +137,36 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
     when (activity) {
         FfiMascotActivity.IDLE, FfiMascotActivity.WORKING_FOCUS -> Unit
         FfiMascotActivity.LISTENING_MUSIC -> {
-            val band1 = spectrum?.getOrNull(1) ?: 0.55f
-            val band2 = spectrum?.getOrNull(4) ?: 0.35f
-            h1 *= 0.55f + 0.60f * band1.coerceIn(0f, 1f)
-            h2 *= 0.55f + 0.60f * band2.coerceIn(0f, 1f)
+            val band1 = spectrum?.getOrNull(1) ?: Expr.MUSIC_FALLBACK_B1
+            val band2 = spectrum?.getOrNull(4) ?: Expr.MUSIC_FALLBACK_B2
+            h1 *= Expr.MUSIC_BAR_BASE + Expr.MUSIC_BAR_GAIN * band1.coerceIn(0f, 1f)
+            h2 *= Expr.MUSIC_BAR_BASE + Expr.MUSIC_BAR_GAIN * band2.coerceIn(0f, 1f)
         }
         FfiMascotActivity.GREETING -> {
-            leftWave = -0.07f * u
-            bar1Wave = -0.10f * u
-            bar2Wave = -0.05f * u
-            rightWave = -0.08f * u
+            leftWave = Expr.WAVE_GREET_LEFT * u
+            bar1Wave = Expr.WAVE_GREET_BAR1 * u
+            bar2Wave = Expr.WAVE_GREET_BAR2 * u
+            rightWave = Expr.WAVE_GREET_RIGHT * u
         }
         FfiMascotActivity.HOLDING_FILE -> {
-            barGap *= 3.15f
-            leftWave = 0.04f * u
+            barGap *= Expr.HOLDING_FILE_GAP_SCALE
+            leftWave = Expr.WAVE_HOLD_EYE * u
             rightWave = leftWave
         }
         FfiMascotActivity.THINKING -> {
-            leftWave = -0.03f * u
-            bar1Wave = -0.09f * u
-            bar2Wave = 0.07f * u
-            rightWave = -0.04f * u
+            leftWave = Expr.WAVE_THINK_LEFT * u
+            bar1Wave = Expr.WAVE_THINK_BAR1 * u
+            bar2Wave = Expr.WAVE_THINK_BAR2 * u
+            rightWave = Expr.WAVE_THINK_RIGHT * u
         }
     }
 
     val leftWidth = leftEye.width * 2f + leftStroke
     val rightWidth = rightEye.width * 2f + rightStroke
     val totalWidth = leftWidth + leftGap + barStroke * 2f + barGap + rightGap + rightWidth
-    val showDetails = unitH >= 24.dp
-    val startX = center.x - totalWidth / 2f + if (showDetails) gazeX * u * 0.08f else 0f
-    val y = center.y + if (showDetails) gazeY * u * 0.06f else 0f
+    val showDetails = unitH >= Expr.DETAIL_MIN_UNIT_H.dp
+    val startX = center.x - totalWidth / 2f + if (showDetails) gazeX * u * Expr.GAZE_SHIFT_X else 0f
+    val y = center.y + if (showDetails) gazeY * u * Expr.GAZE_SHIFT_Y else 0f
     val left = Offset(startX + leftWidth / 2f, y + leftWave)
     val bar1 = Offset(startX + leftWidth + leftGap + barStroke / 2f, y + Geometry.BAR_Y_ALIGN * u + barOffset + bar1Wave)
     val bar2 = Offset(bar1.x + barStroke + barGap, y + Geometry.BAR_Y_ALIGN * u + barOffset + (h1 - h2) / 2f + bar2Wave)
@@ -178,10 +180,10 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
         drawEye(left, leftEye, leftStroke, mood, blink, color)
         if (mood == FfiMascotMood.ALERT) {
             drawCircle(
-                color.copy(alpha = 115 / 255f),
-                radius = leftEye.width + leftStroke * 0.72f + 0.06f * u,
+                color.copy(alpha = Expr.ALERT_RING_ALPHA),
+                radius = leftEye.width + leftStroke * 0.72f + Expr.ALERT_RING_OFFSET * u,
                 center = left,
-                style = roundStroke((0.055f * u).coerceAtLeast(0.8.dp.toPx())),
+                style = roundStroke((Expr.ALERT_RING_STROKE_RATIO * u).coerceAtLeast(0.8.dp.toPx())),
             )
         }
         drawBar(bar1, h1, barStroke, tilt, color)
@@ -191,7 +193,8 @@ private fun DrawScope.drawMascot(mascot: FfiMascotIntent, unitH: Dp, spectrum: L
         }
         drawEye(right, rightEye, rightStroke, mood, blink, color)
         if (mood == FfiMascotMood.PROUD && showDetails) {
-            drawSparkle(right + Offset(rightEye.width * 1.15f, -rightEye.height * 1.35f), 0.16f * u, color)
+            val offset = Offset(rightEye.width * Expr.PROUD_SPARKLE_OFFSET_X, rightEye.height * Expr.PROUD_SPARKLE_OFFSET_Y)
+            drawSparkle(right + offset, Expr.PROUD_SPARKLE_SIZE * u, color)
         }
     }
 }
@@ -211,21 +214,22 @@ private fun DrawScope.drawEye(
     val stroke = roundStroke(width)
     when (mood) {
         FfiMascotMood.CALM, FfiMascotMood.CURIOUS, FfiMascotMood.ALERT -> {
-            if (blink >= 0.85f) {
+            if (blink >= Expr.BLINK_THRESHOLD) {
                 drawLine(color, Offset(x - rx, y), Offset(x + rx, y), width, StrokeCap.Round)
             } else {
-                val compressed = (ry * (1f - blink * 0.85f)).coerceAtLeast(width * 0.2f)
+                val compressed = (ry * (1f - blink * Expr.BLINK_COMPRESS))
+                    .coerceAtLeast(width * Expr.BLINK_MIN_STROKE_SCALE)
                 drawOval(color, Offset(x - rx, y - compressed), Size(rx * 2f, compressed * 2f), style = stroke)
             }
         }
         FfiMascotMood.FOCUSED -> {
-            val flatTop = 0.56f
+            val flatTop = Expr.FOCUSED_FLAT_TOP
             val top = y - ry * flatTop
             val chord = rx * sqrt(1f - flatTop * flatTop)
-            val kx = rx * 0.55228f
-            val ky = ry * 0.55228f
-            val approachTop = top + (y - top) * 0.45f
-            val approachSide = y - ky * 0.35f
+            val kx = rx * Expr.FOCUSED_KAPPA
+            val ky = ry * Expr.FOCUSED_KAPPA
+            val approachTop = top + (y - top) * Expr.FOCUSED_APPROACH_TOP
+            val approachSide = y - ky * Expr.FOCUSED_APPROACH_SIDE
             val path = Path().apply {
                 moveTo(x - chord, top)
                 lineTo(x + chord, top)
@@ -237,9 +241,9 @@ private fun DrawScope.drawEye(
             }
             drawPath(path, color, style = stroke)
         }
-        FfiMascotMood.SLEEPY -> drawEyeArc(eye, radii, -0.10f, 0.82f, color, stroke)
-        FfiMascotMood.PLAYFUL -> drawEyeArc(eye, radii, 0.26f, -0.94f, color, stroke)
-        FfiMascotMood.PROUD -> drawEyeArc(eye, radii, 0.34f, -1.12f, color, stroke)
+        FfiMascotMood.SLEEPY -> drawEyeArc(eye, radii, Expr.SLEEPY_ARC_EDGE, Expr.SLEEPY_ARC_APEX, color, stroke)
+        FfiMascotMood.PLAYFUL -> drawEyeArc(eye, radii, Expr.PLAYFUL_ARC_EDGE, Expr.PLAYFUL_ARC_APEX, color, stroke)
+        FfiMascotMood.PROUD -> drawEyeArc(eye, radii, Expr.PROUD_ARC_EDGE, Expr.PROUD_ARC_APEX, color, stroke)
     }
 }
 
@@ -266,21 +270,21 @@ private fun DrawScope.drawHeldFile(
     unitH: Dp,
     color: Color,
 ) {
-    if (unitH < 20.dp) {
-        drawCircle(color, (0.095f * u).coerceAtLeast(1.4.dp.toPx()), at)
+    if (unitH < Expr.HELD_FILE_MIN_UNIT_H.dp) {
+        drawCircle(color, (Expr.HELD_FILE_DOT_RADIUS * u).coerceAtLeast(1.4.dp.toPx()), at)
         return
     }
-    val width = (gap * 0.52f).coerceAtLeast(6.dp.toPx())
-    val height = (barHeight * 0.72f).coerceAtLeast(8.dp.toPx())
+    val width = (gap * Expr.HELD_FILE_WIDTH_RATIO).coerceAtLeast(6.dp.toPx())
+    val height = (barHeight * Expr.HELD_FILE_HEIGHT_RATIO).coerceAtLeast(8.dp.toPx())
     val topLeft = at - Offset(width / 2f, height / 2f)
     val size = Size(width, height)
-    val corner = CornerRadius((0.07f * u).coerceAtLeast(1.5.dp.toPx()))
+    val corner = CornerRadius((Expr.HELD_FILE_CORNER_RATIO * u).coerceAtLeast(1.5.dp.toPx()))
     drawRoundRect(color.copy(alpha = 34 / 255f), topLeft, size, corner)
     drawRoundRect(
         color.copy(alpha = 215 / 255f), topLeft, size, corner,
-        style = roundStroke((0.06f * u).coerceAtLeast(1.dp.toPx())),
+        style = roundStroke((Expr.HELD_FILE_STROKE_RATIO * u).coerceAtLeast(1.dp.toPx())),
     )
-    val lineWidth = (0.045f * u).coerceAtLeast(0.8.dp.toPx())
+    val lineWidth = (Expr.HELD_FILE_LINE_STROKE_RATIO * u).coerceAtLeast(0.8.dp.toPx())
     val lineColor = color.copy(alpha = 200 / 255f)
     val lineStart = topLeft.x + width * 0.24f
     val lineY = height * 0.14f
@@ -290,7 +294,7 @@ private fun DrawScope.drawHeldFile(
 
 private fun DrawScope.drawSparkle(at: Offset, radius: Float, color: Color) {
     val (x, y) = at
-    val inner = radius * 0.28f * 0.4f
+    val inner = radius * Expr.SPARKLE_INNER_RATIO
     val path = Path().apply {
         moveTo(x, y - radius)
         quadraticTo(x + inner, y - inner, x + radius, y)

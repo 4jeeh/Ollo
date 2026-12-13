@@ -1,6 +1,7 @@
 package dev.ollo.app
 
-import dev.ollo.app.bridge.FallbackOlloCoreBridge
+import dev.ollo.app.bridge.NativeOlloCoreBridge
+import dev.ollo.app.bridge.createOlloCoreBridgeFromStorage
 import dev.ollo.app.storage.MAX_SHELF_FILE_BYTES
 import dev.ollo.app.storage.OlloStorageRepository
 import dev.ollo.app.storage.formatBytesCompact
@@ -44,7 +45,7 @@ class AndroidProductivityTest {
         val initial = OlloStorageRepository(temp.root)
         initial.saveConfig("{}")
         initial.saveNotes("previous")
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             bridge.setLocale("id-ID")
             bridge.setPlacement(FfiPlacement.NOTCH_SPLIT)
             bridge.setAutoShrinkFullscreen(false)
@@ -59,10 +60,15 @@ class AndroidProductivityTest {
 
         val restarted = OlloStorageRepository(temp.root)
         val config = restarted.loadConfig()
-        assertTrue(config.contains("\"locale\":\"id-id\""))
-        assertTrue(config.contains("\"placement\":\"notch_split\""))
-        assertTrue(config.contains("\"auto_shrink_fullscreen\":false"))
         assertEquals("Baris 1\nBaris 2", restarted.loadNotes())
+        createOlloCoreBridgeFromStorage(config, restarted.loadNotes()).use { bridge ->
+            assertTrue(bridge is NativeOlloCoreBridge)
+            val restored = bridge.currentState()
+            assertEquals("id-ID", restored.localeTag)
+            assertEquals(FfiPlacement.NOTCH_SPLIT, restored.config.placement)
+            assertFalse(restored.config.autoShrinkFullscreen)
+            assertEquals("Baris 1\nBaris 2", restored.notesText)
+        }
     }
 
     @Test
@@ -75,7 +81,7 @@ class AndroidProductivityTest {
         repository.saveShelfIndex(listOf(item))
         val restarted = OlloStorageRepository(temp.root)
         assertEquals(listOf(item), restarted.loadShelfIndex())
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             assertEquals(1u, bridge.stageShelfItem(item).shelfCount)
             bridge.requestShelfExport(item.id)
             val exported = bridge.takeShelfExports().single()
@@ -154,7 +160,7 @@ class AndroidProductivityTest {
             false to "eyJheader.body.signature",
             false to "api_key = synthetic",
         )
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             clips.forEach { (marked, secret) ->
                 assertTrue(isClipboardSensitive(marked, secret))
                 val entry = captureClipboardText(bridge, marked, secret, 42L).clipboard.single()
@@ -173,7 +179,7 @@ class AndroidProductivityTest {
     @Test
     fun animationAndOneSecondTicksShareElapsedTimeAndPauseStopsTheCountdown() {
         val clock = IslandTickClock()
-        FallbackOlloCoreBridge("en-US").use { bridge ->
+        withNativeCore { bridge ->
             bridge.togglePomodoro()
             clock.runningChanged(true, 100L)
             bridge.tick(clock.elapsed(120L), 120L)

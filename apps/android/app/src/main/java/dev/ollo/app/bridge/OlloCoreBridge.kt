@@ -163,7 +163,7 @@ fun createOlloCoreBridgeFromStorage(
     }.getOrElse { failure ->
         if (failure !is Exception && failure !is LinkageError) throw failure
         Logger.getLogger("dev.ollo.app.bridge").log(Level.WARNING, "Ollo native core unavailable", failure)
-        FallbackOlloCoreBridge(fallbackLocale.tag, initialNotes, fallbackStoredConfig(configJson, fallbackLocale))
+        FallbackOlloCoreBridge(fallbackLocale.tag, initialNotes)
     }
 }
 

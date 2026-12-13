@@ -52,7 +52,8 @@ internal fun captureForegroundClipboard(context: Context, bridge: OlloCoreBridge
     val sensitiveKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ClipDescription.EXTRA_IS_SENSITIVE
         else "android.content.extra.IS_SENSITIVE"
     val isSensitive = clip.description.extras?.getBoolean(sensitiveKey, false) == true
-    val text = if (isSensitive) "" else clip.getItemAt(0).text?.toString() ?: return null
+    val text = if (isSensitive) ""
+        else clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return null
     return captureClipboardText(bridge, isSensitive, text, SystemClock.uptimeMillis())
 }
 

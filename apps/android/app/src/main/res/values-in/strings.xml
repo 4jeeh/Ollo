@@ -12,5 +12,4 @@
     <string name="storage_error">Operasi file tidak dapat diselesaikan.</string>
     <string name="mic_permission_granted">Akses mikrofon diizinkan</string>
     <string name="clipboard_capture">Ambil isi papan klip</string>
-    <string name="feature_smart_notifications">Notifikasi cerdas</string>
 </resources>

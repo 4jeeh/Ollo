@@ -92,7 +92,7 @@ internal fun OlloSettingsPanel(
                     FfiFeatureFlag.AUDIO_VISUALIZER -> label("ollo-settings-feature-visualizer") to config.audioVisualizer
                     FfiFeatureFlag.TRANSIENT_HUDS -> label("ollo-settings-feature-hud") to config.transientHuds
                     FfiFeatureFlag.SMART_NOTIFICATIONS ->
-                        olloAndroidString(localeTag, R.string.feature_smart_notifications) to config.smartNotifications
+                        label("ollo-settings-feature-notifications") to config.smartNotifications
                     FfiFeatureFlag.FILE_SHELF -> label("ollo-settings-feature-shelf") to config.fileShelf
                     FfiFeatureFlag.POMODORO -> label("ollo-settings-feature-pomodoro") to config.pomodoro
                     FfiFeatureFlag.MASCOT_COMPANION -> label("ollo-settings-feature-mascot") to config.mascotCompanion

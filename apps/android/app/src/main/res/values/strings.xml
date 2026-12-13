@@ -12,5 +12,4 @@
     <string name="storage_error">Couldn’t complete a file operation.</string>
     <string name="mic_permission_granted">Microphone access granted</string>
     <string name="clipboard_capture">Capture clipboard</string>
-    <string name="feature_smart_notifications">Smart alerts</string>
 </resources>

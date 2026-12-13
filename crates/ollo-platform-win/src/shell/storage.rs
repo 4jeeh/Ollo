@@ -264,6 +264,8 @@ mod tests {
         let mut worker = Storage::start(HWND::default(), root.clone())?;
         let auto = !core.state.config.auto_shrink_fullscreen;
         core.dispatch(AppAction::SetAutoShrinkFullscreen(auto));
+        let tint = ollo_core::MascotTintMode::Monochrome;
+        core.dispatch(AppAction::SetMascotTintMode(tint));
         core.dispatch(AppAction::UpdateNotes {
             text: "scratch".into(),
         });
@@ -284,6 +286,7 @@ mod tests {
         let restored = load(Some(&root))?;
         assert_eq!(restored.state.notes.text(), "final");
         assert_eq!(restored.state.config.auto_shrink_fullscreen, auto);
+        assert_eq!(restored.state.config.mascot_tint_mode, tint);
         assert!(!copy.exists());
         assert_eq!(fs::read(&original)?, b"original");
         fs::remove_dir_all(root)?;

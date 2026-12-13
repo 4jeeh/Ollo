@@ -1,6 +1,6 @@
 use ollo_core::generated_tokens::geometry;
 #[cfg(target_os = "windows")]
-use ollo_core::{AppAction, MediaCommand};
+use ollo_core::{AppAction, MediaCommand, PetIntensity};
 use ollo_core::{RenderSnapshot, ShellMode, ShellPlacement};
 #[cfg(target_os = "windows")]
 use ollo_renderer::{ShellHitAction, ShellLayoutRegions};
@@ -38,7 +38,26 @@ impl HitLayout {
         }
     }
 
+    pub fn stage(&self, x: i32, y: i32) -> Option<StagePoint> {
+        let rect = self.regions.companion_stage?;
+        let x = f64::from(x) / self.scale;
+        let y = f64::from(y) / self.scale;
+        (self.mode == ShellMode::Expanded && rect.contains(x, y)).then(|| StagePoint {
+            x,
+            y,
+            gaze: (
+                ((x - rect.center_x()) * 2.0 / rect.width) as f32,
+                ((y - rect.center_y()) * 2.0 / rect.height) as f32,
+            ),
+        })
+    }
+
+    #[cfg(test)]
     pub fn action(&self, x: i32, y: i32) -> Option<AppAction> {
+        self.action_at(x, y, 1, "")
+    }
+
+    pub fn action_at(&self, x: i32, y: i32, now_ms: u64, draft: &str) -> Option<AppAction> {
         let action = self.regions.hit_test(
             f64::from(x) / self.scale,
             f64::from(y) / self.scale,
@@ -50,16 +69,22 @@ impl HitLayout {
             ShellHitAction::TogglePomodoro => Some(AppAction::TogglePomodoro),
             ShellHitAction::ResetPomodoro => Some(AppAction::ResetPomodoro),
             ShellHitAction::PetMascot | ShellHitAction::PetMascotStage => {
-                Some(AppAction::PetMascot)
+                Some(AppAction::PetMascotWithIntensity {
+                    intensity: PetIntensity::Tap,
+                    now_ms,
+                })
             }
             ShellHitAction::RunAssistantChip(chip) => {
                 chip.prompt().map(|prompt| AppAction::QueryAssistant {
                     prompt: prompt.to_owned(),
-                    now_ms: 0,
+                    now_ms,
                 })
             }
             ShellHitAction::ToggleAssistantInput => Some(AppAction::ToggleAssistantInput(true)),
-            ShellHitAction::SubmitAssistantInput => None,
+            ShellHitAction::SubmitAssistantInput => Some(AppAction::QueryAssistant {
+                prompt: draft.to_owned(),
+                now_ms,
+            }),
             ShellHitAction::MediaPrev => {
                 Some(AppAction::RequestMediaCommand(MediaCommand::Previous))
             }
@@ -87,6 +112,14 @@ impl HitLayout {
             ShellHitAction::ClearClipboard => Some(AppAction::ClearClipboard),
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy)]
+pub(super) struct StagePoint {
+    pub x: f64,
+    pub y: f64,
+    pub gaze: (f32, f32),
 }
 
 impl PillRect {

@@ -1,12 +1,12 @@
+mod a11y;
 mod gpu;
+mod input;
 mod shelf;
 mod smoke;
 mod storage;
 pub(crate) mod timers;
 pub(crate) mod watchers;
 mod window;
-
-use std::time::Instant;
 
 use ollo_core::{AppAction, I18nCatalog, OlloCore, RenderSnapshot, features::MAX_SHELF_ITEMS};
 use windows::Win32::System::Com::{COINIT, CoInitializeEx, CoUninitialize};
@@ -71,6 +71,9 @@ impl Panel {
         }
         let size = self.window.client_size()?;
         let scale = dpi_scale(self.window.dpi);
+        if let Some(adapter) = self.window.accessibility() {
+            adapter.update(snapshot, i18n, size, scale, settings);
+        }
         let presented = self
             .surface
             .render(gpu, snapshot, i18n, size, scale, settings)?;
@@ -129,7 +132,6 @@ struct Shell<'a> {
     core: OlloCore,
     snapshot: RenderSnapshot,
     snapshot_changed: bool,
-    start: Instant,
     smoke: bool,
 }
 
@@ -144,7 +146,7 @@ struct Update {
 
 impl Shell<'_> {
     fn now_ms(&self) -> u64 {
-        self.start.elapsed().as_millis() as u64
+        self.overlay.window.now_ms()
     }
 
     fn dispatch(&mut self, action: AppAction) {
@@ -234,25 +236,29 @@ impl Shell<'_> {
                 self.dispatch(action);
             }
         }
-        if let Some(action) = events.action.take() {
+        for action in events.actions.drain(..) {
             self.dispatch(action);
         }
+        let wake = events.mascot && self.timers.take_mascot()?;
         update.expired = events.expiry && self.timers.take_expiry()?;
         let frame_dt = events.frame.then(|| self.timers.frame_elapsed()).flatten();
         update.ticked = frame_dt.is_some();
-        if update.ticked || update.expired || (events.pomodoro && self.timers.pomodoro) {
+        if wake || update.ticked || update.expired || (events.pomodoro && self.timers.pomodoro) {
             let dt_ms = self
                 .timers
                 .tick_delta(frame_dt.unwrap_or(0), events.pomodoro);
             self.dispatch(AppAction::Tick { dt_ms, now_ms });
         }
         self.sync_io(&events, now_ms);
-        self.timers.sync(
-            self.snapshot.is_animating,
-            self.snapshot.next_expiry_ms,
-            self.now_ms(),
-            self.snapshot.pomodoro.is_running,
-        )?;
+        if self.snapshot.assistant_input_open
+            && (self.snapshot.shell_mode != ollo_core::ShellMode::Expanded
+                || self.snapshot.active_tab != ollo_core::ActiveTab::Companion)
+        {
+            self.dispatch(AppAction::ToggleAssistantInput(false));
+        }
+        self.overlay.window.sync_input(&self.snapshot, self.smoke)?;
+        self.timers
+            .sync(&self.snapshot, self.now_ms(), events.settings_changed)?;
 
         let snapshot_changed = std::mem::take(&mut self.snapshot_changed);
         if snapshot_changed
@@ -327,9 +333,9 @@ pub(super) fn run(smoke: bool) -> Result<()> {
         core,
         snapshot,
         snapshot_changed: false,
-        start: Instant::now(),
         smoke,
     };
+    shell.timers.sync(&shell.snapshot, shell.now_ms(), false)?;
     let mut smoke_run = smoke.then(smoke::SmokeRun::default);
     if let Some(smoke_run) = &mut smoke_run {
         smoke_run.start(&mut shell, presented)?;

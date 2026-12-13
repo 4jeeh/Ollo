@@ -18,6 +18,7 @@ use super::watchers::hud;
 use super::window::dpi_scale;
 use super::{Result, Shell, Update, win32};
 use crate::WinPlatformError;
+mod companion;
 
 #[derive(Default)]
 pub(super) struct SmokeRun {
@@ -32,6 +33,7 @@ pub(super) struct SmokeRun {
 enum Stage {
     #[default]
     Expand,
+    Decay,
     CompactCall,
     Collapse,
     Hud,
@@ -66,6 +68,24 @@ impl SmokeRun {
         };
         expect_hit(hwnd, inside, HTCLIENT as isize)?;
         expect_hit(hwnd, outside, HTTRANSPARENT as isize)?;
+        send(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::WM_MOUSEMOVE,
+            0,
+            point_param(inside),
+        );
+        shell.advance()?;
+        require(
+            shell.snapshot.mascot.mood == MascotMood::Curious
+                && unsafe { GetForegroundWindow() } != hwnd,
+            "hover did not remain passive",
+        )?;
+        send(hwnd, super::window::WM_MOUSELEAVE, 0, 0);
+        shell.advance()?;
+        require(
+            shell.snapshot.mascot.mood == MascotMood::Calm,
+            "hover did not clear",
+        )?;
         click(
             hwnd,
             POINT {
@@ -101,6 +121,29 @@ impl SmokeRun {
                 self.verify_resize(shell)?;
                 self.verify_settings(shell)?;
                 self.verify_controls(shell)?;
+                self.stage = Stage::Decay;
+            }
+            Stage::Decay => {
+                if shell.snapshot.mascot.mood == MascotMood::Playful {
+                    require(
+                        shell.timers.mascot_deadline.is_some(),
+                        "lost pet decay timer",
+                    )?;
+                    return Ok(false);
+                }
+                require(
+                    shell.snapshot.mascot.mood == MascotMood::Calm,
+                    "pet did not decay to Calm",
+                )?;
+                companion::assistant(shell)?;
+                verify_media(shell)?;
+                click_region(shell, |regions| regions.collapse_button)?;
+                require(
+                    shell.snapshot.shell_mode == ShellMode::Compact
+                        && shell.snapshot.is_animating
+                        && unsafe { GetForegroundWindow() } != shell.overlay.window.hwnd,
+                    "collapse did not start passively",
+                )?;
                 self.stage = Stage::CompactCall;
             }
             Stage::CompactCall => {
@@ -142,6 +185,7 @@ impl SmokeRun {
                         && shell.timers.expiry_deadline.is_none(),
                     "the expiry timer did not auto-dismiss Peek and leave both timers stopped",
                 )?;
+                companion::sleepy(shell)?;
                 return Ok(true);
             }
         }
@@ -206,6 +250,32 @@ impl SmokeRun {
         let (w, h) = panel.window.client_size()?;
         let layout =
             ollo_renderer::SettingsLayoutRegions::compute(w as f64 / scale, h as f64 / scale);
+        companion::activate(hwnd);
+        let (tint, rect) = layout
+            .mascot_tint_buttons
+            .into_iter()
+            .find(|(t, _)| *t != shell.snapshot.config.mascot_tint_mode)
+            .ok_or(WinPlatformError::Smoke("no alternate tint"))?;
+        click(
+            hwnd,
+            POINT {
+                x: (rect.center_x() * scale).round() as i32,
+                y: (rect.center_y() * scale).round() as i32,
+            },
+        );
+        let update = shell.advance()?;
+        require(
+            update.overlay_presented
+                && update.settings_presented
+                && shell.snapshot.config.mascot_tint_mode == tint
+                && shell
+                    .settings
+                    .0
+                    .as_ref()
+                    .and_then(|p| p.window.accessibility())
+                    .is_some_and(|a| a.published.get()),
+            "tint or Settings UIA update failed",
+        )?;
         let (_, rect) = layout
             .feature_toggles
             .iter()
@@ -261,7 +331,10 @@ impl SmokeRun {
             regions.primary_action.map(|(_, rect)| rect)
         })?;
         require(
-            shell.snapshot.pomodoro.is_running && shell.timers.pomodoro,
+            shell.snapshot.pomodoro.is_running
+                && shell.timers.pomodoro
+                && shell.snapshot.mascot.mood == MascotMood::Focused
+                && shell.timers.mascot_deadline.is_none(),
             "Focus button did not start Pomodoro",
         )?;
         let initial = shell.snapshot.pomodoro.remaining_secs;
@@ -289,6 +362,7 @@ impl SmokeRun {
             "Pomodoro reset failed",
         )?;
 
+        companion::activate(hwnd);
         click_region(shell, |regions| regions.tab_rect(ActiveTab::Companion))?;
         require(
             shell.snapshot.active_tab == ActiveTab::Companion,
@@ -298,18 +372,12 @@ impl SmokeRun {
             regions.primary_action.map(|(_, rect)| rect)
         })?;
         require(
-            shell.snapshot.mascot.mood == MascotMood::Playful,
+            shell.snapshot.mascot.mood == MascotMood::Playful
+                && shell.timers.mascot_deadline.is_some(),
             "Companion button did not pet the mascot",
         )?;
 
-        verify_media(shell)?;
-        click_region(shell, |regions| regions.collapse_button)?;
-        require(
-            shell.snapshot.shell_mode == ShellMode::Compact
-                && shell.snapshot.is_animating
-                && unsafe { GetForegroundWindow() } != hwnd,
-            "collapse button did not start a non-activating collapse",
-        )
+        companion::rub(shell)
     }
 }
 
@@ -526,6 +594,12 @@ fn click_region(
 }
 
 fn click(hwnd: HWND, point: POINT) {
+    send(
+        hwnd,
+        windows::Win32::UI::WindowsAndMessaging::WM_LBUTTONDOWN,
+        0,
+        point_param(point),
+    );
     send(hwnd, WM_LBUTTONUP, 0, point_param(point));
 }
 

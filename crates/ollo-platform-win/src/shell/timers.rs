@@ -1,8 +1,10 @@
+use ollo_core::{MascotActivity, MascotMood, RenderSnapshot, ShellMode};
 use std::time::Instant;
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SetTimer, USER_TIMER_MAXIMUM, USER_TIMER_MINIMUM,
+    KillTimer, SPI_GETCLIENTAREAANIMATION, SetTimer, SystemParametersInfoW, USER_TIMER_MAXIMUM,
+    USER_TIMER_MINIMUM,
 };
 
 use super::{Result, win32};
@@ -10,8 +12,51 @@ use super::{Result, win32};
 pub(super) const FRAME_TIMER_ID: usize = 1;
 pub(super) const EXPIRY_TIMER_ID: usize = 2;
 pub(super) const POMODORO_TIMER_ID: usize = 3;
+pub(super) const MASCOT_WAKE_TIMER_ID: usize = 4;
 const SECOND_MS: u32 = 1000;
 const FRAME_MS: u32 = 16;
+
+fn reduced_motion() -> bool {
+    let mut enabled = windows::core::BOOL(0);
+    (unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(std::ptr::from_mut(&mut enabled).cast()),
+            Default::default(),
+        )
+        .is_err()
+    }) || !enabled.as_bool()
+}
+
+fn mascot_deadline(snapshot: &RenderSnapshot, reduced: bool) -> Option<u64> {
+    if reduced
+        && snapshot.shell_mode == ShellMode::Collapsed
+        && snapshot.mascot.mood == MascotMood::Calm
+        && snapshot.mascot.activity == MascotActivity::Idle
+    {
+        None
+    } else {
+        snapshot.mascot.next_wake_ms
+    }
+}
+
+#[test]
+fn reduced_motion_suppresses_only_resting_idle() {
+    let mut snap = ollo_core::OlloAppState::default().snapshot();
+    snap.mascot.next_wake_ms = Some(4500);
+    assert_eq!(mascot_deadline(&snap, false), Some(4500));
+    assert_eq!(mascot_deadline(&snap, true), None);
+    for mood in [MascotMood::Playful, MascotMood::Proud, MascotMood::Curious] {
+        snap.mascot.mood = mood;
+        assert_eq!(mascot_deadline(&snap, true), Some(4500));
+    }
+    snap.mascot.next_wake_ms = None;
+    for mood in [MascotMood::Focused, MascotMood::Sleepy] {
+        snap.mascot.mood = mood;
+        assert_eq!(mascot_deadline(&snap, false), None);
+    }
+}
 
 #[test]
 fn animation_time_is_not_counted_twice() {
@@ -36,6 +81,8 @@ pub(super) struct Timers {
     hwnd: HWND,
     pub last_frame: Option<Instant>,
     pub expiry_deadline: Option<u64>,
+    pub mascot_deadline: Option<u64>,
+    reduced: bool,
     pub pomodoro: bool,
     frame_credit: u32,
 }
@@ -46,6 +93,8 @@ impl Timers {
             hwnd,
             last_frame: None,
             expiry_deadline: None,
+            mascot_deadline: None,
+            reduced: reduced_motion(),
             pomodoro: false,
             frame_credit: 0,
         }
@@ -67,11 +116,25 @@ impl Timers {
 
     pub fn sync(
         &mut self,
-        animating: bool,
-        deadline: Option<u64>,
+        snapshot: &RenderSnapshot,
         now_ms: u64,
-        running: bool,
+        settings_changed: bool,
     ) -> Result<()> {
+        if settings_changed {
+            self.reduced = reduced_motion();
+        }
+        let wake = mascot_deadline(snapshot, self.reduced);
+        if self.mascot_deadline != wake {
+            if let Some(delay) = expiry_delay(wake, now_ms) {
+                self.set(MASCOT_WAKE_TIMER_ID, delay)?;
+                self.mascot_deadline = wake;
+            } else {
+                self.take_mascot()?;
+            }
+        }
+        let running = snapshot.pomodoro.is_running;
+        let animating = snapshot.is_animating;
+        let deadline = snapshot.next_expiry_ms;
         if running != self.pomodoro {
             if running {
                 self.set(POMODORO_TIMER_ID, SECOND_MS)?;
@@ -122,6 +185,15 @@ impl Timers {
         Ok(true)
     }
 
+    pub fn take_mascot(&mut self) -> Result<bool> {
+        if self.mascot_deadline.is_none() {
+            return Ok(false);
+        }
+        self.kill(MASCOT_WAKE_TIMER_ID)?;
+        self.mascot_deadline = None;
+        Ok(true)
+    }
+
     fn set(&self, id: usize, delay: u32) -> Result<()> {
         if unsafe { SetTimer(Some(self.hwnd), id, delay, None) } == 0 {
             return Err(win32("SetTimer", windows::core::Error::from_thread()));
@@ -143,5 +215,6 @@ impl Drop for Timers {
             let _ = self.kill(FRAME_TIMER_ID);
         }
         let _ = self.take_expiry();
+        let _ = self.take_mascot();
     }
 }

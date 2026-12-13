@@ -266,7 +266,10 @@ mod tests {
         snapshot.active_tab = ActiveTab::Companion;
         assert_eq!(
             HitLayout::new(&snapshot, 750, 1.5).action(200, 195),
-            Some(AppAction::PetMascot)
+            Some(AppAction::PetMascotWithIntensity {
+                intensity: ollo_core::PetIntensity::Tap,
+                now_ms: 1
+            })
         );
     }
 }

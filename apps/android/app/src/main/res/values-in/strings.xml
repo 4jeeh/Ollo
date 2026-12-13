@@ -12,4 +12,7 @@
     <string name="storage_error">Operasi file tidak dapat diselesaikan.</string>
     <string name="mic_permission_granted">Akses mikrofon diizinkan</string>
     <string name="clipboard_capture">Ambil isi papan klip</string>
+    <string name="mascot_status_streak">%1$s · Streak %2$d</string>
+    <string name="assistant_prompt">Tanya offline</string>
+    <string name="assistant_cancel">Batal</string>
 </resources>

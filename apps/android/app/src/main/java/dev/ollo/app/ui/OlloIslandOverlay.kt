@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -33,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -45,15 +48,26 @@ import dev.ollo.app.generated.OlloDesignTokens.Colors
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import dev.ollo.app.generated.OlloDesignTokens.Typography
 import dev.ollo.app.media.OlloNotificationListenerService
+import dev.ollo.app.overlay.minimumOverlayTouchHeightDp
 import dev.ollo.app.storage.OlloRuntime
 import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.ollo_ffi.FfiActiveTab
-import uniffi.ollo_ffi.FfiMascotIntent
-import uniffi.ollo_ffi.FfiMascotMood
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
+
+internal val olloColors = darkColorScheme(
+    primary = Color(Colors.ACCENT_EMERALD),
+    onPrimary = Color(Colors.BG_OBSIDIAN),
+    secondaryContainer = Color(Colors.BG_ELEVATED),
+    onSecondaryContainer = Color(Colors.TEXT_PRIMARY),
+    surface = Color(Colors.BG_OBSIDIAN),
+    onSurface = Color(Colors.TEXT_PRIMARY),
+    onSurfaceVariant = Color(Colors.TEXT_SECONDARY),
+    outline = Color(Colors.TEXT_MUTED),
+    error = Color(Colors.ACCENT_CRIMSON),
+)
 
 @Composable
 internal fun OlloIslandHost(
@@ -87,7 +101,6 @@ internal fun OlloIslandHost(
         onToggleExpand = { runtime.publish(bridge.toggleExpanded()) },
         onSelectTab = { runtime.publish(bridge.selectTab(it)) },
         onCaptureClipboard = onCaptureClipboard,
-        onPetMascot = { runtime.publish(bridge.petMascot()) },
         onCommand = { command ->
             runtime.publish(bridge.requestMediaCommand(command))
             bridge.takeMediaCommands().forEach { source?.execute(it) }
@@ -110,52 +123,58 @@ internal fun OlloIslandOverlay(
     onToggleExpand: () -> Unit,
     onSelectTab: (FfiActiveTab) -> Unit,
     onCaptureClipboard: (() -> Unit)?,
-    onPetMascot: () -> Unit,
     onCommand: (FfiMediaCommand) -> Unit,
     onMute: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.shellMode == FfiShellMode.HIDDEN) return
     val shape = RoundedCornerShape(uiState.cornerRadiusDp.dp)
+    val appName = localize("ollo-app-name")
+    val collapsed = uiState.shellMode == FfiShellMode.COLLAPSED
+    val status = if (collapsed && uiState.config.mascotCompanion) localize(uiState.mascot.mood.labelKey)
+        else uiState.summaryText
+    val interaction = if (uiState.isExpanded || uiState.shellMode == FfiShellMode.DRAG_TARGET) Modifier
+        else Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = localize("ollo-action-expand"),
+            onClick = onToggleExpand,
+        ).then(if (collapsed) Modifier.semantics {
+            contentDescription = appName
+            if (status.isNotBlank()) stateDescription = status
+        } else Modifier)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 .width(uiState.widthDp.dp)
-                .height(uiState.touchHeightDp.dp)
-                .clip(shape)
-                .background(Color(Colors.BG_OBSIDIAN))
-                .border(androidx.compose.ui.unit.Dp.Hairline, Color(Colors.BORDER_SUBTLE), shape),
-            contentAlignment = Alignment.Center,
+                .height(uiState.minimumOverlayTouchHeightDp.dp)
+                .then(interaction),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            val content = Modifier.fillMaxSize().graphicsLayer { alpha = uiState.contentOpacity }
-            if (uiState.isExpanded) {
-                IslandExpandedContent(
-                    uiState, localize, runtime, onToggleExpand, onSelectTab, onCaptureClipboard,
-                    onPetMascot, onCommand, onMute, content,
-                )
-            } else {
-                val capsule = content.clickable(
-                    role = Role.Button,
-                    onClickLabel = localize("ollo-action-expand"),
-                    onClick = onToggleExpand,
-                )
-                when (uiState.shellMode) {
-                    FfiShellMode.COLLAPSED -> CollapsedContent(uiState, localize("ollo-app-name"), capsule)
-                    FfiShellMode.PEEK -> IslandPeekContent(uiState, localize, capsule)
-                    FfiShellMode.DRAG_TARGET -> Text(
+            Box(
+                Modifier.fillMaxWidth().height(uiState.touchHeightDp.dp)
+                    .clip(shape).background(Color(Colors.BG_OBSIDIAN))
+                    .border(androidx.compose.ui.unit.Dp.Hairline, Color(Colors.BORDER_SUBTLE), shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                val content = Modifier.fillMaxSize().graphicsLayer { alpha = uiState.contentOpacity }
+                when {
+                    uiState.isExpanded -> IslandExpandedContent(
+                        uiState, localize, runtime, onToggleExpand, onSelectTab, onCaptureClipboard, onCommand, onMute, content,
+                    )
+                    collapsed -> CollapsedContent(uiState, appName, content)
+                    uiState.shellMode == FfiShellMode.PEEK -> IslandPeekContent(uiState, localize, content)
+                    uiState.shellMode == FfiShellMode.DRAG_TARGET -> Text(
                         if (runtime.sharingIn.value) olloAndroidString(uiState.localeTag, R.string.shelf_importing)
                         else uiState.summaryText.ifBlank { localize("ollo-shelf-drop-hint") },
                         Modifier.padding(horizontal = Spacing.MD_DP.dp),
                         color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.TITLE_SP.sp,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    else -> when {
-                        uiState.slotKind == FfiSlotKind.CRITICAL_CALL && uiState.call != null ->
-                            IslandCallContent(uiState.call, localize, onMute, capsule)
-                        uiState.slotKind == FfiSlotKind.MEDIA_LIVE && uiState.media != null ->
-                            CompactMedia(uiState.media, capsule, uiState.config.audioVisualizer)
-                        else -> CompactContent(uiState, capsule)
-                    }
+                    uiState.slotKind == FfiSlotKind.CRITICAL_CALL && uiState.call != null ->
+                        IslandCallContent(uiState.call, localize, onMute, content)
+                    uiState.slotKind == FfiSlotKind.MEDIA_LIVE && uiState.media != null ->
+                        CompactMedia(uiState.media, content, uiState.config.audioVisualizer)
+                    else -> CompactContent(uiState, content)
                 }
             }
         }
@@ -164,19 +183,16 @@ internal fun OlloIslandOverlay(
 
 @Composable
 private fun CollapsedContent(state: OlloIslandUiState, appName: String, modifier: Modifier) {
-    Row(
-        modifier
-            .semantics { stateDescription = state.summaryText }
-            .padding(horizontal = Spacing.MD_DP.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp),
-    ) {
-        if (state.config.mascotCompanion) MascotOrb(state.mascot)
-        Text(
-            appName, Modifier.weight(1f), color = Color(Colors.TEXT_PRIMARY),
-            fontSize = Typography.BODY_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-        )
-        Box(Modifier.size(Spacing.XS_DP.dp).background(Color(Colors.ACCENT_EMERALD), CircleShape))
+    Box(modifier.padding(horizontal = Spacing.MD_DP.dp), contentAlignment = Alignment.Center) {
+        if (state.config.mascotCompanion) {
+            OlloMascotCanvas(state.mascot, Spacing.LG_DP.dp, Modifier.fillMaxSize(), state.media?.spectrumBands)
+        } else {
+            Text(
+                appName, Modifier.clearAndSetSemantics { }, color = Color(Colors.TEXT_PRIMARY),
+                fontSize = Typography.BODY_SP.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            )
+        }
+        Box(Modifier.align(Alignment.CenterEnd).size(Spacing.XS_DP.dp).background(Color(Colors.ACCENT_EMERALD), CircleShape))
     }
 }
 
@@ -206,27 +222,6 @@ private fun CompactContent(state: OlloIslandUiState, modifier: Modifier) {
             }
             else -> Unit
         }
-    }
-}
-
-@Composable
-internal fun MascotOrb(mascot: FfiMascotIntent) {
-    val accent = when (mascot.mood) {
-        FfiMascotMood.PLAYFUL -> Color(Colors.ACCENT_SKY)
-        FfiMascotMood.ALERT -> Color(Colors.ACCENT_AMBER)
-        else -> Color(Colors.MASCOT_AURA)
-    }
-    Box(
-        Modifier.size(Spacing.LG_DP.dp)
-            .graphicsLayer {
-                scaleX = mascot.scalePulse
-                scaleY = mascot.scalePulse
-                translationY = -mascot.bounceDp.dp.toPx()
-            }
-            .background(Color(Colors.BORDER_FOCUS), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(Spacing.SM_DP.dp).background(accent, CircleShape))
     }
 }
 

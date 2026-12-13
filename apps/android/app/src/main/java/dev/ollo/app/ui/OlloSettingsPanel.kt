@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -24,7 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,11 +38,13 @@ import androidx.compose.ui.unit.sp
 import dev.ollo.app.R
 import dev.ollo.app.bridge.tag
 import dev.ollo.app.generated.OlloDesignTokens.Colors
+import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import dev.ollo.app.generated.OlloDesignTokens.Spacing
 import dev.ollo.app.generated.OlloDesignTokens.Typography
 import dev.ollo.app.storage.OlloRuntime
 import java.util.Locale
 import uniffi.ollo_ffi.FfiFeatureFlag
+import uniffi.ollo_ffi.FfiMascotTintMode
 import uniffi.ollo_ffi.FfiPlacement
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -60,28 +68,41 @@ internal fun OlloSettingsPanel(
             fontWeight = FontWeight.SemiBold,
         )
         SettingSection(label("ollo-settings-locale")) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
                 for ((tag, name) in listOf("en-US" to "English", "id-ID" to "Bahasa Indonesia")) {
-                    FilterChip(
+                    SettingOption(
+                        name,
                         selected = localeTag == tag,
                         onClick = { runtime.mutate { setLocale(tag) } },
-                        label = { Text(name) },
                     )
                 }
             }
         }
         SettingSection(label("ollo-settings-placement")) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
                 for ((placement, suffix) in placements) {
-                    FilterChip(
+                    SettingOption(
+                        label("ollo-settings-placement-$suffix"),
                         selected = config.placement == placement,
                         onClick = { runtime.setPlacement(placement) },
-                        label = { Text(label("ollo-settings-placement-$suffix")) },
                     )
                 }
             }
             SettingSwitch(label("ollo-settings-autoshrink"), config.autoShrinkFullscreen) { checked ->
                 runtime.mutate { setAutoShrinkFullscreen(checked) }
+            }
+        }
+        SettingSection(label("ollo-settings-mascot-tint")) {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp)) {
+                for (mode in FfiMascotTintMode.entries) {
+                    val key = when (mode) {
+                        FfiMascotTintMode.ORGANIC_MOOD -> "ollo-settings-mascot-tint-organic"
+                        FfiMascotTintMode.MONOCHROME -> "ollo-settings-mascot-tint-mono"
+                    }
+                    SettingOption(label(key), config.mascotTintMode == mode) {
+                        runtime.mutate { setMascotTintMode(mode) }
+                    }
+                }
             }
         }
         HorizontalDivider(color = Color(Colors.BORDER_SUBTLE))
@@ -141,16 +162,32 @@ private fun SettingSection(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = Geometry.MIN_TOUCH_TARGET_DP.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.MD_DP.dp),
     ) {
         Text(
-            label, Modifier.weight(1f), color = Color(Colors.TEXT_PRIMARY),
+            label, Modifier.weight(1f).clearAndSetSemantics { }, color = Color(Colors.TEXT_PRIMARY),
             fontSize = Typography.BODY_SP.sp,
         )
         Switch(checked = checked, onCheckedChange = null)
     }
+}
+
+@Composable
+private fun SettingOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
+            .semantics {
+                role = Role.RadioButton
+                contentDescription = label
+            },
+        label = { Text(label, Modifier.clearAndSetSemantics { }) },
+    )
 }
 
 @Composable

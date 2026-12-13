@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -54,20 +56,19 @@ internal fun IslandExpandedContent(
     onCollapse: () -> Unit,
     onSelectTab: (FfiActiveTab) -> Unit,
     onCaptureClipboard: (() -> Unit)?,
-    onPetMascot: () -> Unit,
     onCommand: (FfiMediaCommand) -> Unit,
     onMute: () -> Unit,
     modifier: Modifier,
 ) {
     val collapse = localize("ollo-action-collapse")
-    val withCall = state.call != null
+    val compactPadding = state.call != null || state.activeTab == FfiActiveTab.COMPANION
     val scroll = key(state.activeTab) { rememberScrollState() }
     Column(
         modifier.verticalScroll(scroll).padding(
             horizontal = Spacing.MD_DP.dp,
-            vertical = if (withCall) Spacing.XS_DP.dp else Spacing.MD_DP.dp,
+            vertical = if (compactPadding) Spacing.XS_DP.dp else Spacing.MD_DP.dp,
         ),
-        verticalArrangement = if (withCall) Arrangement.Top else Arrangement.spacedBy(Spacing.XS_DP.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.XS_DP.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -78,10 +79,11 @@ internal fun IslandExpandedContent(
             Box(
                 Modifier.size(Geometry.MIN_TOUCH_TARGET_DP.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onCollapse),
+                    .clickable(role = Role.Button, onClick = onCollapse)
+                    .semantics { contentDescription = collapse },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.KeyboardArrowUp, collapse, tint = Color(Colors.TEXT_PRIMARY))
+                Icon(Icons.Filled.KeyboardArrowUp, null, tint = Color(Colors.TEXT_PRIMARY))
             }
         }
         state.call?.let { IslandCallContent(it, localize, onMute, Modifier.fillMaxWidth()) }
@@ -89,7 +91,8 @@ internal fun IslandExpandedContent(
             FfiActiveTab.MEDIA -> IslandMediaContent(state, localize, onCommand)
             FfiActiveTab.SHELF -> IslandShelfContent(state, localize, runtime)
             FfiActiveTab.FOCUS -> IslandFocusContent(state, localize, runtime, onCaptureClipboard)
-            else -> ExpandedTabPanel(state, localize, onPetMascot)
+            FfiActiveTab.COMPANION -> IslandCompanionContent(state, localize, runtime)
+            FfiActiveTab.ALERTS -> ExpandedAlerts(state, localize)
         }
     }
 }
@@ -107,18 +110,21 @@ private fun IslandTabs(
     ) {
         for (tab in FfiActiveTab.entries) {
             val selected = tab == state.activeTab
+            val label = localize(tab.labelKey)
             val outline = if (selected) Modifier.border(Dp.Hairline, Color(Colors.BORDER_FOCUS), CircleShape)
                 else Modifier
             Box(
-                Modifier.heightIn(min = Geometry.MIN_TOUCH_TARGET_DP.dp)
+                Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
                     .clip(CircleShape)
                     .selectable(selected, role = Role.Tab, onClick = { onSelectTab(tab) })
+                    .semantics { contentDescription = label }
                     .then(outline)
                     .padding(horizontal = Spacing.MD_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    localize(tab.labelKey),
+                    label,
+                    Modifier.clearAndSetSemantics { },
                     color = Color(if (selected) Colors.TEXT_PRIMARY else Colors.TEXT_SECONDARY),
                     fontSize = Typography.CAPTION_SP.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -130,49 +136,53 @@ private fun IslandTabs(
 }
 
 @Composable
-private fun ExpandedTabPanel(
+private fun ExpandedAlerts(
     state: OlloIslandUiState,
     localize: (String) -> String,
-    onPetMascot: () -> Unit,
 ) {
-    val label = when (state.activeTab) {
-        FfiActiveTab.MEDIA, FfiActiveTab.SHELF, FfiActiveTab.FOCUS -> return
-        FfiActiveTab.ALERTS -> when (state.slotKind) {
-            FfiSlotKind.CRITICAL_CALL, FfiSlotKind.PRIVACY_ALERT, FfiSlotKind.SMART_NOTIFICATION -> state.summaryText
-            else -> localize("ollo-alerts-empty")
-        }
-        FfiActiveTab.COMPANION -> state.mascot.speechText ?: localize("ollo-mascot-greeting")
+    val label = when (state.slotKind) {
+        FfiSlotKind.CRITICAL_CALL, FfiSlotKind.PRIVACY_ALERT, FfiSlotKind.SMART_NOTIFICATION -> state.summaryText
+        else -> localize("ollo-alerts-empty")
     }
-    Row(
+    Text(
+        label,
         Modifier.fillMaxWidth()
             .background(Color(Colors.BG_ELEVATED), RoundedCornerShape(Geometry.PILL_CORNER_RADIUS_DP.dp))
             .padding(Spacing.SM_DP.dp),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.SM_DP.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (state.activeTab == FfiActiveTab.COMPANION && state.config.mascotCompanion) MascotOrb(state.mascot)
-        Text(
-            label, Modifier.weight(1f), color = Color(Colors.TEXT_PRIMARY),
-            fontSize = Typography.BODY_SP.sp,
-        )
-        if (state.activeTab == FfiActiveTab.COMPANION && state.config.mascotCompanion) {
-            IslandAction(localize("ollo-action-pet-mascot"), onClick = onPetMascot)
-        }
-    }
+        color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.BODY_SP.sp,
+    )
 }
 
 @Composable
-internal fun IslandAction(label: String, description: String? = null, onClick: () -> Unit) {
+internal fun IslandAction(
+    label: String,
+    description: String? = null,
+    secondary: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val background = if (!enabled || secondary) Colors.BG_ELEVATED else Colors.ACCENT_EMERALD
+    val foreground = when {
+        !enabled -> Colors.TEXT_SECONDARY
+        secondary -> Colors.TEXT_PRIMARY
+        else -> Colors.BG_OBSIDIAN
+    }
     Box(
         Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
             .clip(CircleShape)
-            .background(Color(Colors.ACCENT_EMERALD))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (description != null) stateDescription = description }
+            .background(Color(background))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                if (description != null) stateDescription = description
+            }
             .padding(horizontal = Spacing.MD_DP.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color(Colors.BG_OBSIDIAN), fontSize = Typography.CAPTION_SP.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            label, Modifier.clearAndSetSemantics { }, color = Color(foreground),
+            fontSize = Typography.CAPTION_SP.sp, fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

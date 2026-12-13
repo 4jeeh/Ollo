@@ -20,6 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,9 +129,10 @@ private fun TransportButton(label: String, onClick: () -> Unit) {
     Box(
         Modifier.sizeIn(minWidth = Geometry.MIN_TOUCH_TARGET_DP.dp, minHeight = Geometry.MIN_TOUCH_TARGET_DP.dp)
             .clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
             .padding(horizontal = Spacing.SM_DP.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.BODY_SP.sp)
+        Text(label, Modifier.clearAndSetSemantics { }, color = Color(Colors.TEXT_PRIMARY), fontSize = Typography.BODY_SP.sp)
     }
 }

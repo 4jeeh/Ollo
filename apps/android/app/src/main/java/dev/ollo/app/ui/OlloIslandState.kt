@@ -23,6 +23,13 @@ internal class IslandTickClock {
     }
 }
 
+internal fun computeMascotWakeDelayMs(nextWakeMs: ULong?, nowMs: Long): Long? {
+    val deadline = nextWakeMs ?: return null
+    val now = nowMs.coerceAtLeast(0L).toULong()
+    if (deadline <= now) return 1L
+    return (deadline - now).coerceAtMost((Long.MAX_VALUE - 1).toULong()).toLong()
+}
+
 @Composable
 internal fun rememberOlloIslandState(runtime: OlloRuntime): MutableState<OlloIslandUiState> {
     val bridge = runtime.bridge
@@ -60,6 +67,15 @@ internal fun rememberOlloIslandState(runtime: OlloRuntime): MutableState<OlloIsl
                     if (state.value.nextTickAtMs == deadline) break
                 }
             }
+        }
+    }
+    val nextWakeMs = state.value.mascot.nextWakeMs
+    LaunchedEffect(bridge, nextWakeMs) {
+        // Core uses null to park the mascot; a non-null deadline may be a reactive expiry in any mood.
+        val delayMs = computeMascotWakeDelayMs(nextWakeMs, SystemClock.uptimeMillis()) ?: return@LaunchedEffect
+        delay(delayMs)
+        if (state.value.mascot.nextWakeMs == nextWakeMs) {
+            runtime.publish(bridge.tick(0u, SystemClock.uptimeMillis()))
         }
     }
     return state

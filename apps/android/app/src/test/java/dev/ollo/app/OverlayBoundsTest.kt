@@ -13,11 +13,11 @@ import uniffi.ollo_ffi.FfiShellMode
 
 class OverlayBoundsTest {
     @Test
-    fun compactCallWindowFitsTheMuteTarget() {
+    fun compactWindowFitsBothTheExpandAndMuteTargets() {
         val compact = OlloIslandUiState(shellMode = FfiShellMode.COMPACT, heightDp = Geometry.COMPACT_HEIGHT_DP)
         val call = compact.copy(call = FfiCallState("Ada", 1u, false))
         assertEquals(Geometry.MIN_TOUCH_TARGET_DP.toInt(), overlayBoundsPx(call, 1f).height)
-        assertEquals(Geometry.COMPACT_HEIGHT_DP.toInt(), overlayBoundsPx(compact, 1f).height)
+        assertEquals(Geometry.MIN_TOUCH_TARGET_DP.toInt(), overlayBoundsPx(compact, 1f).height)
     }
 
     @Test
@@ -28,21 +28,21 @@ class OverlayBoundsTest {
             heightDp = Geometry.EXPANDED_HEIGHT_DP,
         )
 
-        assertEquals(OverlayBoundsPx(331, 95, 21), overlayBoundsPx(collapsed, 2.625f))
+        assertEquals(OverlayBoundsPx(331, 116, 21), overlayBoundsPx(collapsed, 2.625f))
         assertEquals(OverlayBoundsPx(1082, 515, 21), overlayBoundsPx(expanded, 2.625f))
     }
 
     @Test
     fun roundsIntermediateSnapshotDimensionsToPixels() {
-        val frame = OlloIslandUiState(widthDp = 127.4f, heightDp = 37.2f)
-        assertEquals(OverlayBoundsPx(334, 98, 21), overlayBoundsPx(frame, 2.625f))
+        val frame = OlloIslandUiState(widthDp = 127.4f, heightDp = 45.2f)
+        assertEquals(OverlayBoundsPx(334, 119, 21), overlayBoundsPx(frame, 2.625f))
     }
 
     @Test
     fun placesCapsuleBelowCenterPunchHoleAndTopNotch() {
         val collapsed = OlloIslandUiState()
-        assertEquals(OverlayBoundsPx(126, 36, 36), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 28)))
-        assertEquals(OverlayBoundsPx(126, 36, 60), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 52)))
+        assertEquals(OverlayBoundsPx(126, 44, 36), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 28)))
+        assertEquals(OverlayBoundsPx(126, 44, 60), overlayBoundsPx(collapsed, 1f, cutout = CutoutInsetsPx(top = 52)))
     }
 
     @Test

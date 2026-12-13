@@ -1,6 +1,6 @@
 # Plan: Phase 3 File Shelf, Productivity & Settings
 
-- **Status:** `Ready`
+- **Status:** `In Progress (Local Merge Gate Passed — Awaiting CI)`
 - **Execution Mode:** `orca-workers` (Koordinator mengerjakan Pre-Flight & Step 0 secara berurutan di `phase3-coord`, lalu men-spawn Track A dan Track B secara paralel lewat `ORCA orchestration worker-start`)
 - **Base Branch:** `main`
 - **Target Branch / Worktree:** `phase3-coord`
@@ -171,16 +171,16 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 ### Step 1: Track A — Windows OLE Drag-Drop, Clipboard, Notes/Config Persistence & Interactive Settings (`phase3-win-a`)
 
-- [ ] **1.1 OLE `IDropTarget` & `DoDragDrop` File Shelf (`crates/ollo-platform-win/src/shell/shelf.rs`):**
+- [x] **1.1 OLE `IDropTarget` & `DoDragDrop` File Shelf (`crates/ollo-platform-win/src/shell/shelf.rs`):**
   - Gunakan `OleInitialize` (dengan RAII `Drop` `OleUninitialize`) dan `RegisterDragDrop` / `RevokeDragDrop` pada overlay HWND (seluruh metode COM `DragEnter`, `DragOver`, `DragLeave`, `Drop` dibungkus `callback_boundary` / `catch_unwind`).
   - Saat drag masuk ke area pill (`CF_HDROP`), kirim `AppAction::SetDragHover { active: true, ... }` tanpa mencuri fokus; saat drop, salin file secara bounded di background worker ke `%LOCALAPPDATA%\Ollo\shelf\` lewat helper `ollo-core` (`copy_into_shelf_sandbox`) -> `StageShelfItem`.
   - Implementasikan drag-out (`DoDragDrop` + `IDataObject` dengan `CF_HDROP`) atau fallback `Shell` open/export dari aksi `ExportShelfItem` di tab `Shelf`, serta hapus file salinan di sandbox saat `RemoveShelfItem`/`ClearShelf`.
 
-- [ ] **1.2 Event-Driven Clipboard Watcher & Pomodoro 1s Timer (`crates/ollo-platform-win/src/shell/watchers/clipboard.rs` + `timers.rs`):**
+- [x] **1.2 Event-Driven Clipboard Watcher & Pomodoro 1s Timer (`crates/ollo-platform-win/src/shell/watchers/clipboard.rs` + `timers.rs`):**
   - Daftarkan `AddClipboardFormatListener` / `RemoveClipboardFormatListener` (`WM_CLIPBOARDUPDATE`) untuk menangkap perubahan teks clipboard (`CF_UNICODETEXT`) secara event-driven (`0%` idle CPU), menghormati `ExcludeClipboardContentFromMonitorProcessing` / `privacy_redaction`, dan melayani `take_clipboard_requests()` kembali ke Windows clipboard.
   - Tambah `POMODORO_TIMER_ID` (`1000 ms`) di `timers.rs` yang aktif **hanya** saat `snapshot.pomodoro.is_running == true` dan langsung `KillTimer` saat jeda/berhenti.
 
-- [ ] **1.3 Persistensi Atomik Config/Notes & Interactive Destroy-on-Close Settings (`crates/ollo-platform-win/src/shell/`):**
+- [x] **1.3 Persistensi Atomik Config/Notes & Interactive Destroy-on-Close Settings (`crates/ollo-platform-win/src/shell/`):**
   - Muat `OlloConfig` dan `NotesStore` saat startup dari `%LOCALAPPDATA%\Ollo\` (bila ada) dan simpan atomik saat berubah (`config_dirty` / `notes_dirty`) di luar hot path render.
   - Hubungkan `window.rs`, `gpu.rs`, dan `shell/mod.rs` ke `build_settings_scene` + `SettingsLayoutRegions` (`!state.overlay`): klik kontrol bahasa, penempatan pill, auto-shrink fullscreen, dan toggle fitur di jendela Settings langsung memperbarui `OlloCore` dan **1:1 live Island preview** di atasnya, termasuk dukungan drag/paste scratch notes atau toggle fitur tanpa merusak **Destroy-on-Close** (`WM_CLOSE` tetap menjatuhkan 100% HWND + `CompositionSurface` + layout Settings).
   - Perluas unit test (`cargo test -p ollo-platform-win`) dan `--overlay-spike --smoke` (`crates/ollo-platform-win/src/shell/smoke.rs`) untuk memverifikasi alur Pomodoro tick/reset + timer mati saat pause, drag-hover/stage/remove shelf, clipboard redaction, dan klik toggle di jendela Settings + teardown bersih.
@@ -189,17 +189,17 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 ### Step 2: Track B — Android Share Sheet, Shelf UI, Productivity & Settings (`phase3-android-b`)
 
-- [ ] **2.1 Sandbox Shelf Repository, `FileProvider` & Share Sheet Intake (`apps/android`):**
+- [x] **2.1 Sandbox Shelf Repository, `FileProvider` & Share Sheet Intake (`apps/android`):**
   - Tambah `res/xml/file_paths.xml` yang hanya mengekspose direktori internal `files/shelf/` + daftarkan `<provider android:name="androidx.core.content.FileProvider" ...>` serta intent-filter `ACTION_SEND` & `ACTION_SEND_MULTIPLE` di `AndroidManifest.xml`.
   - Buat `OlloStorageRepository.kt` untuk menyimpan `config.json` & `notes.txt` secara atomik (`write tmp -> rename`), menyalin URI intake Share Sheet ke `files/shelf/` dengan sanitasi nama file + batas ukuran (`MAX_FILE_BYTES`), dan mengekspor URI `FileProvider` untuk share-out dari tab `Shelf`.
   - Sinkronkan lifecycle `OlloAccessibilityService`, `MainActivity`, dan `OlloCoreBridge` memakai store bersama tersebut.
 
-- [ ] **2.2 Pomodoro 1s Loop, Notes & Clipboard History (`apps/android`):**
+- [x] **2.2 Pomodoro 1s Loop, Notes & Clipboard History (`apps/android`):**
   - Jalankan coroutine ticker 1 detik yang hanya aktif selama `uiState.pomodoroRunning == true` (`0%` CPU saat pause/idle), plus tombol `Reset` di UI tab `Focus`.
   - Tambah panel **Scratch Notes** & **Clipboard History** (mengambil teks clipboard atas aksi user / foreground tanpa melanggar batasan background clipboard Android 10+, dan memfilter `ClipDescription.EXTRA_IS_SENSITIVE` + heuristic OTP saat `privacy_redaction` aktif).
   - Pastikan semua overlay input tetap menjaga `FLAG_NOT_FOCUSABLE` saat tidak mengetik dan tidak pernah memicu fokus nyasar.
 
-- [ ] **2.3 Compose UI `Shelf`, `Focus`, `DragTarget` & Layar Settings (`apps/android/.../ui/` & `MainActivity.kt`):**
+- [x] **2.3 Compose UI `Shelf`, `Focus`, `DragTarget` & Layar Settings (`apps/android/.../ui/` & `MainActivity.kt`):**
   - Buat sub-komponen ringkas (tiap file `< 300` baris, memakai `OlloDesignTokens`) seperti `IslandShelfContent.kt`, `IslandFocusContent.kt`, dan `OlloSettingsPanel.kt`:
     - Tab `Shelf`: daftar file tersimpan, tombol **Share out**, tombol hapus satu per satu / bersihkan semua, serta info hint Share-in ke Ollo.
     - Tab `Focus`: countdown Pomodoro + `Start/Pause` + `Reset`, ringkas Notes & entri Clipboard terbaru (Copy / Clear).
@@ -210,22 +210,22 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 ### Step 3: Integrasi, Visual Review & Push (`phase3-coord`)
 
-- [ ] Review diff kedua worker (`phase3-win-a` dan `phase3-android-b`) memakai `ponytail-review`, `security-audit` fokus CWE-22 & CWE-200, dan `docs/os-capabilities-matrix.md`.
-- [ ] Merge berurutan ke `phase3-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
+- [x] Review diff kedua worker (`phase3-win-a` dan `phase3-android-b`) memakai `ponytail-review`, `security-audit` fokus CWE-22 & CWE-200, dan `docs/os-capabilities-matrix.md`.
+- [x] Merge berurutan ke `phase3-coord`, selesaikan konflik kecil (jika ada), lalu rilis worker & hapus child worktrees (`ORCA orchestration worker-release` & `ORCA worktree rm`).
 - [ ] Jalankan seluruh Mandatory Merge Gate di bawah sebelum merge ke `main` dan verifikasi status CI GitHub Actions (`.github/workflows/ci.yml`: `guards-and-tokens`, `rust-matrix`, `macos-swift`, `android-check`).
 
 ---
 
 ## Mandatory Merge Gate
 
-- [ ] `python scripts/gen-tokens.py --check`
-- [ ] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1` (Windows) / `./scripts/check-guards.sh` (Unix)
-- [ ] `cargo fmt --all --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] `cargo run -p ollo-desktop -- --selftest`
-- [ ] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual semua PNG (`read_file`, termasuk `ollo_drag_target.png`, `ollo_expanded_shelf.png`, dan `ollo_settings.png`)
-- [ ] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
-- [ ] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
+- [x] `python scripts/gen-tokens.py --check`
+- [x] `powershell -ExecutionPolicy Bypass -File .\scripts\check-guards.ps1` (Windows) / `./scripts/check-guards.sh` (Unix)
+- [x] `cargo fmt --all --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] `cargo run -p ollo-desktop -- --selftest`
+- [x] `cargo run -p ollo-desktop -- --render-preview .preview` + inspeksi visual semua PNG (`read_file`, termasuk `ollo_drag_target.png`, `ollo_expanded_shelf.png`, dan `ollo_settings.png`)
+- [x] `cargo run -p ollo-desktop -- --overlay-spike --smoke` (di host Windows)
+- [x] Android: `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug` (di `apps/android/`)
 - [ ] `.github/workflows/ci.yml` hijau penuh di GitHub (`ubuntu-latest`, `macos-latest`, `windows-latest`)
-- [ ] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`
+- [x] Jalankan `ponytail-review` pada diff final sebelum merge ke `main`

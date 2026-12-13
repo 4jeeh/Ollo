@@ -1,10 +1,14 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use ollo_core::generated_tokens::geometry;
 use ollo_core::{
-    ActiveTab, AppAction, CallSnapshot, LocaleId, MediaSnapshot, OlloConfig, OlloCore, ShellMode,
+    ActiveTab, AppAction, CallSnapshot, FeatureFlagKind, LocaleId, MediaSnapshot, OlloConfig,
+    OlloCore, ShelfEntry, ShellMode, ShellPlacement,
 };
-use ollo_renderer::{build_accesskit_tree, build_gpu_scene, render_offscreen_png};
+use ollo_renderer::{
+    build_accesskit_tree, build_gpu_scene, render_offscreen_png, render_settings_offscreen_png,
+};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -163,7 +167,7 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let previews: [(&str, Vec<AppAction>); 8] = [
+    let previews: [(&str, Vec<AppAction>); 10] = [
         ("collapsed", vec![]),
         (
             "compact",
@@ -209,6 +213,14 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
                 mic_active: true,
                 cam_active: true,
                 app_name: Some("Meet".to_owned()),
+            }],
+        ),
+        (
+            "drag_target",
+            vec![AppAction::SetDragHover {
+                active: true,
+                file_count: 2,
+                now_ms: 100,
             }],
         ),
         (
@@ -260,9 +272,42 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
             ],
         ),
         (
+            "expanded_shelf",
+            vec![
+                AppAction::StageShelfItem(ShelfEntry {
+                    id: "s1".to_owned(),
+                    display_name: "architecture-brief.pdf".to_owned(),
+                    safe_rel_path: "s1_architecture-brief.pdf".to_owned(),
+                    size_bytes: 245_760,
+                    mime_hint: "application/pdf".to_owned(),
+                }),
+                AppAction::StageShelfItem(ShelfEntry {
+                    id: "s2".to_owned(),
+                    display_name: "design-tokens.json".to_owned(),
+                    safe_rel_path: "s2_design-tokens.json".to_owned(),
+                    size_bytes: 1_840,
+                    mime_hint: "application/json".to_owned(),
+                }),
+                AppAction::SelectTab(ActiveTab::Shelf),
+            ],
+        ),
+        (
             "expanded_focus",
             vec![
                 AppAction::TogglePomodoro,
+                AppAction::UpdateNotes {
+                    text: "Review Phase 3 shelf sandbox & merge gate".to_owned(),
+                },
+                AppAction::PushClipboardEntry {
+                    text: "cargo test --workspace".to_owned(),
+                    sensitive: false,
+                    now_ms: 100,
+                },
+                AppAction::PushClipboardEntry {
+                    text: "482910".to_owned(),
+                    sensitive: false,
+                    now_ms: 120,
+                },
                 AppAction::SelectTab(ActiveTab::Focus),
             ],
         ),
@@ -299,6 +344,55 @@ fn run_render_preview(out_dir: &std::path::Path) -> ExitCode {
                 eprintln!("[FAIL] rendering {name}: {err}");
                 return ExitCode::FAILURE;
             }
+        }
+    }
+
+    let mut settings_core = match OlloCore::new(OlloConfig::default()) {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("[FAIL] OlloCore init failed: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    settings_core.dispatch(AppAction::SetPlacement {
+        placement: ShellPlacement::FloatingCapsule,
+        physical_notch_width_dp: 0.0,
+    });
+    settings_core.dispatch(AppAction::SetFeatureFlag {
+        flag: FeatureFlagKind::PrivacyRedaction,
+        enabled: true,
+    });
+    settings_core.dispatch(AppAction::TriggerHud {
+        key: "hud:volume".to_owned(),
+        metric: "volume".to_owned(),
+        percent: 78,
+        now_ms: 100,
+        ttl_ms: 1800,
+    });
+    for _ in 0..120 {
+        settings_core.dispatch(AppAction::Tick {
+            dt_ms: 16,
+            now_ms: 500,
+        });
+    }
+    let settings_snap = settings_core.state.snapshot();
+    match render_settings_offscreen_png(
+        &settings_snap,
+        &settings_core.i18n,
+        geometry::SETTINGS_WIDTH_DP as u32,
+        geometry::SETTINGS_HEIGHT_DP as u32,
+    ) {
+        Ok(bytes) => {
+            let path = out_dir.join("ollo_settings.png");
+            if let Err(err) = std::fs::write(&path, bytes) {
+                eprintln!("[FAIL] writing {}: {err}", path.display());
+                return ExitCode::FAILURE;
+            }
+            println!("rendered {}", path.display());
+        }
+        Err(err) => {
+            eprintln!("[FAIL] rendering settings: {err}");
+            return ExitCode::FAILURE;
         }
     }
     ExitCode::SUCCESS

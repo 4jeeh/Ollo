@@ -7,8 +7,9 @@ pub mod generated_tokens;
 pub mod i18n;
 pub mod state;
 
-pub use config::{FeatureFlags, LocaleId, OlloConfig, ShellPlacement};
+pub use config::{FeatureFlagKind, FeatureFlags, LocaleId, OlloConfig, ShellPlacement};
 pub use error::OlloError;
+pub use features::{ClipboardEntry, NotesStore, ShelfEntry};
 pub use i18n::I18nCatalog;
 pub use state::{
     ActiveTab, AppAction, AssistantEngine, AssistantRequest, AssistantResponse, CallSnapshot,
@@ -42,6 +43,31 @@ impl OlloCore {
     /// Drains queued outbound media transport commands requested via `AppAction::RequestMediaCommand`.
     pub fn take_media_commands(&mut self) -> Vec<MediaCommand> {
         self.state.take_media_commands()
+    }
+
+    /// Drains queued outbound clipboard write requests requested via `AppAction::CopyClipboardEntry`.
+    pub fn take_clipboard_requests(&mut self) -> Vec<String> {
+        self.state.take_clipboard_requests()
+    }
+
+    /// Drains queued outbound shelf export requests requested via `AppAction::RequestShelfExport`.
+    pub fn take_shelf_exports(&mut self) -> Vec<ShelfEntry> {
+        self.state.take_shelf_exports()
+    }
+
+    /// Drains removed or cleared shelf entries so host shells can delete sandboxed copies safely.
+    pub fn take_removed_shelf_items(&mut self) -> Vec<ShelfEntry> {
+        self.state.take_removed_shelf_items()
+    }
+
+    /// Returns `true` and clears the flag when `OlloConfig` changed since the last drain.
+    pub fn take_config_dirty(&mut self) -> bool {
+        self.state.take_config_dirty()
+    }
+
+    /// Returns `true` and clears the flag when scratch notes changed since the last drain.
+    pub fn take_notes_dirty(&mut self) -> bool {
+        self.state.take_notes_dirty()
     }
 
     /// Resolves a localized string using the active configured locale.

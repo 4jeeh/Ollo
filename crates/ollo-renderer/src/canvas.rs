@@ -21,6 +21,7 @@ pub(crate) const fn with_alpha(tok: RgbaToken, a: u8) -> RgbaToken {
 }
 
 pub(crate) trait DrawCanvas {
+    fn set_transform(&mut self, transform: Affine);
     fn draw_shadow(&mut self, rect: Rect, radius: f64);
     fn fill_rrect(&mut self, rrect: RoundedRect, color: RgbaToken);
     fn stroke_rrect(&mut self, rrect: RoundedRect, stroke: &Stroke, color: RgbaToken);
@@ -31,12 +32,28 @@ pub(crate) trait DrawCanvas {
     fn draw_text(&mut self, shaped: &ShapedText, x: f64, baseline_y: f64, color: RgbaToken);
 }
 
-pub(crate) struct GpuCanvas<'a>(pub &'a mut Scene);
+pub(crate) struct GpuCanvas<'a> {
+    pub scene: &'a mut Scene,
+    pub transform: Affine,
+}
+
+impl<'a> GpuCanvas<'a> {
+    pub fn new(scene: &'a mut Scene) -> Self {
+        Self {
+            scene,
+            transform: Affine::IDENTITY,
+        }
+    }
+}
 
 impl DrawCanvas for GpuCanvas<'_> {
+    fn set_transform(&mut self, transform: Affine) {
+        self.transform = transform;
+    }
+
     fn draw_shadow(&mut self, rect: Rect, radius: f64) {
-        self.0.draw_blurred_rounded_rect(
-            Affine::IDENTITY,
+        self.scene.draw_blurred_rounded_rect(
+            self.transform,
             rect.inset((0.0, -2.0)),
             Color::from_rgba8(0, 0, 0, 110),
             radius,
@@ -45,9 +62,9 @@ impl DrawCanvas for GpuCanvas<'_> {
     }
 
     fn fill_rrect(&mut self, rrect: RoundedRect, color: RgbaToken) {
-        self.0.fill(
+        self.scene.fill(
             Fill::NonZero,
-            Affine::IDENTITY,
+            self.transform,
             to_vello_color(color),
             None,
             &rrect,
@@ -55,19 +72,14 @@ impl DrawCanvas for GpuCanvas<'_> {
     }
 
     fn stroke_rrect(&mut self, rrect: RoundedRect, stroke: &Stroke, color: RgbaToken) {
-        self.0.stroke(
-            stroke,
-            Affine::IDENTITY,
-            to_vello_color(color),
-            None,
-            &rrect,
-        );
+        self.scene
+            .stroke(stroke, self.transform, to_vello_color(color), None, &rrect);
     }
 
     fn fill_path(&mut self, path: &BezPath, color: RgbaToken) {
-        self.0.fill(
+        self.scene.fill(
             Fill::NonZero,
-            Affine::IDENTITY,
+            self.transform,
             to_vello_color(color),
             None,
             path,
@@ -75,14 +87,14 @@ impl DrawCanvas for GpuCanvas<'_> {
     }
 
     fn stroke_path(&mut self, path: &BezPath, stroke: &Stroke, color: RgbaToken) {
-        self.0
-            .stroke(stroke, Affine::IDENTITY, to_vello_color(color), None, path);
+        self.scene
+            .stroke(stroke, self.transform, to_vello_color(color), None, path);
     }
 
     fn fill_circle(&mut self, circle: Circle, color: RgbaToken) {
-        self.0.fill(
+        self.scene.fill(
             Fill::NonZero,
-            Affine::IDENTITY,
+            self.transform,
             to_vello_color(color),
             None,
             &circle,
@@ -90,13 +102,8 @@ impl DrawCanvas for GpuCanvas<'_> {
     }
 
     fn stroke_circle(&mut self, circle: Circle, stroke: &Stroke, color: RgbaToken) {
-        self.0.stroke(
-            stroke,
-            Affine::IDENTITY,
-            to_vello_color(color),
-            None,
-            &circle,
-        );
+        self.scene
+            .stroke(stroke, self.transform, to_vello_color(color), None, &circle);
     }
 
     fn draw_text(&mut self, shaped: &ShapedText, x: f64, baseline_y: f64, color: RgbaToken) {
@@ -105,9 +112,10 @@ impl DrawCanvas for GpuCanvas<'_> {
         }
         let ox = x as f32;
         let oy = baseline_y as f32;
-        self.0
+        self.scene
             .draw_glyphs(&shaped.font)
             .font_size(shaped.size)
+            .transform(self.transform)
             .brush(to_vello_color(color))
             .hint(true)
             .draw(
@@ -127,6 +135,9 @@ pub(crate) struct CpuCanvas<'a> {
 }
 
 impl DrawCanvas for CpuCanvas<'_> {
+    fn set_transform(&mut self, transform: Affine) {
+        self.ctx.set_transform(transform);
+    }
     fn draw_shadow(&mut self, rect: Rect, radius: f64) {
         let shadow_rect = RoundedRect::from_rect(rect.inset((1.0, 2.0)), radius + 1.0);
         self.fill_rrect(

@@ -110,6 +110,8 @@ pub mod geometry {
     pub const EXPANDED_HEIGHT_DP: f32 = 196.0;
     pub const DRAG_TARGET_WIDTH_DP: f32 = 340.0;
     pub const DRAG_TARGET_HEIGHT_DP: f32 = 84.0;
+    pub const SETTINGS_WIDTH_DP: f32 = 460.0;
+    pub const SETTINGS_HEIGHT_DP: f32 = 460.0;
     pub const PILL_CORNER_RADIUS_DP: f32 = 19.0;
     pub const CARD_CORNER_RADIUS_DP: f32 = 28.0;
     pub const NOTCH_EAR_RADIUS_DP: f32 = 14.0;

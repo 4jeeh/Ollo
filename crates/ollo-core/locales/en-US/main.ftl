@@ -48,3 +48,35 @@ ollo-mascot-focus = Staying locked in with you.
 ollo-mascot-music = Vibing to { $title }.
 ollo-settings-title = Ollo Settings
 ollo-settings-destroy-hint = Window closes cleanly with zero idle RAM.
+ollo-shelf-drop-hint = Drop files to add to Shelf
+ollo-shelf-clear = Clear
+ollo-shelf-remove = Remove
+ollo-shelf-share = Share
+ollo-shelf-drag-count = { $count ->
+    [one] Drop { $count } file onto Shelf
+   *[other] Drop { $count } files onto Shelf
+}
+ollo-action-focus-reset = Reset
+ollo-notes-title = Notes
+ollo-notes-empty = No scratch notes yet
+ollo-clipboard-title = Clipboard
+ollo-clipboard-empty = Clipboard history is empty
+ollo-clipboard-copy = Copy
+ollo-clipboard-clear = Clear
+ollo-clipboard-redacted = Sensitive content hidden
+ollo-settings-locale = Language
+ollo-settings-placement = Placement
+ollo-settings-features = Features
+ollo-settings-placement-notch = Notch
+ollo-settings-placement-floating = Floating
+ollo-settings-placement-split = Split
+ollo-settings-autoshrink = Auto-shrink in fullscreen
+ollo-settings-feature-media = Media & Lyrics
+ollo-settings-feature-visualizer = Visualizer
+ollo-settings-feature-hud = System HUDs
+ollo-settings-feature-notifications = Smart Alerts
+ollo-settings-feature-shelf = File Shelf
+ollo-settings-feature-pomodoro = Focus Timer
+ollo-settings-feature-privacy-redaction = Privacy Redaction
+ollo-settings-feature-mascot = Companion
+ollo-action-mic-permission = Allow Audio Visualizer (Mic)

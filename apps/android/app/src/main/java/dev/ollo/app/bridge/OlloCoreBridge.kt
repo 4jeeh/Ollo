@@ -5,17 +5,38 @@ import java.util.logging.Level
 import java.util.logging.Logger
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiCallState
-import uniffi.ollo_ffi.FfiMediaCommand
-import uniffi.ollo_ffi.FfiMediaInput
-import uniffi.ollo_ffi.FfiMediaState
+import uniffi.ollo_ffi.FfiClipboardEntry
+import uniffi.ollo_ffi.FfiConfigState
+import uniffi.ollo_ffi.FfiFeatureFlag
 import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMediaCommand
+import uniffi.ollo_ffi.FfiMediaInput
+import uniffi.ollo_ffi.FfiMediaState
 import uniffi.ollo_ffi.FfiPlacement
+import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 import uniffi.ollo_ffi.OlloCoreHandle
+
+fun defaultFfiConfigState(
+    locale: FfiLocale = FfiLocale.EN_US,
+    placement: FfiPlacement = FfiPlacement.FLOATING_CAPSULE,
+): FfiConfigState = FfiConfigState(
+    locale = locale,
+    placement = placement,
+    autoShrinkFullscreen = true,
+    mediaLyrics = true,
+    audioVisualizer = true,
+    transientHuds = true,
+    smartNotifications = true,
+    fileShelf = true,
+    pomodoro = true,
+    mascotCompanion = true,
+    privacyRedaction = false,
+)
 
 data class OlloIslandUiState(
     val widthDp: Float = OlloDesignTokens.Geometry.COLLAPSED_WIDTH_DP,
@@ -25,6 +46,7 @@ data class OlloIslandUiState(
     val shellMode: FfiShellMode = FfiShellMode.COLLAPSED,
     val isAnimating: Boolean = false,
     val localeTag: String = "en-US",
+    val config: FfiConfigState = defaultFfiConfigState(),
     val contentOpacity: Float = 1f,
     val nextTickAtMs: Long? = null,
     val activeSlotKey: String? = null,
@@ -36,9 +58,12 @@ data class OlloIslandUiState(
     val media: FfiMediaState? = null,
     val call: FfiCallState? = null,
     val notificationAccessGranted: Boolean = true,
-    val pomodoroRemainingSecs: UInt = 0u,
+    val pomodoroRemainingSecs: UInt = 1500u,
     val pomodoroRunning: Boolean = false,
     val shelfCount: UInt = 0u,
+    val shelfItems: List<FfiShelfEntry> = emptyList(),
+    val notesText: String = "",
+    val clipboard: List<FfiClipboardEntry> = emptyList(),
     val mascot: FfiMascotIntent = FfiMascotIntent(
         FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null,
     ),
@@ -55,6 +80,7 @@ interface OlloCoreBridge : AutoCloseable {
     fun toggleExpanded(): OlloIslandUiState
     fun selectTab(tab: FfiActiveTab): OlloIslandUiState
     fun togglePomodoro(): OlloIslandUiState
+    fun resetPomodoro(): OlloIslandUiState
     fun petMascot(): OlloIslandUiState
     fun updateMedia(nowMs: Long, media: FfiMediaInput?): OlloIslandUiState
     fun requestMediaCommand(command: FfiMediaCommand): OlloIslandUiState
@@ -64,8 +90,26 @@ interface OlloCoreBridge : AutoCloseable {
     fun updatePrivacy(nowMs: Long, micActive: Boolean, camActive: Boolean, appName: String?): OlloIslandUiState
     fun triggerVolumeHud(percent: Int, nowMs: Long): OlloIslandUiState
     fun triggerBatteryHud(percent: Int, nowMs: Long): OlloIslandUiState
+    fun setDragHover(active: Boolean, fileCount: UInt, nowMs: Long): OlloIslandUiState
+    fun stageShelfItem(entry: FfiShelfEntry): OlloIslandUiState
+    fun removeShelfItem(id: String): OlloIslandUiState
+    fun clearShelf(): OlloIslandUiState
+    fun requestShelfExport(id: String): OlloIslandUiState
+    fun takeShelfExports(): List<FfiShelfEntry>
+    fun takeRemovedShelfItems(): List<FfiShelfEntry>
+    fun updateNotes(text: String): OlloIslandUiState
+    fun pushClipboardEntry(text: String, sensitive: Boolean, nowMs: Long): OlloIslandUiState
+    fun copyClipboardEntry(id: ULong): OlloIslandUiState
+    fun takeClipboardRequests(): List<String>
+    fun clearClipboard(): OlloIslandUiState
     fun localize(key: String): String
     fun setLocale(localeTag: String): OlloIslandUiState
+    fun setPlacement(placement: FfiPlacement, physicalNotchWidthDp: Float = 0f): OlloIslandUiState
+    fun setAutoShrinkFullscreen(enabled: Boolean): OlloIslandUiState
+    fun setFeatureFlag(flag: FfiFeatureFlag, enabled: Boolean): OlloIslandUiState
+    fun takeConfigDirty(): Boolean
+    fun takeNotesDirty(): Boolean
+    fun exportConfigJson(): String
     fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState
 }
 
@@ -80,6 +124,21 @@ fun createOlloCoreBridge(localeTag: String = "en-US"): OlloCoreBridge {
     }
 }
 
+fun createOlloCoreBridgeFromStorage(
+    configJson: String,
+    initialNotes: String,
+    fallbackLocaleTag: String = "en-US",
+): OlloCoreBridge {
+    val fallbackLocale = fallbackLocaleTag.toFfiLocale()
+    return runCatching<OlloCoreBridge> {
+        NativeOlloCoreBridge(OlloCoreHandle.newFromConfigJson(configJson, initialNotes))
+    }.getOrElse { failure ->
+        if (failure !is Exception && failure !is LinkageError) throw failure
+        Logger.getLogger("dev.ollo.app.bridge").log(Level.WARNING, "Ollo native core unavailable", failure)
+        FallbackOlloCoreBridge(fallbackLocale.tag, initialNotes)
+    }
+}
+
 internal fun String.toFfiLocale(): FfiLocale =
     if (substringBefore('-').equals("id", ignoreCase = true)) FfiLocale.ID_ID else FfiLocale.EN_US
 
@@ -88,4 +147,3 @@ internal val FfiLocale.tag: String
         FfiLocale.EN_US -> "en-US"
         FfiLocale.ID_ID -> "id-ID"
     }
-

@@ -257,7 +257,8 @@ mod tests {
             layout.action(375, 85),
             Some(AppAction::SelectTab(ActiveTab::Focus))
         );
-        assert_eq!(layout.action(540, 195), Some(AppAction::TogglePomodoro));
+        assert_eq!(layout.action(520, 150), Some(AppAction::TogglePomodoro));
+        assert_eq!(layout.action(620, 150), Some(AppAction::ResetPomodoro));
         assert_eq!(layout.action(630, 35), Some(AppAction::ToggleExpanded));
         assert_eq!(layout.action(375, 15), None);
         assert_eq!(layout.action(0, 0), None);

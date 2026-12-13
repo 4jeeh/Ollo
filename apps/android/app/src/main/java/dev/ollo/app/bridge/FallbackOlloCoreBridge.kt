@@ -4,21 +4,43 @@ import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import dev.ollo.app.generated.OlloDesignTokens.Motion
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiCallState
+import uniffi.ollo_ffi.FfiClipboardEntry
+import uniffi.ollo_ffi.FfiFeatureFlag
+import uniffi.ollo_ffi.FfiLocale
+import uniffi.ollo_ffi.FfiMascotMood
 import uniffi.ollo_ffi.FfiMediaCommand
 import uniffi.ollo_ffi.FfiMediaInput
 import uniffi.ollo_ffi.FfiMediaState
-import uniffi.ollo_ffi.FfiLocale
-import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiPlacement
+import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 
-internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
+internal class FallbackOlloCoreBridge(
+    localeTag: String,
+    initialNotes: String = "",
+) : OlloCoreBridge {
     private data class Hud(val metric: String, val percent: UByte, val expiresAtMs: Long)
+    private data class StoredClip(val entry: FfiClipboardEntry, val rawText: String?)
 
-    private var state = OlloIslandUiState(localeTag = localeTag.toFfiLocale().tag)
+    private var state = OlloIslandUiState(
+        localeTag = localeTag.toFfiLocale().tag,
+        config = defaultFfiConfigState(locale = localeTag.toFfiLocale()),
+        notesText = initialNotes,
+    )
     private var expanded = false
+    private var dragHoverCount: UInt? = null
     private var hud: Hud? = null
+    private var pomodoroAccumMs = 0u
+    private var nextClipId = 1uL
+    private var configDirty = false
+    private var notesDirty = false
     private val commands = ArrayDeque<FfiMediaCommand>()
+    private val clipboardRequests = ArrayDeque<String>()
+    private val shelfExports = ArrayDeque<FfiShelfEntry>()
+    private val shelfRemovals = ArrayDeque<FfiShelfEntry>()
+    private val shelfEntries = mutableListOf<FfiShelfEntry>()
+    private val clipEntries = mutableListOf<StoredClip>()
 
     override fun currentState(): OlloIslandUiState {
         val privacyKey = when {
@@ -29,16 +51,19 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
         }
         val call = state.call
         val media = state.media
-        val visibleHud = hud.takeIf { privacyKey == null && call == null }
+        val dragCount = dragHoverCount.takeIf { call == null && privacyKey == null }
+        val visibleHud = hud.takeIf { privacyKey == null && call == null && dragCount == null }
         val mode = when {
             expanded -> FfiShellMode.EXPANDED
             call != null -> FfiShellMode.COMPACT
             privacyKey != null || visibleHud != null -> FfiShellMode.PEEK
+            dragCount != null -> FfiShellMode.DRAG_TARGET
             media != null || state.pomodoroRunning -> FfiShellMode.COMPACT
             else -> FfiShellMode.COLLAPSED
         }
         val (width, height) = when (mode) {
             FfiShellMode.EXPANDED -> Geometry.EXPANDED_WIDTH_DP to Geometry.EXPANDED_HEIGHT_DP
+            FfiShellMode.DRAG_TARGET -> Geometry.DRAG_TARGET_WIDTH_DP to Geometry.DRAG_TARGET_HEIGHT_DP
             FfiShellMode.PEEK -> Geometry.PEEK_WIDTH_DP to Geometry.PEEK_HEIGHT_DP
             FfiShellMode.COMPACT -> Geometry.COMPACT_WIDTH_DP to Geometry.COMPACT_HEIGHT_DP
             else -> Geometry.COLLAPSED_WIDTH_DP to Geometry.COLLAPSED_HEIGHT_DP
@@ -51,6 +76,7 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
             summaryText = when {
                 call != null -> call.caller.ifBlank { localize("ollo-call-active") }
                 privacyKey != null -> localize(privacyKey)
+                dragCount != null -> localize("ollo-shelf-drop-hint")
                 visibleHud != null -> "${localize("ollo-hud-${visibleHud.metric}")} ${visibleHud.percent}%"
                 media != null -> media.lyricLine ?: media.title
                 state.pomodoroRunning -> localize("ollo-tab-focus")
@@ -60,6 +86,7 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
             activeSlotKey = when {
                 call != null -> "call:active"
                 privacyKey != null -> "privacy:sensors"
+                dragCount != null -> "drag:hover"
                 visibleHud != null -> "hud:${visibleHud.metric}"
                 media != null -> "media:active"
                 state.pomodoroRunning -> "focus:pomodoro"
@@ -68,12 +95,16 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
             slotKind = when {
                 call != null -> FfiSlotKind.CRITICAL_CALL
                 privacyKey != null -> FfiSlotKind.PRIVACY_ALERT
+                dragCount != null -> FfiSlotKind.DRAG_HOVER
                 visibleHud != null -> FfiSlotKind.TRANSIENT_HUD
                 media != null -> FfiSlotKind.MEDIA_LIVE
                 state.pomodoroRunning -> FfiSlotKind.FOCUS_TIMER
                 else -> null
             },
             hudPercent = visibleHud?.percent,
+            shelfCount = shelfEntries.size.toUInt(),
+            shelfItems = shelfEntries.toList(),
+            clipboard = clipEntries.map { it.entry },
         )
     }
 
@@ -114,7 +145,15 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
     }
 
     override fun togglePomodoro(): OlloIslandUiState {
+        if (!state.config.pomodoro && !state.pomodoroRunning) return currentState()
+        pomodoroAccumMs = 0u
         state = state.copy(pomodoroRunning = !state.pomodoroRunning)
+        return currentState()
+    }
+
+    override fun resetPomodoro(): OlloIslandUiState {
+        pomodoroAccumMs = 0u
+        state = state.copy(pomodoroRunning = false, pomodoroRemainingSecs = 1500u)
         return currentState()
     }
 
@@ -140,13 +179,155 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
         triggerHud("battery", percent, nowMs)
 
     private fun triggerHud(metric: String, percent: Int, nowMs: Long): OlloIslandUiState {
-        hud = Hud(metric, percent.coerceIn(0, 100).toUByte(), nowMs + Motion.HUD_AUTO_DISMISS_MS)
+        if (state.config.transientHuds) {
+            hud = Hud(metric, percent.coerceIn(0, 100).toUByte(), nowMs + Motion.HUD_AUTO_DISMISS_MS)
+        }
+        return currentState()
+    }
+
+    override fun setDragHover(active: Boolean, fileCount: UInt, nowMs: Long): OlloIslandUiState {
+        dragHoverCount = if (active && state.config.fileShelf) fileCount else null
+        return currentState()
+    }
+
+    override fun stageShelfItem(entry: FfiShelfEntry): OlloIslandUiState {
+        if (state.config.fileShelf && shelfEntries.size < 24) {
+            shelfEntries.removeAll { it.id == entry.id }
+            shelfEntries.add(entry)
+        }
+        return currentState()
+    }
+
+    override fun removeShelfItem(id: String): OlloIslandUiState {
+        val idx = shelfEntries.indexOfFirst { it.id == id }
+        if (idx >= 0) shelfRemovals.addLast(shelfEntries.removeAt(idx))
+        return currentState()
+    }
+
+    override fun clearShelf(): OlloIslandUiState {
+        shelfEntries.forEach { shelfRemovals.addLast(it) }
+        shelfEntries.clear()
+        return currentState()
+    }
+
+    override fun requestShelfExport(id: String): OlloIslandUiState {
+        shelfEntries.firstOrNull { it.id == id }?.let { shelfExports.addLast(it) }
+        return currentState()
+    }
+
+    override fun takeShelfExports(): List<FfiShelfEntry> =
+        shelfExports.toList().also { shelfExports.clear() }
+
+    override fun takeRemovedShelfItems(): List<FfiShelfEntry> =
+        shelfRemovals.toList().also { shelfRemovals.clear() }
+
+    override fun updateNotes(text: String): OlloIslandUiState {
+        val normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+        if (state.notesText != normalized) {
+            state = state.copy(notesText = normalized)
+            notesDirty = true
+        }
+        return currentState()
+    }
+
+    override fun pushClipboardEntry(text: String, sensitive: Boolean, nowMs: Long): OlloIslandUiState {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return currentState()
+        val redact = sensitive || state.config.privacyRedaction || looksSensitive(trimmed)
+        if (redact) {
+            if (clipEntries.firstOrNull()?.entry?.redacted == true) {
+                val top = clipEntries[0]
+                clipEntries[0] = top.copy(entry = top.entry.copy(capturedAtMs = nowMs.toULong()))
+            } else {
+                clipEntries.add(
+                    0,
+                    StoredClip(FfiClipboardEntry(nextClipId++, "", true, nowMs.toULong()), null),
+                )
+            }
+        } else {
+            clipEntries.removeAll { !it.entry.redacted && it.rawText == text }
+            val preview = trimmed.replace(Regex("\\s+"), " ").take(80)
+            clipEntries.add(
+                0,
+                StoredClip(FfiClipboardEntry(nextClipId++, preview, false, nowMs.toULong()), text),
+            )
+        }
+        while (clipEntries.size > 12) clipEntries.removeAt(clipEntries.lastIndex)
+        return currentState()
+    }
+
+    override fun copyClipboardEntry(id: ULong): OlloIslandUiState {
+        clipEntries.firstOrNull { it.entry.id == id && !it.entry.redacted }?.rawText?.let {
+            clipboardRequests.addLast(it)
+        }
+        return currentState()
+    }
+
+    override fun takeClipboardRequests(): List<String> =
+        clipboardRequests.toList().also { clipboardRequests.clear() }
+
+    override fun clearClipboard(): OlloIslandUiState {
+        clipEntries.clear()
         return currentState()
     }
 
     override fun setLocale(localeTag: String): OlloIslandUiState {
-        state = state.copy(localeTag = localeTag.toFfiLocale().tag)
+        val locale = localeTag.toFfiLocale()
+        if (state.config.locale != locale) {
+            state = state.copy(localeTag = locale.tag, config = state.config.copy(locale = locale))
+            configDirty = true
+        }
         return currentState()
+    }
+
+    override fun setPlacement(placement: FfiPlacement, physicalNotchWidthDp: Float): OlloIslandUiState {
+        if (state.config.placement != placement) {
+            state = state.copy(config = state.config.copy(placement = placement))
+            configDirty = true
+        }
+        return currentState()
+    }
+
+    override fun setAutoShrinkFullscreen(enabled: Boolean): OlloIslandUiState {
+        if (state.config.autoShrinkFullscreen != enabled) {
+            state = state.copy(config = state.config.copy(autoShrinkFullscreen = enabled))
+            configDirty = true
+        }
+        return currentState()
+    }
+
+    override fun setFeatureFlag(flag: FfiFeatureFlag, enabled: Boolean): OlloIslandUiState {
+        val cfg = state.config
+        val updated = when (flag) {
+            FfiFeatureFlag.MEDIA_LYRICS -> cfg.copy(mediaLyrics = enabled)
+            FfiFeatureFlag.AUDIO_VISUALIZER -> cfg.copy(audioVisualizer = enabled)
+            FfiFeatureFlag.TRANSIENT_HUDS -> cfg.copy(transientHuds = enabled)
+            FfiFeatureFlag.SMART_NOTIFICATIONS -> cfg.copy(smartNotifications = enabled)
+            FfiFeatureFlag.FILE_SHELF -> cfg.copy(fileShelf = enabled)
+            FfiFeatureFlag.POMODORO -> cfg.copy(pomodoro = enabled)
+            FfiFeatureFlag.MASCOT_COMPANION -> cfg.copy(mascotCompanion = enabled)
+            FfiFeatureFlag.PRIVACY_REDACTION -> cfg.copy(privacyRedaction = enabled)
+        }
+        if (updated != cfg) {
+            state = state.copy(config = updated)
+            configDirty = true
+        }
+        return currentState()
+    }
+
+    override fun takeConfigDirty(): Boolean = configDirty.also { configDirty = false }
+
+    override fun takeNotesDirty(): Boolean = notesDirty.also { notesDirty = false }
+
+    override fun exportConfigJson(): String {
+        val cfg = state.config
+        val localeStr = if (cfg.locale == FfiLocale.ID_ID) "id-id" else "en-us"
+        val placementStr = when (cfg.placement) {
+            FfiPlacement.NOTCH_ATTACHED -> "notch_attached"
+            FfiPlacement.FLOATING_CAPSULE -> "floating_capsule"
+            FfiPlacement.NOTCH_SPLIT -> "notch_split"
+        }
+        return """{"locale":"$localeStr","placement":"$placementStr","auto_shrink_fullscreen":${cfg.autoShrinkFullscreen},"features":{"media_lyrics":${cfg.mediaLyrics},"audio_visualizer":${cfg.audioVisualizer},"transient_huds":${cfg.transientHuds},"smart_notifications":${cfg.smartNotifications},"file_shelf":${cfg.fileShelf},"pomodoro":${cfg.pomodoro},"mascot_companion":${cfg.mascotCompanion},"privacy_redaction":${cfg.privacyRedaction}}}"""
     }
 
     override fun localize(key: String): String {
@@ -156,10 +337,34 @@ internal class FallbackOlloCoreBridge(localeTag: String) : OlloCoreBridge {
 
     override fun tick(dtMs: UInt, nowMs: Long): OlloIslandUiState {
         if (hud?.let { nowMs >= it.expiresAtMs } == true) hud = null
+        if (state.pomodoroRunning && dtMs > 0u) {
+            pomodoroAccumMs += dtMs
+            val secs = pomodoroAccumMs / 1000u
+            if (secs > 0u) {
+                pomodoroAccumMs %= 1000u
+                if (secs < state.pomodoroRemainingSecs) {
+                    state = state.copy(pomodoroRemainingSecs = state.pomodoroRemainingSecs - secs)
+                } else {
+                    state = state.copy(
+                        pomodoroRunning = false,
+                        pomodoroRemainingSecs = 300u,
+                        mascot = state.mascot.copy(mood = FfiMascotMood.PROUD),
+                    )
+                }
+            }
+        }
         return currentState()
     }
 
     override fun close() = Unit
+}
+
+private fun looksSensitive(text: String): Boolean {
+    val compact = text.replace(" ", "").replace("-", "")
+    if (compact.length in 4..8 && compact.all { it.isDigit() }) return true
+    val lower = text.lowercase()
+    return listOf("otp", "verification code", "kode verifikasi", "password=", "token=", "ghp_", "sk-", "bearer ")
+        .any { lower.contains(it) }
 }
 
 private val fallbackStrings = mapOf(
@@ -174,6 +379,7 @@ private val fallbackStrings = mapOf(
     "ollo-action-collapse" to ("Collapse Ollo" to "Ciutkan Ollo"),
     "ollo-action-focus-start" to ("Start Focus" to "Mulai Fokus"),
     "ollo-action-focus-pause" to ("Pause Focus" to "Jeda Fokus"),
+    "ollo-action-focus-reset" to ("Reset" to "Atur Ulang"),
     "ollo-action-pet-mascot" to ("Pet Companion" to "Elus Maskot"),
     "ollo-media-empty" to ("No active media playback" to "Tidak ada media diputar"),
     "ollo-media-play" to ("Play" to "Putar"),
@@ -188,6 +394,34 @@ private val fallbackStrings = mapOf(
     "ollo-call-mute" to ("Mute" to "Bisukan"),
     "ollo-call-unmute" to ("Unmute" to "Aktifkan"),
     "ollo-shelf-empty" to ("Drop files here to hold them briefly" to "Tarik file ke sini untuk disimpan sementara"),
+    "ollo-shelf-drop-hint" to ("Drop files to add to Shelf" to "Lepas file untuk simpan ke Rak"),
+    "ollo-shelf-clear" to ("Clear" to "Bersihkan"),
+    "ollo-shelf-remove" to ("Remove" to "Hapus"),
+    "ollo-shelf-share" to ("Share" to "Bagikan"),
+    "ollo-notes-title" to ("Notes" to "Catatan"),
+    "ollo-notes-empty" to ("No scratch notes yet" to "Belum ada catatan singkat"),
+    "ollo-clipboard-title" to ("Clipboard" to "Papan Klip"),
+    "ollo-clipboard-empty" to ("Clipboard history is empty" to "Riwayat papan klip kosong"),
+    "ollo-clipboard-copy" to ("Copy" to "Salin"),
+    "ollo-clipboard-clear" to ("Clear" to "Bersihkan"),
+    "ollo-clipboard-redacted" to ("Sensitive content hidden" to "Konten sensitif disembunyikan"),
+    "ollo-settings-title" to ("Ollo Settings" to "Pengaturan Ollo"),
+    "ollo-settings-locale" to ("Language" to "Bahasa"),
+    "ollo-settings-placement" to ("Placement" to "Posisi"),
+    "ollo-settings-features" to ("Features" to "Fitur"),
+    "ollo-settings-placement-notch" to ("Notch" to "Notch"),
+    "ollo-settings-placement-floating" to ("Floating" to "Mengambang"),
+    "ollo-settings-placement-split" to ("Split" to "Terpisah"),
+    "ollo-settings-autoshrink" to ("Auto-shrink in fullscreen" to "Ciutkan otomatis saat layar penuh"),
+    "ollo-settings-feature-media" to ("Media & Lyrics" to "Media & Lirik"),
+    "ollo-settings-feature-visualizer" to ("Visualizer" to "Visualizer"),
+    "ollo-settings-feature-hud" to ("System HUDs" to "HUD Sistem"),
+    "ollo-settings-feature-notifications" to ("Smart Alerts" to "Notifikasi Cerdas"),
+    "ollo-settings-feature-shelf" to ("File Shelf" to "Rak File"),
+    "ollo-settings-feature-pomodoro" to ("Focus Timer" to "Timer Fokus"),
+    "ollo-settings-feature-privacy-redaction" to ("Privacy Redaction" to "Sensor Privasi"),
+    "ollo-settings-feature-mascot" to ("Companion" to "Maskot"),
+    "ollo-action-mic-permission" to ("Allow Audio Visualizer (Mic)" to "Izinkan Visualizer Audio (Mikrofon)"),
     "ollo-alerts-empty" to ("No active alerts" to "Tidak ada notifikasi aktif"),
     "ollo-mascot-greeting" to ("Ready when you are." to "Siap menemani kerjamu."),
     "ollo-hud-volume" to ("Volume" to "Volume"),

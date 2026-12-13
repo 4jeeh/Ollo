@@ -30,6 +30,8 @@ object OlloDesignTokens {
         const val EXPANDED_HEIGHT_DP: Float = 196.0f
         const val DRAG_TARGET_WIDTH_DP: Float = 340.0f
         const val DRAG_TARGET_HEIGHT_DP: Float = 84.0f
+        const val SETTINGS_WIDTH_DP: Float = 460.0f
+        const val SETTINGS_HEIGHT_DP: Float = 460.0f
         const val PILL_CORNER_RADIUS_DP: Float = 19.0f
         const val CARD_CORNER_RADIUS_DP: Float = 28.0f
         const val NOTCH_EAR_RADIUS_DP: Float = 14.0f

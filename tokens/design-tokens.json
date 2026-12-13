@@ -30,6 +30,8 @@
     "expanded_height_dp": 196.0,
     "drag_target_width_dp": 340.0,
     "drag_target_height_dp": 84.0,
+    "settings_width_dp": 460.0,
+    "settings_height_dp": 460.0,
     "pill_corner_radius_dp": 19.0,
     "card_corner_radius_dp": 28.0,
     "notch_ear_radius_dp": 14.0,

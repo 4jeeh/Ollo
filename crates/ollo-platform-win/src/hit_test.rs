@@ -18,6 +18,8 @@ pub(super) struct HitLayout {
     regions: ShellLayoutRegions,
     mode: ShellMode,
     scale: f64,
+    shelf_ids: Vec<String>,
+    clipboard_ids: Vec<u64>,
 }
 
 #[cfg(target_os = "windows")]
@@ -27,6 +29,12 @@ impl HitLayout {
             regions: ShellLayoutRegions::compute(snapshot, f64::from(canvas_width) / scale),
             mode: snapshot.shell_mode,
             scale,
+            shelf_ids: snapshot
+                .shelf_items
+                .iter()
+                .map(|item| item.id.clone())
+                .collect(),
+            clipboard_ids: snapshot.clipboard.iter().map(|entry| entry.id).collect(),
         }
     }
 
@@ -36,18 +44,38 @@ impl HitLayout {
             f64::from(y) / self.scale,
             self.mode,
         )?;
-        Some(match action {
-            ShellHitAction::ToggleExpanded => AppAction::ToggleExpanded,
-            ShellHitAction::SelectTab(tab) => AppAction::SelectTab(tab),
-            ShellHitAction::TogglePomodoro => AppAction::TogglePomodoro,
-            ShellHitAction::PetMascot => AppAction::PetMascot,
-            ShellHitAction::MediaPrev => AppAction::RequestMediaCommand(MediaCommand::Previous),
-            ShellHitAction::MediaPlayPause => {
-                AppAction::RequestMediaCommand(MediaCommand::PlayPause)
+        match action {
+            ShellHitAction::ToggleExpanded => Some(AppAction::ToggleExpanded),
+            ShellHitAction::SelectTab(tab) => Some(AppAction::SelectTab(tab)),
+            ShellHitAction::TogglePomodoro => Some(AppAction::TogglePomodoro),
+            ShellHitAction::ResetPomodoro => Some(AppAction::ResetPomodoro),
+            ShellHitAction::PetMascot => Some(AppAction::PetMascot),
+            ShellHitAction::MediaPrev => {
+                Some(AppAction::RequestMediaCommand(MediaCommand::Previous))
             }
-            ShellHitAction::MediaNext => AppAction::RequestMediaCommand(MediaCommand::Next),
-            ShellHitAction::ToggleCallMute => AppAction::ToggleCallMute,
-        })
+            ShellHitAction::MediaPlayPause => {
+                Some(AppAction::RequestMediaCommand(MediaCommand::PlayPause))
+            }
+            ShellHitAction::MediaNext => Some(AppAction::RequestMediaCommand(MediaCommand::Next)),
+            ShellHitAction::ToggleCallMute => Some(AppAction::ToggleCallMute),
+            ShellHitAction::RemoveShelfItem(idx) => self
+                .shelf_ids
+                .get(idx)
+                .cloned()
+                .map(|id| AppAction::RemoveShelfItem { id }),
+            ShellHitAction::ExportShelfItem(idx) => self
+                .shelf_ids
+                .get(idx)
+                .cloned()
+                .map(|id| AppAction::RequestShelfExport { id }),
+            ShellHitAction::ClearShelf => Some(AppAction::ClearShelf),
+            ShellHitAction::CopyClipboardEntry(idx) => self
+                .clipboard_ids
+                .get(idx)
+                .copied()
+                .map(|id| AppAction::CopyClipboardEntry { id }),
+            ShellHitAction::ClearClipboard => Some(AppAction::ClearClipboard),
+        }
     }
 }
 

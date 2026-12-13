@@ -10,6 +10,12 @@ pub const ALL_TABS: [ActiveTab; 5] = [
     ActiveTab::Companion,
 ];
 
+/// Maximum File Shelf rows displayed simultaneously in the `Expanded` `Shelf` tab.
+pub const MAX_VISIBLE_SHELF_ROWS: usize = 3;
+
+/// Maximum Clipboard History rows displayed simultaneously in the `Expanded` `Focus` tab.
+pub const MAX_VISIBLE_CLIPBOARD_ROWS: usize = 2;
+
 /// Logical dp rectangle shared across `ollo-renderer`, `accesskit`, and platform hit-testing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LogicalRect {
@@ -84,11 +90,26 @@ pub enum ShellHitAction {
     ToggleExpanded,
     SelectTab(ActiveTab),
     TogglePomodoro,
+    ResetPomodoro,
     PetMascot,
     MediaPrev,
     MediaPlayPause,
     MediaNext,
     ToggleCallMute,
+    RemoveShelfItem(usize),
+    ExportShelfItem(usize),
+    ClearShelf,
+    CopyClipboardEntry(usize),
+    ClearClipboard,
+}
+
+/// Logical hit-boxes for a single File Shelf item row in the `Shelf` tab.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShelfRowRegions {
+    pub index: usize,
+    pub row: LogicalRect,
+    pub export_button: LogicalRect,
+    pub remove_button: LogicalRect,
 }
 
 /// Logical dp hit-boxes and content regions derived from a `RenderSnapshot`.
@@ -100,11 +121,18 @@ pub struct ShellLayoutRegions {
     pub tabs: [(ActiveTab, LogicalRect); 5],
     pub content: LogicalRect,
     pub primary_action: Option<(ShellHitAction, LogicalRect)>,
+    pub pomodoro_reset: Option<LogicalRect>,
     pub media_prev: Option<LogicalRect>,
     pub media_play_pause: Option<LogicalRect>,
     pub media_next: Option<LogicalRect>,
     pub call_mute_button: Option<LogicalRect>,
     pub collapse_button: Option<LogicalRect>,
+    pub shelf_rows: Vec<ShelfRowRegions>,
+    pub shelf_clear_button: Option<LogicalRect>,
+    pub focus_notes_card: Option<LogicalRect>,
+    pub focus_clipboard_card: Option<LogicalRect>,
+    pub clipboard_copy_buttons: Vec<(usize, LogicalRect)>,
+    pub clipboard_clear_button: Option<LogicalRect>,
 }
 
 impl ShellLayoutRegions {
@@ -113,19 +141,7 @@ impl ShellLayoutRegions {
     pub fn compute(snapshot: &RenderSnapshot, canvas_w: f64) -> Self {
         let empty_tabs = ALL_TABS.map(|tab| (tab, LogicalRect::ZERO));
         if snapshot.shell_mode == ShellMode::Hidden {
-            return Self {
-                pill: LogicalRect::ZERO,
-                header: LogicalRect::ZERO,
-                tab_strip: LogicalRect::ZERO,
-                tabs: empty_tabs,
-                content: LogicalRect::ZERO,
-                primary_action: None,
-                media_prev: None,
-                media_play_pause: None,
-                media_next: None,
-                call_mute_button: None,
-                collapse_button: None,
-            };
+            return Self::empty(empty_tabs);
         }
 
         let pill_w = f64::from(snapshot.width_dp).max(1.0);
@@ -154,16 +170,8 @@ impl ShellLayoutRegions {
             });
             return Self {
                 pill,
-                header: LogicalRect::ZERO,
-                tab_strip: LogicalRect::ZERO,
-                tabs: empty_tabs,
-                content: LogicalRect::ZERO,
-                primary_action: None,
-                media_prev: None,
-                media_play_pause: None,
-                media_next: None,
                 call_mute_button,
-                collapse_button: None,
+                ..Self::empty(empty_tabs)
             };
         }
 
@@ -209,61 +217,17 @@ impl ShellLayoutRegions {
         let content_h = (pill_h - (content_top - y) - pad).max(0.0);
         let content = LogicalRect::new(inner_x, content_top, inner_w, content_h);
 
-        let (media_prev, media_play_pause, media_next) = if snapshot.active_tab == ActiveTab::Media
-            && snapshot.media.is_some()
-            && content_h >= 72.0
-            && inner_w >= 220.0
-        {
-            let row_cy = content.y1() - 22.0;
-            let small = 28.0;
-            let main = 32.0;
-            let gap_btn = 8.0;
-            let next_rect = LogicalRect::new(
-                content.x1() - pad - small,
-                row_cy - small * 0.5,
-                small,
-                small,
-            );
-            let play_rect = LogicalRect::new(
-                next_rect.x - gap_btn - main,
-                row_cy - main * 0.5,
-                main,
-                main,
-            );
-            let prev_rect = LogicalRect::new(
-                play_rect.x - gap_btn - small,
-                row_cy - small * 0.5,
-                small,
-                small,
-            );
-            (Some(prev_rect), Some(play_rect), Some(next_rect))
-        } else {
-            (None, None, None)
-        };
-
-        let primary_action = if content_h >= 40.0 && inner_w >= 180.0 {
-            let btn_h = 34.0;
-            let btn_y = content.center_y() - btn_h * 0.5;
-            match snapshot.active_tab {
-                ActiveTab::Focus => {
-                    let btn_w = 116.0;
-                    Some((
-                        ShellHitAction::TogglePomodoro,
-                        LogicalRect::new(content.x1() - pad - btn_w, btn_y, btn_w, btn_h),
-                    ))
-                }
-                ActiveTab::Companion => {
-                    let btn_w = 128.0;
-                    Some((
-                        ShellHitAction::PetMascot,
-                        LogicalRect::new(content.x1() - pad - btn_w, btn_y, btn_w, btn_h),
-                    ))
-                }
-                ActiveTab::Media | ActiveTab::Shelf | ActiveTab::Alerts => None,
-            }
-        } else {
-            None
-        };
+        let (media_prev, media_play_pause, media_next) =
+            compute_media_controls(snapshot, content, pad);
+        let (shelf_rows, shelf_clear_button) = compute_shelf_regions(snapshot, content);
+        let (
+            primary_action,
+            pomodoro_reset,
+            focus_notes_card,
+            focus_clipboard_card,
+            clipboard_copy_buttons,
+            clipboard_clear_button,
+        ) = compute_tab_actions(snapshot, content, pad);
 
         Self {
             pill,
@@ -272,11 +236,41 @@ impl ShellLayoutRegions {
             tabs,
             content,
             primary_action,
+            pomodoro_reset,
             media_prev,
             media_play_pause,
             media_next,
             call_mute_button,
             collapse_button,
+            shelf_rows,
+            shelf_clear_button,
+            focus_notes_card,
+            focus_clipboard_card,
+            clipboard_copy_buttons,
+            clipboard_clear_button,
+        }
+    }
+
+    fn empty(tabs: [(ActiveTab, LogicalRect); 5]) -> Self {
+        Self {
+            pill: LogicalRect::ZERO,
+            header: LogicalRect::ZERO,
+            tab_strip: LogicalRect::ZERO,
+            tabs,
+            content: LogicalRect::ZERO,
+            primary_action: None,
+            pomodoro_reset: None,
+            media_prev: None,
+            media_play_pause: None,
+            media_next: None,
+            call_mute_button: None,
+            collapse_button: None,
+            shelf_rows: Vec::new(),
+            shelf_clear_button: None,
+            focus_notes_card: None,
+            focus_clipboard_card: None,
+            clipboard_copy_buttons: Vec::new(),
+            clipboard_clear_button: None,
         }
     }
 
@@ -330,10 +324,41 @@ impl ShellLayoutRegions {
         {
             return Some(ShellHitAction::MediaNext);
         }
+        if self
+            .shelf_clear_button
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::ClearShelf);
+        }
+        for row in &self.shelf_rows {
+            if row.remove_button.contains(x_dp, y_dp) {
+                return Some(ShellHitAction::RemoveShelfItem(row.index));
+            }
+            if row.export_button.contains(x_dp, y_dp) {
+                return Some(ShellHitAction::ExportShelfItem(row.index));
+            }
+        }
+        if self
+            .pomodoro_reset
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::ResetPomodoro);
+        }
         if let Some((action, rect)) = self.primary_action
             && rect.contains(x_dp, y_dp)
         {
             return Some(action);
+        }
+        if self
+            .clipboard_clear_button
+            .is_some_and(|rect| rect.contains(x_dp, y_dp))
+        {
+            return Some(ShellHitAction::ClearClipboard);
+        }
+        for &(index, rect) in &self.clipboard_copy_buttons {
+            if rect.contains(x_dp, y_dp) {
+                return Some(ShellHitAction::CopyClipboardEntry(index));
+            }
         }
         None
     }
@@ -344,6 +369,177 @@ impl ShellLayoutRegions {
         self.tabs
             .iter()
             .find_map(|(tab, rect)| (*tab == target && !rect.is_empty()).then_some(*rect))
+    }
+}
+
+fn compute_media_controls(
+    snapshot: &RenderSnapshot,
+    content: LogicalRect,
+    pad: f64,
+) -> (
+    Option<LogicalRect>,
+    Option<LogicalRect>,
+    Option<LogicalRect>,
+) {
+    if snapshot.active_tab != ActiveTab::Media
+        || snapshot.media.is_none()
+        || content.height < 72.0
+        || content.width < 220.0
+    {
+        return (None, None, None);
+    }
+    let row_cy = content.y1() - 22.0;
+    let small = 28.0;
+    let main = 32.0;
+    let gap_btn = 8.0;
+    let next_rect = LogicalRect::new(
+        content.x1() - pad - small,
+        row_cy - small * 0.5,
+        small,
+        small,
+    );
+    let play_rect = LogicalRect::new(
+        next_rect.x - gap_btn - main,
+        row_cy - main * 0.5,
+        main,
+        main,
+    );
+    let prev_rect = LogicalRect::new(
+        play_rect.x - gap_btn - small,
+        row_cy - small * 0.5,
+        small,
+        small,
+    );
+    (Some(prev_rect), Some(play_rect), Some(next_rect))
+}
+
+fn compute_shelf_regions(
+    snapshot: &RenderSnapshot,
+    content: LogicalRect,
+) -> (Vec<ShelfRowRegions>, Option<LogicalRect>) {
+    if snapshot.active_tab != ActiveTab::Shelf
+        || snapshot.shelf_items.is_empty()
+        || content.height < 72.0
+        || content.width < 220.0
+    {
+        return (Vec::new(), None);
+    }
+    let clear_w = 64.0;
+    let clear_btn = LogicalRect::new(
+        content.x1() - 10.0 - clear_w,
+        content.y + 6.0,
+        clear_w,
+        20.0,
+    );
+    let row_x = content.x + 8.0;
+    let row_w = (content.width - 16.0).max(0.0);
+    let row_h = 22.0;
+    let gap = 3.0;
+    let btn_w = 22.0;
+    let btn_h = 18.0;
+    let visible = snapshot.shelf_items.len().min(MAX_VISIBLE_SHELF_ROWS);
+    let mut rows = Vec::with_capacity(visible);
+    for idx in 0..visible {
+        let ry = content.y + 30.0 + (idx as f64) * (row_h + gap);
+        let row = LogicalRect::new(row_x, ry, row_w, row_h);
+        let remove_button = LogicalRect::new(row.x1() - btn_w - 4.0, ry + 2.0, btn_w, btn_h);
+        let export_button = LogicalRect::new(remove_button.x - btn_w - 4.0, ry + 2.0, btn_w, btn_h);
+        rows.push(ShelfRowRegions {
+            index: idx,
+            row,
+            export_button,
+            remove_button,
+        });
+    }
+    (rows, Some(clear_btn))
+}
+
+type FocusTabRegions = (
+    Option<(ShellHitAction, LogicalRect)>,
+    Option<LogicalRect>,
+    Option<LogicalRect>,
+    Option<LogicalRect>,
+    Vec<(usize, LogicalRect)>,
+    Option<LogicalRect>,
+);
+
+fn compute_tab_actions(
+    snapshot: &RenderSnapshot,
+    content: LogicalRect,
+    pad: f64,
+) -> FocusTabRegions {
+    if content.height < 40.0 || content.width < 180.0 {
+        return (None, None, None, None, Vec::new(), None);
+    }
+    match snapshot.active_tab {
+        ActiveTab::Focus => {
+            let btn_h = 28.0;
+            let btn_y = content.y + 10.0;
+            let reset_w = 28.0;
+            let reset_rect = LogicalRect::new(content.x1() - 10.0 - reset_w, btn_y, reset_w, btn_h);
+            let toggle_w = 96.0;
+            let toggle_rect =
+                LogicalRect::new(reset_rect.x - 6.0 - toggle_w, btn_y, toggle_w, btn_h);
+
+            let (notes_card, clip_card, copy_buttons, clear_btn) = if content.height >= 92.0
+                && content.width >= 260.0
+            {
+                let card_y = content.y + 46.0;
+                let card_h = (content.y1() - card_y - 6.0).max(40.0);
+                let notes_w = ((content.width - 28.0) * 0.42).floor();
+                let notes_rect = LogicalRect::new(content.x + 10.0, card_y, notes_w, card_h);
+                let clip_x = notes_rect.x1() + 8.0;
+                let clip_w = (content.x1() - 10.0 - clip_x).max(0.0);
+                let clip_rect = LogicalRect::new(clip_x, card_y, clip_w, card_h);
+
+                let clip_clear = (!snapshot.clipboard.is_empty() && clip_w >= 110.0).then(|| {
+                    LogicalRect::new(clip_rect.x1() - 50.0, clip_rect.y + 3.0, 44.0, 15.0)
+                });
+                let mut copies = Vec::new();
+                for (idx, entry) in snapshot
+                    .clipboard
+                    .iter()
+                    .take(MAX_VISIBLE_CLIPBOARD_ROWS)
+                    .enumerate()
+                {
+                    if !entry.redacted {
+                        let ry = clip_rect.y + 20.0 + (idx as f64) * 15.0;
+                        copies.push((idx, LogicalRect::new(clip_rect.x1() - 24.0, ry, 18.0, 13.0)));
+                    }
+                }
+                (Some(notes_rect), Some(clip_rect), copies, clip_clear)
+            } else {
+                (None, None, Vec::new(), None)
+            };
+
+            (
+                Some((ShellHitAction::TogglePomodoro, toggle_rect)),
+                Some(reset_rect),
+                notes_card,
+                clip_card,
+                copy_buttons,
+                clear_btn,
+            )
+        }
+        ActiveTab::Companion => {
+            let btn_h = 34.0;
+            let btn_w = 128.0;
+            let btn_y = content.center_y() - btn_h * 0.5;
+            (
+                Some((
+                    ShellHitAction::PetMascot,
+                    LogicalRect::new(content.x1() - pad - btn_w, btn_y, btn_w, btn_h),
+                )),
+                None,
+                None,
+                None,
+                Vec::new(),
+                None,
+            )
+        }
+        ActiveTab::Media | ActiveTab::Shelf | ActiveTab::Alerts => {
+            (None, None, None, None, Vec::new(), None)
+        }
     }
 }
 
@@ -360,157 +556,5 @@ pub const fn tab_label_key(tab: ActiveTab) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ollo_core::{AppAction, OlloAppState};
-
-    fn settled_expanded(tab: ActiveTab) -> RenderSnapshot {
-        let mut app = OlloAppState::default();
-        app.dispatch(AppAction::SelectTab(tab));
-        for _ in 0..120 {
-            app.dispatch(AppAction::Tick {
-                dt_ms: 16,
-                now_ms: 0,
-            });
-        }
-        app.snapshot()
-    }
-
-    #[test]
-    fn expanded_layout_maps_tabs_collapse_and_primary_actions() {
-        let snap = settled_expanded(ActiveTab::Focus);
-        let regions = ShellLayoutRegions::compute(&snap, 520.0);
-
-        for (tab, rect) in regions.tabs {
-            assert!(!rect.is_empty());
-            assert_eq!(
-                regions.hit_test(rect.center_x(), rect.center_y(), snap.shell_mode),
-                Some(ShellHitAction::SelectTab(tab))
-            );
-        }
-
-        let collapse = regions.collapse_button.expect("collapse button");
-        assert_eq!(
-            regions.hit_test(collapse.center_x(), collapse.center_y(), snap.shell_mode),
-            Some(ShellHitAction::ToggleExpanded)
-        );
-
-        let (action, btn) = regions.primary_action.expect("focus button");
-        assert_eq!(action, ShellHitAction::TogglePomodoro);
-        assert_eq!(
-            regions.hit_test(btn.center_x(), btn.center_y(), snap.shell_mode),
-            Some(ShellHitAction::TogglePomodoro)
-        );
-
-        assert_eq!(regions.hit_test(1.0, 1.0, snap.shell_mode), None);
-    }
-
-    #[test]
-    fn companion_tab_exposes_pet_mascot_action() {
-        let snap = settled_expanded(ActiveTab::Companion);
-        let regions = ShellLayoutRegions::compute(&snap, 520.0);
-        let (action, btn) = regions.primary_action.expect("pet button");
-        assert_eq!(action, ShellHitAction::PetMascot);
-        assert_eq!(
-            regions.hit_test(btn.center_x(), btn.center_y(), snap.shell_mode),
-            Some(ShellHitAction::PetMascot)
-        );
-    }
-
-    #[test]
-    fn collapsed_pill_click_toggles_expanded() {
-        let app = OlloAppState::default();
-        let snap = app.snapshot();
-        let regions = ShellLayoutRegions::compute(&snap, 520.0);
-        assert_eq!(
-            regions.hit_test(
-                regions.pill.center_x(),
-                regions.pill.center_y(),
-                snap.shell_mode
-            ),
-            Some(ShellHitAction::ToggleExpanded)
-        );
-    }
-
-    #[test]
-    fn media_transport_and_call_mute_regions_map_hits_cleanly() {
-        let mut app = OlloAppState::default();
-        app.dispatch(AppAction::UpdateMedia {
-            now_ms: 100,
-            media: Some(ollo_core::MediaSnapshot {
-                title: "Midnight City".to_owned(),
-                artist: "M83".to_owned(),
-                duration_ms: 240_000,
-                position_ms: 60_000,
-                is_playing: true,
-                ..ollo_core::MediaSnapshot::default()
-            }),
-        });
-        app.dispatch(AppAction::UpdateCall {
-            now_ms: 120,
-            call: Some(ollo_core::CallSnapshot {
-                caller: "Design Sync".to_owned(),
-                elapsed_secs: 95,
-                muted: false,
-            }),
-        });
-        for _ in 0..120 {
-            app.dispatch(AppAction::Tick {
-                dt_ms: 16,
-                now_ms: 150,
-            });
-        }
-        let compact_call = app.snapshot();
-        let compact_regions = ShellLayoutRegions::compute(&compact_call, 520.0);
-        let compact_mute = compact_regions.call_mute_button.expect("compact call mute");
-        assert_eq!(
-            compact_regions.hit_test(
-                compact_mute.center_x(),
-                compact_mute.center_y(),
-                compact_call.shell_mode
-            ),
-            Some(ShellHitAction::ToggleCallMute)
-        );
-        assert_eq!(
-            compact_regions.hit_test(
-                compact_regions.pill.x + 24.0,
-                compact_regions.pill.center_y(),
-                compact_call.shell_mode
-            ),
-            Some(ShellHitAction::ToggleExpanded)
-        );
-
-        app.dispatch(AppAction::SelectTab(ActiveTab::Media));
-        for _ in 0..120 {
-            app.dispatch(AppAction::Tick {
-                dt_ms: 16,
-                now_ms: 300,
-            });
-        }
-        let expanded = app.snapshot();
-        let expanded_regions = ShellLayoutRegions::compute(&expanded, 520.0);
-        let prev = expanded_regions.media_prev.expect("media prev");
-        let play = expanded_regions.media_play_pause.expect("media play");
-        let next = expanded_regions.media_next.expect("media next");
-        let mute = expanded_regions
-            .call_mute_button
-            .expect("expanded call mute");
-
-        assert_eq!(
-            expanded_regions.hit_test(prev.center_x(), prev.center_y(), expanded.shell_mode),
-            Some(ShellHitAction::MediaPrev)
-        );
-        assert_eq!(
-            expanded_regions.hit_test(play.center_x(), play.center_y(), expanded.shell_mode),
-            Some(ShellHitAction::MediaPlayPause)
-        );
-        assert_eq!(
-            expanded_regions.hit_test(next.center_x(), next.center_y(), expanded.shell_mode),
-            Some(ShellHitAction::MediaNext)
-        );
-        assert_eq!(
-            expanded_regions.hit_test(mute.center_x(), mute.center_y(), expanded.shell_mode),
-            Some(ShellHitAction::ToggleCallMute)
-        );
-    }
-}
+#[path = "layout_tests.rs"]
+mod tests;

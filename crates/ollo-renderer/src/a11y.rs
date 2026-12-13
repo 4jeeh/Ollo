@@ -8,6 +8,7 @@ pub const SUMMARY_NODE_ID: NodeId = NodeId(2);
 pub const EXPAND_TOGGLE_NODE_ID: NodeId = NodeId(3);
 pub const POMODORO_NODE_ID: NodeId = NodeId(4);
 pub const MASCOT_NODE_ID: NodeId = NodeId(5);
+pub const POMODORO_RESET_NODE_ID: NodeId = NodeId(6);
 pub const TAB_MEDIA_NODE_ID: NodeId = NodeId(10);
 pub const TAB_SHELF_NODE_ID: NodeId = NodeId(11);
 pub const TAB_FOCUS_NODE_ID: NodeId = NodeId(12);
@@ -17,6 +18,11 @@ pub const MEDIA_PREV_NODE_ID: NodeId = NodeId(20);
 pub const MEDIA_PLAY_PAUSE_NODE_ID: NodeId = NodeId(21);
 pub const MEDIA_NEXT_NODE_ID: NodeId = NodeId(22);
 pub const CALL_MUTE_NODE_ID: NodeId = NodeId(23);
+pub const SHELF_CLEAR_NODE_ID: NodeId = NodeId(30);
+pub const SHELF_EXPORT_BASE_ID: u64 = 40;
+pub const SHELF_REMOVE_BASE_ID: u64 = 50;
+pub const CLIPBOARD_CLEAR_NODE_ID: NodeId = NodeId(60);
+pub const CLIPBOARD_COPY_BASE_ID: u64 = 70;
 
 /// Maps an `ActiveTab` to its stable AccessKit `NodeId`.
 #[must_use]
@@ -149,6 +155,15 @@ pub fn build_accesskit_tree(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> Tr
         children.push(POMODORO_NODE_ID);
         nodes.push((POMODORO_NODE_ID, pomodoro));
 
+        let mut reset = Node::new(Role::Button);
+        reset.set_label(i18n.text(snapshot.locale, "ollo-action-focus-reset"));
+        reset.add_action(Action::Click);
+        if let Some(rect) = regions.pomodoro_reset {
+            reset.set_bounds(rect.to_accesskit());
+        }
+        children.push(POMODORO_RESET_NODE_ID);
+        nodes.push((POMODORO_RESET_NODE_ID, reset));
+
         let mut mascot = Node::new(Role::Button);
         mascot.set_label(i18n.text(snapshot.locale, "ollo-action-pet-mascot"));
         mascot.add_action(Action::Click);
@@ -157,6 +172,60 @@ pub fn build_accesskit_tree(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> Tr
         }
         children.push(MASCOT_NODE_ID);
         nodes.push((MASCOT_NODE_ID, mascot));
+
+        if let Some(clear_rect) = regions.shelf_clear_button {
+            let mut clear = Node::new(Role::Button);
+            clear.set_label(i18n.text(snapshot.locale, "ollo-shelf-clear"));
+            clear.add_action(Action::Click);
+            clear.set_bounds(clear_rect.to_accesskit());
+            children.push(SHELF_CLEAR_NODE_ID);
+            nodes.push((SHELF_CLEAR_NODE_ID, clear));
+        }
+        for row in &regions.shelf_rows {
+            if let Some(entry) = snapshot.shelf_items.get(row.index) {
+                let share_id = NodeId(SHELF_EXPORT_BASE_ID + row.index as u64);
+                let mut share = Node::new(Role::Button);
+                share.set_label(format!(
+                    "{}: {}",
+                    i18n.text(snapshot.locale, "ollo-shelf-share"),
+                    entry.display_name
+                ));
+                share.add_action(Action::Click);
+                share.set_bounds(row.export_button.to_accesskit());
+                children.push(share_id);
+                nodes.push((share_id, share));
+
+                let rem_id = NodeId(SHELF_REMOVE_BASE_ID + row.index as u64);
+                let mut rem = Node::new(Role::Button);
+                rem.set_label(format!(
+                    "{}: {}",
+                    i18n.text(snapshot.locale, "ollo-shelf-remove"),
+                    entry.display_name
+                ));
+                rem.add_action(Action::Click);
+                rem.set_bounds(row.remove_button.to_accesskit());
+                children.push(rem_id);
+                nodes.push((rem_id, rem));
+            }
+        }
+
+        if let Some(clip_clear_rect) = regions.clipboard_clear_button {
+            let mut clear = Node::new(Role::Button);
+            clear.set_label(i18n.text(snapshot.locale, "ollo-clipboard-clear"));
+            clear.add_action(Action::Click);
+            clear.set_bounds(clip_clear_rect.to_accesskit());
+            children.push(CLIPBOARD_CLEAR_NODE_ID);
+            nodes.push((CLIPBOARD_CLEAR_NODE_ID, clear));
+        }
+        for &(idx, rect) in &regions.clipboard_copy_buttons {
+            let copy_id = NodeId(CLIPBOARD_COPY_BASE_ID + idx as u64);
+            let mut copy = Node::new(Role::Button);
+            copy.set_label(i18n.text(snapshot.locale, "ollo-clipboard-copy"));
+            copy.add_action(Action::Click);
+            copy.set_bounds(rect.to_accesskit());
+            children.push(copy_id);
+            nodes.push((copy_id, copy));
+        }
     }
 
     root.set_children(children);
@@ -177,7 +246,7 @@ pub fn build_accesskit_tree(snapshot: &RenderSnapshot, i18n: &I18nCatalog) -> Tr
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ollo_core::{AppAction, LocaleId, OlloConfig, OlloCore};
+    use ollo_core::{AppAction, LocaleId, OlloConfig, OlloCore, ShelfEntry};
 
     #[test]
     fn accesskit_tree_exposes_localized_hud_and_expanded_tabs() {
@@ -206,8 +275,8 @@ mod tests {
 
         let snap_expanded = core.dispatch(AppAction::SelectTab(ActiveTab::Focus));
         let tree_expanded = build_accesskit_tree(&snap_expanded, &core.i18n);
-        // Root + Summary + Toggle + 5 Tabs + Pomodoro + Mascot = 10 nodes.
-        assert_eq!(tree_expanded.nodes.len(), 10);
+        // Root + Summary + Toggle + 5 Tabs + Pomodoro + PomodoroReset + Mascot = 11 nodes.
+        assert_eq!(tree_expanded.nodes.len(), 11);
 
         let focus_tab = tree_expanded
             .nodes
@@ -220,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn accesskit_tree_exposes_media_transport_and_call_mute_buttons() {
+    fn accesskit_tree_exposes_media_transport_call_mute_and_shelf_buttons() {
         let mut core = OlloCore::new(OlloConfig {
             locale: LocaleId::IdId,
             ..OlloConfig::default()
@@ -271,5 +340,27 @@ mod tests {
             .expect("call mute node");
         assert_eq!(mute.label(), Some("Bisukan"));
         assert!(mute.bounds().is_some());
+
+        core.dispatch(AppAction::StageShelfItem(ShelfEntry {
+            id: "s1".to_owned(),
+            display_name: "notes.md".to_owned(),
+            safe_rel_path: "s1_notes.md".to_owned(),
+            size_bytes: 512,
+            mime_hint: "text/markdown".to_owned(),
+        }));
+        let shelf_snap = core.dispatch(AppAction::SelectTab(ActiveTab::Shelf));
+        let shelf_tree = build_accesskit_tree(&shelf_snap, &core.i18n);
+        assert!(
+            shelf_tree
+                .nodes
+                .iter()
+                .any(|(id, _)| *id == SHELF_CLEAR_NODE_ID)
+        );
+        assert!(
+            shelf_tree
+                .nodes
+                .iter()
+                .any(|(id, _)| *id == NodeId(SHELF_EXPORT_BASE_ID))
+        );
     }
 }

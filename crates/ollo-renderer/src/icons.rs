@@ -254,3 +254,115 @@ pub(crate) fn draw_mic_off_icon(canvas: &mut impl DrawCanvas, cx: f64, cy: f64, 
     slash.line_to((cx + 5.6, cy + 5.4));
     canvas.stroke_path(&slash, &Stroke::new(1.6), color);
 }
+
+/// Draws a folder glyph for the File Shelf & drag target centered at `(cx, cy)`.
+pub(crate) fn draw_folder_shelf_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut folder = BezPath::new();
+    folder.move_to((cx - 6.8, cy - 4.4));
+    folder.line_to((cx - 2.0, cy - 4.4));
+    folder.line_to((cx - 0.4, cy - 2.6));
+    folder.line_to((cx + 6.8, cy - 2.6));
+    folder.line_to((cx + 6.8, cy + 4.8));
+    folder.line_to((cx - 6.8, cy + 4.8));
+    folder.close_path();
+    canvas.stroke_path(&folder, &Stroke::new(1.4), color);
+}
+
+/// Draws a compact trash-can delete icon centered at `(cx, cy)`.
+pub(crate) fn draw_trash_clear_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut path = BezPath::new();
+    path.move_to((cx - 4.4, cy - 3.2));
+    path.line_to((cx + 4.4, cy - 3.2));
+    path.move_to((cx - 1.8, cy - 4.8));
+    path.line_to((cx + 1.8, cy - 4.8));
+    path.move_to((cx - 3.4, cy - 3.2));
+    path.line_to((cx - 2.8, cy + 4.6));
+    path.line_to((cx + 2.8, cy + 4.6));
+    path.line_to((cx + 3.4, cy - 3.2));
+    path.move_to((cx - 1.2, cy - 1.2));
+    path.line_to((cx - 1.0, cy + 2.8));
+    path.move_to((cx + 1.2, cy - 1.2));
+    path.line_to((cx + 1.0, cy + 2.8));
+    canvas.stroke_path(&path, &Stroke::new(1.2), color);
+}
+
+/// Draws a counter-clockwise reset timer arrow centered at `(cx, cy)`.
+pub(crate) fn draw_reset_timer_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut arc = BezPath::new();
+    arc.move_to((cx - 3.8, cy - 2.6));
+    arc.quad_to((cx, cy - 6.2), (cx + 4.4, cy - 2.6));
+    arc.quad_to((cx + 6.2, cy + 2.2), (cx + 1.8, cy + 4.8));
+    arc.quad_to((cx - 3.6, cy + 5.6), (cx - 4.8, cy + 1.2));
+    // Arrowhead at top-left
+    arc.move_to((cx - 4.6, cy - 5.2));
+    arc.line_to((cx - 4.2, cy - 2.2));
+    arc.line_to((cx - 1.2, cy - 2.4));
+    canvas.stroke_path(&arc, &Stroke::new(1.4), color);
+}
+
+/// Draws an overlapping double-sheet copy glyph centered at `(cx, cy)`.
+pub(crate) fn draw_copy_clip_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let front = RoundedRect::new(cx - 3.8, cy - 2.0, cx + 1.8, cy + 4.6, 1.2);
+    canvas.stroke_rrect(front, &Stroke::new(1.2), color);
+    let mut back = BezPath::new();
+    back.move_to((cx - 1.4, cy - 2.2));
+    back.line_to((cx - 1.4, cy - 4.4));
+    back.line_to((cx + 4.0, cy - 4.4));
+    back.line_to((cx + 4.0, cy + 2.2));
+    back.line_to((cx + 2.0, cy + 2.2));
+    canvas.stroke_path(&back, &Stroke::new(1.2), color);
+}
+
+/// Draws a checkmark glyph for active Settings toggles centered at `(cx, cy)`.
+pub(crate) fn draw_check_toggle_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut check = BezPath::new();
+    check.move_to((cx - 3.4, cy + 0.2));
+    check.line_to((cx - 0.8, cy + 2.8));
+    check.line_to((cx + 3.8, cy - 2.6));
+    canvas.stroke_path(&check, &Stroke::new(1.6), color);
+}
+
+/// Draws an upward export/share arrow from a tray centered at `(cx, cy)`.
+pub(crate) fn draw_share_export_icon(
+    canvas: &mut impl DrawCanvas,
+    cx: f64,
+    cy: f64,
+    color: RgbaToken,
+) {
+    let mut path = BezPath::new();
+    path.move_to((cx, cy + 1.6));
+    path.line_to((cx, cy - 4.4));
+    path.move_to((cx - 2.6, cy - 1.8));
+    path.line_to((cx, cy - 4.4));
+    path.line_to((cx + 2.6, cy - 1.8));
+    path.move_to((cx - 4.2, cy + 1.0));
+    path.line_to((cx - 4.2, cy + 4.2));
+    path.line_to((cx + 4.2, cy + 4.2));
+    path.line_to((cx + 4.2, cy + 1.0));
+    canvas.stroke_path(&path, &Stroke::new(1.2), color);
+}

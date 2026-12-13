@@ -1,4 +1,3 @@
-use ollo_core::features::PomodoroPhase;
 use ollo_core::generated_tokens::{colors, spacing, typography};
 use ollo_core::{ActiveTab, I18nCatalog, RenderSnapshot, SlotPayload};
 use vello::kurbo::{Circle, RoundedRect, Stroke};
@@ -7,6 +6,7 @@ use crate::canvas::{
     DrawCanvas, draw_action_button, draw_equalizer, draw_mascot_orb, draw_text_centered,
     draw_text_left, with_alpha,
 };
+use crate::expanded_tabs::{draw_focus_tab, draw_shelf_tab};
 use crate::icons;
 use crate::layout::{ShellLayoutRegions, tab_label_key};
 use crate::text::FontWeight;
@@ -145,28 +145,8 @@ fn draw_expanded_tab_content(
 
     match snapshot.active_tab {
         ActiveTab::Media => draw_media_tab(canvas, snapshot, i18n, left_x, cy, regions),
-        ActiveTab::Shelf => {
-            let label = if snapshot.shelf_count == 0 {
-                i18n.text(snapshot.locale, "ollo-shelf-empty")
-            } else {
-                i18n.text_with_number(
-                    snapshot.locale,
-                    "ollo-shelf-count",
-                    "count",
-                    snapshot.shelf_count as i64,
-                )
-            };
-            draw_text_left(
-                canvas,
-                &label,
-                typography::BODY_SP,
-                FontWeight::Regular,
-                (left_x, cy),
-                (content.width - pad * 2.0).max(0.0),
-                colors::TEXT_SECONDARY,
-            );
-        }
-        ActiveTab::Focus => draw_focus_tab(canvas, snapshot, i18n, left_x, cy, regions),
+        ActiveTab::Shelf => draw_shelf_tab(canvas, snapshot, i18n, left_x, cy, regions),
+        ActiveTab::Focus => draw_focus_tab(canvas, snapshot, i18n, left_x, regions),
         ActiveTab::Alerts => draw_alerts_tab(canvas, snapshot, i18n, left_x, cy, regions),
         ActiveTab::Companion => draw_companion_tab(canvas, snapshot, i18n, left_x, cy, regions),
     }
@@ -340,65 +320,6 @@ fn draw_media_tab(
 fn format_ms_mm_ss(ms: u64) -> String {
     let total_secs = ms / 1000;
     format!("{:02}:{:02}", total_secs / 60, total_secs % 60)
-}
-
-fn draw_focus_tab(
-    canvas: &mut impl DrawCanvas,
-    snapshot: &RenderSnapshot,
-    i18n: &I18nCatalog,
-    left_x: f64,
-    cy: f64,
-    regions: &ShellLayoutRegions,
-) {
-    let mins = snapshot.pomodoro.remaining_secs / 60;
-    let secs = snapshot.pomodoro.remaining_secs % 60;
-    let countdown = format!("{mins:02}:{secs:02}");
-    let status = if snapshot.pomodoro.is_running {
-        let key = match snapshot.pomodoro.phase {
-            PomodoroPhase::Focus => "ollo-status-focus",
-            PomodoroPhase::ShortBreak | PomodoroPhase::LongBreak => "ollo-status-break",
-        };
-        i18n.text_with_number(snapshot.locale, key, "minutes", i64::from(mins.max(1)))
-    } else {
-        i18n.text(snapshot.locale, "ollo-status-idle")
-    };
-
-    let text_w = (regions.content.width - 148.0).max(0.0);
-    draw_text_left(
-        canvas,
-        &countdown,
-        typography::HEADLINE_SP,
-        FontWeight::Semibold,
-        (left_x, cy - 10.0),
-        text_w,
-        colors::TEXT_PRIMARY,
-    );
-    draw_text_left(
-        canvas,
-        &status,
-        typography::CAPTION_SP,
-        FontWeight::Regular,
-        (left_x, cy + 14.0),
-        text_w,
-        colors::TEXT_SECONDARY,
-    );
-
-    if let Some((_, btn)) = regions.primary_action {
-        let accent = if snapshot.pomodoro.is_running {
-            colors::ACCENT_AMBER
-        } else {
-            colors::ACCENT_EMERALD
-        };
-        let btn_label = i18n.text(
-            snapshot.locale,
-            if snapshot.pomodoro.is_running {
-                "ollo-action-focus-pause"
-            } else {
-                "ollo-action-focus-start"
-            },
-        );
-        draw_action_button(canvas, btn, &btn_label, accent);
-    }
 }
 
 fn draw_alerts_tab(

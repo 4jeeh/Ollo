@@ -31,7 +31,7 @@ pub fn build_gpu_scene(
     _canvas_h: f64,
 ) -> Scene {
     let mut scene = Scene::new();
-    let mut canvas = GpuCanvas(&mut scene);
+    let mut canvas = GpuCanvas::new(&mut scene);
     draw_shell(&mut canvas, snapshot, i18n, canvas_w);
     scene
 }
@@ -70,7 +70,7 @@ pub fn render_offscreen_png(
         .map_err(|err| RenderError::PngEncode(err.to_string()))
 }
 
-fn draw_shell(
+pub(crate) fn draw_shell(
     canvas: &mut impl DrawCanvas,
     snapshot: &RenderSnapshot,
     i18n: &I18nCatalog,
@@ -484,14 +484,50 @@ fn draw_drag_target(
     canvas.fill_rrect(rrect, colors::BG_ELEVATED);
     canvas.stroke_rrect(rrect, &Stroke::new(1.5), colors::BORDER_FOCUS);
 
-    let summary = i18n.format_slot_summary(snapshot.locale, snapshot.active_slot.as_ref());
-    draw_text_centered(
+    let cy = inner.center_y();
+    let badge_cx = inner.x + 28.0;
+    canvas.fill_circle(
+        Circle::new((badge_cx, cy), 15.0),
+        with_alpha(colors::MASCOT_AURA, 38),
+    );
+    canvas.stroke_circle(
+        Circle::new((badge_cx, cy), 15.0),
+        &Stroke::new(1.0),
+        with_alpha(colors::MASCOT_AURA, 175),
+    );
+    icons::draw_folder_shelf_icon(canvas, badge_cx, cy, colors::MASCOT_AURA);
+
+    let text_x = inner.x + 54.0;
+    let text_w = (inner.x1() - 14.0 - text_x).max(0.0);
+    let file_count = match snapshot.active_slot.as_ref().map(|s| &s.payload) {
+        Some(SlotPayload::DragDrop { file_count }) => *file_count,
+        _ => 0,
+    };
+    let headline = i18n.format_slot_summary(snapshot.locale, snapshot.active_slot.as_ref());
+    let hint_key = if file_count == 0 {
+        "ollo-shelf-empty"
+    } else {
+        "ollo-shelf-drop-hint"
+    };
+    let hint = i18n.text(snapshot.locale, hint_key);
+
+    draw_text_left(
         canvas,
-        &summary,
-        typography::BODY_SP,
+        &headline,
+        typography::TITLE_SP,
         FontWeight::Semibold,
-        inner,
+        (text_x, cy - 9.0),
+        text_w,
         colors::TEXT_PRIMARY,
+    );
+    draw_text_left(
+        canvas,
+        &hint,
+        typography::CAPTION_SP,
+        FontWeight::Regular,
+        (text_x, cy + 11.0),
+        text_w,
+        colors::TEXT_SECONDARY,
     );
 }
 

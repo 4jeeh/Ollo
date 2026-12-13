@@ -181,7 +181,16 @@ impl I18nCatalog {
             }) => self.format_privacy_label(locale, *mic_active, *cam_active, app_name.as_deref()),
             Some(SlotPayload::Notification { title, .. }) => title.clone(),
             Some(SlotPayload::DragDrop { file_count }) => {
-                self.text_with_number(locale, "ollo-shelf-count", "count", i64::from(*file_count))
+                if *file_count == 0 {
+                    self.text(locale, "ollo-shelf-drop-hint")
+                } else {
+                    self.text_with_number(
+                        locale,
+                        "ollo-shelf-drag-count",
+                        "count",
+                        i64::from(*file_count),
+                    )
+                }
             }
             Some(SlotPayload::Ambient { clock_label, .. }) => clock_label.clone(),
             None => self.text(locale, "ollo-status-idle"),

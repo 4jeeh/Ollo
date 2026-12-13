@@ -18,6 +18,15 @@ pub enum OlloError {
     #[error("shelf item not found: {0}")]
     ShelfItemNotFound(String),
 
+    #[error("shelf capacity reached (max {max} items)")]
+    ShelfFull { max: usize },
+
+    #[error("shelf file exceeds maximum allowed size ({size} > {max} bytes)")]
+    ShelfFileTooLarge { size: u64, max: u64 },
+
+    #[error("storage file exceeds maximum allowed size ({size} > {max} bytes)")]
+    StoragePayloadTooLarge { size: usize, max: usize },
+
     #[error("lyrics response exceeds maximum allowed size ({size} > {max} bytes)")]
     LyricsPayloadTooLarge { size: usize, max: usize },
 

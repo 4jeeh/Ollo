@@ -45,6 +45,20 @@ pub enum ShellPlacement {
     NotchSplit,
 }
 
+/// Feature toggle identifier for Settings controls and actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureFlagKind {
+    MediaLyrics,
+    AudioVisualizer,
+    TransientHuds,
+    SmartNotifications,
+    FileShelf,
+    Pomodoro,
+    MascotCompanion,
+    PrivacyRedaction,
+}
+
 /// Feature toggles persisted cleanly in local JSON config.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -57,6 +71,42 @@ pub struct FeatureFlags {
     pub pomodoro: bool,
     pub mascot_companion: bool,
     pub privacy_redaction: bool,
+}
+
+impl FeatureFlags {
+    /// Reads the current boolean value for a feature toggle.
+    #[must_use]
+    pub const fn get(&self, flag: FeatureFlagKind) -> bool {
+        match flag {
+            FeatureFlagKind::MediaLyrics => self.media_lyrics,
+            FeatureFlagKind::AudioVisualizer => self.audio_visualizer,
+            FeatureFlagKind::TransientHuds => self.transient_huds,
+            FeatureFlagKind::SmartNotifications => self.smart_notifications,
+            FeatureFlagKind::FileShelf => self.file_shelf,
+            FeatureFlagKind::Pomodoro => self.pomodoro,
+            FeatureFlagKind::MascotCompanion => self.mascot_companion,
+            FeatureFlagKind::PrivacyRedaction => self.privacy_redaction,
+        }
+    }
+
+    /// Updates a feature toggle and returns `true` if its value changed.
+    pub fn set(&mut self, flag: FeatureFlagKind, enabled: bool) -> bool {
+        let slot = match flag {
+            FeatureFlagKind::MediaLyrics => &mut self.media_lyrics,
+            FeatureFlagKind::AudioVisualizer => &mut self.audio_visualizer,
+            FeatureFlagKind::TransientHuds => &mut self.transient_huds,
+            FeatureFlagKind::SmartNotifications => &mut self.smart_notifications,
+            FeatureFlagKind::FileShelf => &mut self.file_shelf,
+            FeatureFlagKind::Pomodoro => &mut self.pomodoro,
+            FeatureFlagKind::MascotCompanion => &mut self.mascot_companion,
+            FeatureFlagKind::PrivacyRedaction => &mut self.privacy_redaction,
+        };
+        if *slot == enabled {
+            return false;
+        }
+        *slot = enabled;
+        true
+    }
 }
 
 impl Default for FeatureFlags {

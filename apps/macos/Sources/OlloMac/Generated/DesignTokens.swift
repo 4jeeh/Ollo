@@ -37,6 +37,8 @@ public enum OlloDesignTokens {
         public static let expandedHeightDp: Double = 196.0
         public static let dragTargetWidthDp: Double = 340.0
         public static let dragTargetHeightDp: Double = 84.0
+        public static let settingsWidthDp: Double = 460.0
+        public static let settingsHeightDp: Double = 460.0
         public static let pillCornerRadiusDp: Double = 19.0
         public static let cardCornerRadiusDp: Double = 28.0
         public static let notchEarRadiusDp: Double = 14.0

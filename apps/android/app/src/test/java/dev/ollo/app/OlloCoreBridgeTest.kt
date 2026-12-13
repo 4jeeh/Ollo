@@ -3,6 +3,7 @@ package dev.ollo.app
 import dev.ollo.app.bridge.FallbackOlloCoreBridge
 import dev.ollo.app.bridge.OlloIslandUiState
 import dev.ollo.app.bridge.createOlloCoreBridge
+import dev.ollo.app.bridge.defaultFfiConfigState
 import dev.ollo.app.bridge.toUiState
 import dev.ollo.app.generated.OlloDesignTokens.Geometry
 import org.junit.Assert.assertEquals
@@ -12,12 +13,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.ollo_ffi.FfiActiveTab
 import uniffi.ollo_ffi.FfiCallState
-import uniffi.ollo_ffi.FfiMediaState
+import uniffi.ollo_ffi.FfiClipboardEntry
+import uniffi.ollo_ffi.FfiFeatureFlag
 import uniffi.ollo_ffi.FfiLocale
 import uniffi.ollo_ffi.FfiMascotActivity
 import uniffi.ollo_ffi.FfiMascotIntent
 import uniffi.ollo_ffi.FfiMascotMood
+import uniffi.ollo_ffi.FfiMediaState
 import uniffi.ollo_ffi.FfiPlacement
+import uniffi.ollo_ffi.FfiShelfEntry
 import uniffi.ollo_ffi.FfiShellMode
 import uniffi.ollo_ffi.FfiSlotKind
 import uniffi.ollo_ffi.FfiSnapshot
@@ -72,23 +76,43 @@ class OlloCoreBridgeTest {
     }
 
     @Test
-    fun fallbackActionsSelectTabsAndUpdateFocusAndMascotState() {
+    fun fallbackActionsSelectTabsAndUpdateFocusShelfClipboardAndSettings() {
         FallbackOlloCoreBridge("id-ID").use { bridge ->
             val focus = bridge.selectTab(FfiActiveTab.FOCUS)
             assertTrue(focus.isExpanded)
             assertEquals(FfiActiveTab.FOCUS, focus.activeTab)
             assertEquals("Mulai Fokus", bridge.localize("ollo-action-focus-start"))
             assertTrue(bridge.togglePomodoro().pomodoroRunning)
-            assertFalse(bridge.togglePomodoro().pomodoroRunning)
+            assertEquals(1499u, bridge.tick(1000u, 1000L).pomodoroRemainingSecs)
+            assertEquals(1500u, bridge.resetPomodoro().pomodoroRemainingSecs)
             assertEquals(FfiMascotMood.PLAYFUL, bridge.petMascot().mascot.mood)
+
+            val item = FfiShelfEntry("s1", "doc.pdf", "s1_doc.pdf", 2048uL, "application/pdf")
+            assertEquals(1u, bridge.stageShelfItem(item).shelfCount)
+            bridge.requestShelfExport("s1")
+            assertEquals(listOf(item), bridge.takeShelfExports())
+            bridge.removeShelfItem("s1")
+            assertEquals(listOf(item), bridge.takeRemovedShelfItems())
+
+            val clip = bridge.pushClipboardEntry("482910", sensitive = false, nowMs = 100L)
+            assertTrue(clip.clipboard.first().redacted)
+            assertEquals("", clip.clipboard.first().preview)
+
+            val updatedCfg = bridge.setFeatureFlag(FfiFeatureFlag.PRIVACY_REDACTION, true)
+            assertTrue(updatedCfg.config.privacyRedaction)
+            assertTrue(bridge.takeConfigDirty())
         }
     }
 
     @Test
     fun ffiSnapshotPassesThroughAnimatedDimensionsAndLocalizedSummary() {
+        val cfg = defaultFfiConfigState(FfiLocale.ID_ID, FfiPlacement.FLOATING_CAPSULE)
+        val shelfItem = FfiShelfEntry("s1", "notes.txt", "s1_notes.txt", 128uL, "text/plain")
+        val clipItem = FfiClipboardEntry(1uL, "Hello", false, 500uL)
         val snapshot = FfiSnapshot(
             locale = FfiLocale.ID_ID,
             placement = FfiPlacement.FLOATING_CAPSULE,
+            config = cfg,
             shellMode = FfiShellMode.EXPANDED,
             activeTab = FfiActiveTab.FOCUS,
             widthDp = 173.25f,
@@ -108,7 +132,10 @@ class OlloCoreBridgeTest {
             mascot = FfiMascotIntent(FfiMascotMood.CALM, FfiMascotActivity.IDLE, 0f, 0f, 0f, 1f, null),
             pomodoroRemainingSecs = 42u,
             pomodoroRunning = true,
-            shelfCount = 3u,
+            shelfCount = 1u,
+            shelfItems = listOf(shelfItem),
+            notesText = "Draft",
+            clipboard = listOf(clipItem),
         )
 
         assertEquals(
@@ -120,6 +147,7 @@ class OlloCoreBridgeTest {
                 shellMode = FfiShellMode.EXPANDED,
                 isAnimating = true,
                 localeTag = "id-ID",
+                config = cfg,
                 contentOpacity = 0.75f,
                 nextTickAtMs = 1200L,
                 activeSlotKey = "hud:brightness",
@@ -129,7 +157,10 @@ class OlloCoreBridgeTest {
                 activeTab = FfiActiveTab.FOCUS,
                 pomodoroRemainingSecs = 42u,
                 pomodoroRunning = true,
-                shelfCount = 3u,
+                shelfCount = 1u,
+                shelfItems = listOf(shelfItem),
+                notesText = "Draft",
+                clipboard = listOf(clipItem),
                 mascot = snapshot.mascot,
                 media = snapshot.media,
                 call = snapshot.call,

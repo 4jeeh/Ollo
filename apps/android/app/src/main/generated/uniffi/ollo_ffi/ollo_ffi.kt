@@ -743,11 +743,15 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_dispatch(
     ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_export_config_json(
+    ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_localize(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_pet_mascot(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_request_media_command(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_reset_pomodoro(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_select_tab(
     ): Int
@@ -755,7 +759,17 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_snapshot(
     ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_clipboard_requests(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_config_dirty(
+    ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_media_commands(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_notes_dirty(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_removed_shelf_items(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_take_shelf_exports(
     ): Int
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_tick(
     ): Int
@@ -774,6 +788,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_ollo_ffi_checksum_method_ollocorehandle_update_privacy(
     ): Int
     external fun uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new(
+    ): Int
+    external fun uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new_from_config_json(
     ): Int
     external fun ffi_ollo_ffi_uniffi_contract_version(
     ): Int
@@ -802,7 +818,11 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_ollo_ffi_fn_constructor_ollocorehandle_new(`locale`: RustBuffer.ByValue,`placement`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_ollo_ffi_fn_constructor_ollocorehandle_new_from_config_json(`configJson`: RustBuffer.ByValue,`initialNotes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_dispatch(`ptr`: Long,`action`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_export_config_json(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_localize(`ptr`: Long,`key`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -810,13 +830,25 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_request_media_command(`ptr`: Long,`command`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_reset_pomodoro(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_select_tab(`ptr`: Long,`tab`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_set_locale(`ptr`: Long,`locale`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_snapshot(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_clipboard_requests(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_config_dirty(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Byte
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_media_commands(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_notes_dirty(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Byte
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_removed_shelf_items(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_ollo_ffi_fn_method_ollocorehandle_take_shelf_exports(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_ollo_ffi_fn_method_ollocorehandle_tick(`ptr`: Long,`dtMs`: Int,`nowMs`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -962,61 +994,85 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_ollo_ffi_checksum_func_build_lrclib_url() and 0xFFFF) != 29598) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_func_parse_lrclib_response() and 0xFFFF) != 22021) {
+    if ((lib.uniffi_ollo_ffi_checksum_func_parse_lrclib_response() and 0xFFFF) != 63017) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_func_resolve_lyric_line() and 0xFFFF) != 38513) {
+    if ((lib.uniffi_ollo_ffi_checksum_func_resolve_lyric_line() and 0xFFFF) != 29562) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_dispatch() and 0xFFFF) != 968) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_dispatch() and 0xFFFF) != 18776) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_export_config_json() and 0xFFFF) != 33904) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_localize() and 0xFFFF) != 4977) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_pet_mascot() and 0xFFFF) != 5656) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_pet_mascot() and 0xFFFF) != 9587) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_request_media_command() and 0xFFFF) != 34638) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_request_media_command() and 0xFFFF) != 51117) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_select_tab() and 0xFFFF) != 58433) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_reset_pomodoro() and 0xFFFF) != 42370) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_set_locale() and 0xFFFF) != 43397) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_select_tab() and 0xFFFF) != 59152) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_snapshot() and 0xFFFF) != 27934) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_set_locale() and 0xFFFF) != 4180) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_media_commands() and 0xFFFF) != 8834) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_snapshot() and 0xFFFF) != 36107) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_tick() and 0xFFFF) != 46263) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_clipboard_requests() and 0xFFFF) != 63089) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_call_mute() and 0xFFFF) != 40172) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_config_dirty() and 0xFFFF) != 1095) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_expanded() and 0xFFFF) != 6306) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_media_commands() and 0xFFFF) != 2079) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_pomodoro() and 0xFFFF) != 31626) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_notes_dirty() and 0xFFFF) != 56020) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_trigger_hud() and 0xFFFF) != 9665) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_removed_shelf_items() and 0xFFFF) != 64637) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_call() and 0xFFFF) != 25193) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_take_shelf_exports() and 0xFFFF) != 38206) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media() and 0xFFFF) != 16484) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_tick() and 0xFFFF) != 14229) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_privacy() and 0xFFFF) != 29104) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_call_mute() and 0xFFFF) != 61985) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new() and 0xFFFF) != 49010) {
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_expanded() and 0xFFFF) != 35870) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_toggle_pomodoro() and 0xFFFF) != 8547) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_trigger_hud() and 0xFFFF) != 43137) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_call() and 0xFFFF) != 765) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_media() and 0xFFFF) != 48204) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_method_ollocorehandle_update_privacy() and 0xFFFF) != 28045) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new() and 0xFFFF) != 16270) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_ollo_ffi_checksum_constructor_ollocorehandle_new_from_config_json() and 0xFFFF) != 11965) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1497,11 +1553,15 @@ public interface OlloCoreHandleInterface {
     
     fun `dispatch`(`action`: FfiAction): FfiSnapshot
     
+    fun `exportConfigJson`(): kotlin.String
+    
     fun `localize`(`key`: kotlin.String): kotlin.String
     
     fun `petMascot`(): FfiSnapshot
     
     fun `requestMediaCommand`(`command`: FfiMediaCommand): FfiSnapshot
+    
+    fun `resetPomodoro`(): FfiSnapshot
     
     fun `selectTab`(`tab`: FfiActiveTab): FfiSnapshot
     
@@ -1509,7 +1569,17 @@ public interface OlloCoreHandleInterface {
     
     fun `snapshot`(): FfiSnapshot
     
+    fun `takeClipboardRequests`(): List<kotlin.String>
+    
+    fun `takeConfigDirty`(): kotlin.Boolean
+    
     fun `takeMediaCommands`(): List<FfiMediaCommand>
+    
+    fun `takeNotesDirty`(): kotlin.Boolean
+    
+    fun `takeRemovedShelfItems`(): List<FfiShelfEntry>
+    
+    fun `takeShelfExports`(): List<FfiShelfEntry>
     
     fun `tick`(`dtMs`: kotlin.UInt, `nowMs`: kotlin.ULong): FfiSnapshot
     
@@ -1663,6 +1733,19 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     
 
+    override fun `exportConfigJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_export_config_json(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
     override fun `localize`(`key`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
     callWithHandle {
@@ -1698,6 +1781,19 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
         it,
         
         FfiConverterTypeFfiMediaCommand.lower(`command`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `resetPomodoro`(): FfiSnapshot {
+            return FfiConverterTypeFfiSnapshot.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_reset_pomodoro(
+        it,
+        _status)
 }
     }
     )
@@ -1745,11 +1841,76 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
     }
     
 
+    override fun `takeClipboardRequests`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_clipboard_requests(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `takeConfigDirty`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_config_dirty(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
     override fun `takeMediaCommands`(): List<FfiMediaCommand> {
             return FfiConverterSequenceTypeFfiMediaCommand.lift(
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_media_commands(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `takeNotesDirty`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_notes_dirty(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `takeRemovedShelfItems`(): List<FfiShelfEntry> {
+            return FfiConverterSequenceTypeFfiShelfEntry.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_removed_shelf_items(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `takeShelfExports`(): List<FfiShelfEntry> {
+            return FfiConverterSequenceTypeFfiShelfEntry.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_method_ollocorehandle_take_shelf_exports(
         it,
         _status)
 }
@@ -1883,11 +2044,23 @@ open class OlloCoreHandle: Disposable, AutoCloseable, OlloCoreHandleInterface
 
 
     
+    companion object {
+        
+    @Throws(FfiException::class) fun `newFromConfigJson`(`configJson`: kotlin.String, `initialNotes`: kotlin.String): OlloCoreHandle {
+            return FfiConverterTypeOlloCoreHandle.lift(
+    uniffiRustCallWithError(FfiException) { _status ->
+    UniffiLib.uniffi_ollo_ffi_fn_constructor_ollocorehandle_new_from_config_json(
     
-    /**
-     * @suppress
-     */
-    companion object
+        
+        FfiConverterString.lower(`configJson`),
+        FfiConverterString.lower(`initialNotes`),_status)
+}
+    )
+    }
+    
+
+        
+    }
     
 }
 
@@ -1955,6 +2128,137 @@ public object FfiConverterTypeFfiCallState: FfiConverterRustBuffer<FfiCallState>
             FfiConverterString.write(value.`caller`, buf)
             FfiConverterUInt.write(value.`elapsedSecs`, buf)
             FfiConverterBoolean.write(value.`muted`, buf)
+    }
+}
+
+
+
+data class FfiClipboardEntry (
+    var `id`: kotlin.ULong
+    , 
+    var `preview`: kotlin.String
+    , 
+    var `redacted`: kotlin.Boolean
+    , 
+    var `capturedAtMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiClipboardEntry: FfiConverterRustBuffer<FfiClipboardEntry> {
+    override fun read(buf: ByteBuffer): FfiClipboardEntry {
+        return FfiClipboardEntry(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiClipboardEntry) = (
+            FfiConverterULong.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`preview`) +
+            FfiConverterBoolean.allocationSize(value.`redacted`) +
+            FfiConverterULong.allocationSize(value.`capturedAtMs`)
+    )
+
+    override fun write(value: FfiClipboardEntry, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`id`, buf)
+            FfiConverterString.write(value.`preview`, buf)
+            FfiConverterBoolean.write(value.`redacted`, buf)
+            FfiConverterULong.write(value.`capturedAtMs`, buf)
+    }
+}
+
+
+
+data class FfiConfigState (
+    var `locale`: FfiLocale
+    , 
+    var `placement`: FfiPlacement
+    , 
+    var `autoShrinkFullscreen`: kotlin.Boolean
+    , 
+    var `mediaLyrics`: kotlin.Boolean
+    , 
+    var `audioVisualizer`: kotlin.Boolean
+    , 
+    var `transientHuds`: kotlin.Boolean
+    , 
+    var `smartNotifications`: kotlin.Boolean
+    , 
+    var `fileShelf`: kotlin.Boolean
+    , 
+    var `pomodoro`: kotlin.Boolean
+    , 
+    var `mascotCompanion`: kotlin.Boolean
+    , 
+    var `privacyRedaction`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiConfigState: FfiConverterRustBuffer<FfiConfigState> {
+    override fun read(buf: ByteBuffer): FfiConfigState {
+        return FfiConfigState(
+            FfiConverterTypeFfiLocale.read(buf),
+            FfiConverterTypeFfiPlacement.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiConfigState) = (
+            FfiConverterTypeFfiLocale.allocationSize(value.`locale`) +
+            FfiConverterTypeFfiPlacement.allocationSize(value.`placement`) +
+            FfiConverterBoolean.allocationSize(value.`autoShrinkFullscreen`) +
+            FfiConverterBoolean.allocationSize(value.`mediaLyrics`) +
+            FfiConverterBoolean.allocationSize(value.`audioVisualizer`) +
+            FfiConverterBoolean.allocationSize(value.`transientHuds`) +
+            FfiConverterBoolean.allocationSize(value.`smartNotifications`) +
+            FfiConverterBoolean.allocationSize(value.`fileShelf`) +
+            FfiConverterBoolean.allocationSize(value.`pomodoro`) +
+            FfiConverterBoolean.allocationSize(value.`mascotCompanion`) +
+            FfiConverterBoolean.allocationSize(value.`privacyRedaction`)
+    )
+
+    override fun write(value: FfiConfigState, buf: ByteBuffer) {
+            FfiConverterTypeFfiLocale.write(value.`locale`, buf)
+            FfiConverterTypeFfiPlacement.write(value.`placement`, buf)
+            FfiConverterBoolean.write(value.`autoShrinkFullscreen`, buf)
+            FfiConverterBoolean.write(value.`mediaLyrics`, buf)
+            FfiConverterBoolean.write(value.`audioVisualizer`, buf)
+            FfiConverterBoolean.write(value.`transientHuds`, buf)
+            FfiConverterBoolean.write(value.`smartNotifications`, buf)
+            FfiConverterBoolean.write(value.`fileShelf`, buf)
+            FfiConverterBoolean.write(value.`pomodoro`, buf)
+            FfiConverterBoolean.write(value.`mascotCompanion`, buf)
+            FfiConverterBoolean.write(value.`privacyRedaction`, buf)
     }
 }
 
@@ -2250,10 +2554,65 @@ public object FfiConverterTypeFfiMediaState: FfiConverterRustBuffer<FfiMediaStat
 
 
 
+data class FfiShelfEntry (
+    var `id`: kotlin.String
+    , 
+    var `displayName`: kotlin.String
+    , 
+    var `safeRelPath`: kotlin.String
+    , 
+    var `sizeBytes`: kotlin.ULong
+    , 
+    var `mimeHint`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiShelfEntry: FfiConverterRustBuffer<FfiShelfEntry> {
+    override fun read(buf: ByteBuffer): FfiShelfEntry {
+        return FfiShelfEntry(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiShelfEntry) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterString.allocationSize(value.`safeRelPath`) +
+            FfiConverterULong.allocationSize(value.`sizeBytes`) +
+            FfiConverterString.allocationSize(value.`mimeHint`)
+    )
+
+    override fun write(value: FfiShelfEntry, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterString.write(value.`safeRelPath`, buf)
+            FfiConverterULong.write(value.`sizeBytes`, buf)
+            FfiConverterString.write(value.`mimeHint`, buf)
+    }
+}
+
+
+
 data class FfiSnapshot (
     var `locale`: FfiLocale
     , 
     var `placement`: FfiPlacement
+    , 
+    var `config`: FfiConfigState
     , 
     var `shellMode`: FfiShellMode
     , 
@@ -2294,6 +2653,12 @@ data class FfiSnapshot (
     var `pomodoroRunning`: kotlin.Boolean
     , 
     var `shelfCount`: kotlin.UInt
+    , 
+    var `shelfItems`: List<FfiShelfEntry>
+    , 
+    var `notesText`: kotlin.String
+    , 
+    var `clipboard`: List<FfiClipboardEntry>
     
 ){
     
@@ -2312,6 +2677,7 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
         return FfiSnapshot(
             FfiConverterTypeFfiLocale.read(buf),
             FfiConverterTypeFfiPlacement.read(buf),
+            FfiConverterTypeFfiConfigState.read(buf),
             FfiConverterTypeFfiShellMode.read(buf),
             FfiConverterTypeFfiActiveTab.read(buf),
             FfiConverterFloat.read(buf),
@@ -2332,12 +2698,16 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeFfiShelfEntry.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeFfiClipboardEntry.read(buf),
         )
     }
 
     override fun allocationSize(value: FfiSnapshot) = (
             FfiConverterTypeFfiLocale.allocationSize(value.`locale`) +
             FfiConverterTypeFfiPlacement.allocationSize(value.`placement`) +
+            FfiConverterTypeFfiConfigState.allocationSize(value.`config`) +
             FfiConverterTypeFfiShellMode.allocationSize(value.`shellMode`) +
             FfiConverterTypeFfiActiveTab.allocationSize(value.`activeTab`) +
             FfiConverterFloat.allocationSize(value.`widthDp`) +
@@ -2357,12 +2727,16 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterTypeFfiMascotIntent.allocationSize(value.`mascot`) +
             FfiConverterUInt.allocationSize(value.`pomodoroRemainingSecs`) +
             FfiConverterBoolean.allocationSize(value.`pomodoroRunning`) +
-            FfiConverterUInt.allocationSize(value.`shelfCount`)
+            FfiConverterUInt.allocationSize(value.`shelfCount`) +
+            FfiConverterSequenceTypeFfiShelfEntry.allocationSize(value.`shelfItems`) +
+            FfiConverterString.allocationSize(value.`notesText`) +
+            FfiConverterSequenceTypeFfiClipboardEntry.allocationSize(value.`clipboard`)
     )
 
     override fun write(value: FfiSnapshot, buf: ByteBuffer) {
             FfiConverterTypeFfiLocale.write(value.`locale`, buf)
             FfiConverterTypeFfiPlacement.write(value.`placement`, buf)
+            FfiConverterTypeFfiConfigState.write(value.`config`, buf)
             FfiConverterTypeFfiShellMode.write(value.`shellMode`, buf)
             FfiConverterTypeFfiActiveTab.write(value.`activeTab`, buf)
             FfiConverterFloat.write(value.`widthDp`, buf)
@@ -2383,6 +2757,9 @@ public object FfiConverterTypeFfiSnapshot: FfiConverterRustBuffer<FfiSnapshot> {
             FfiConverterUInt.write(value.`pomodoroRemainingSecs`, buf)
             FfiConverterBoolean.write(value.`pomodoroRunning`, buf)
             FfiConverterUInt.write(value.`shelfCount`, buf)
+            FfiConverterSequenceTypeFfiShelfEntry.write(value.`shelfItems`, buf)
+            FfiConverterString.write(value.`notesText`, buf)
+            FfiConverterSequenceTypeFfiClipboardEntry.write(value.`clipboard`, buf)
     }
 }
 
@@ -2436,6 +2813,25 @@ sealed class FfiAction {
     data class SetPlacement(
         val `placement`: uniffi.ollo_ffi.FfiPlacement, 
         val `physicalNotchWidthDp`: kotlin.Float) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetAutoShrinkFullscreen(
+        val `enabled`: kotlin.Boolean) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class SetFeatureFlag(
+        val `flag`: uniffi.ollo_ffi.FfiFeatureFlag, 
+        val `enabled`: kotlin.Boolean) : FfiAction()
         
     {
         
@@ -2520,6 +2916,68 @@ sealed class FfiAction {
         companion object
     }
     
+    data class StageShelfItem(
+        val `entry`: uniffi.ollo_ffi.FfiShelfEntry) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class RemoveShelfItem(
+        val `id`: kotlin.String) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object ClearShelf : FfiAction()
+    
+    
+    data class RequestShelfExport(
+        val `id`: kotlin.String) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class UpdateNotes(
+        val `text`: kotlin.String) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class PushClipboardEntry(
+        val `text`: kotlin.String, 
+        val `sensitive`: kotlin.Boolean, 
+        val `nowMs`: kotlin.ULong) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class CopyClipboardEntry(
+        val `id`: kotlin.ULong) : FfiAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object ClearClipboard : FfiAction()
+    
+    
     object TogglePomodoro : FfiAction()
     
     
@@ -2563,42 +3021,71 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterTypeFfiPlacement.read(buf),
                 FfiConverterFloat.read(buf),
                 )
-            7 -> FfiAction.SetFullscreenSuppressed(
+            7 -> FfiAction.SetAutoShrinkFullscreen(
                 FfiConverterBoolean.read(buf),
                 )
-            8 -> FfiAction.UpdateMedia(
+            8 -> FfiAction.SetFeatureFlag(
+                FfiConverterTypeFfiFeatureFlag.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            9 -> FfiAction.SetFullscreenSuppressed(
+                FfiConverterBoolean.read(buf),
+                )
+            10 -> FfiAction.UpdateMedia(
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalTypeFfiMediaInput.read(buf),
                 )
-            9 -> FfiAction.RequestMediaCommand(
+            11 -> FfiAction.RequestMediaCommand(
                 FfiConverterTypeFfiMediaCommand.read(buf),
                 )
-            10 -> FfiAction.UpdateCall(
+            12 -> FfiAction.UpdateCall(
                 FfiConverterULong.read(buf),
                 FfiConverterOptionalTypeFfiCallState.read(buf),
                 )
-            11 -> FfiAction.ToggleCallMute
-            12 -> FfiAction.TriggerHud(
+            13 -> FfiAction.ToggleCallMute
+            14 -> FfiAction.TriggerHud(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterUByte.read(buf),
                 FfiConverterULong.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            13 -> FfiAction.UpdatePrivacy(
+            15 -> FfiAction.UpdatePrivacy(
                 FfiConverterULong.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            14 -> FfiAction.SetDragHover(
+            16 -> FfiAction.SetDragHover(
                 FfiConverterBoolean.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterULong.read(buf),
                 )
-            15 -> FfiAction.TogglePomodoro
-            16 -> FfiAction.ResetPomodoro
-            17 -> FfiAction.PetMascot
+            17 -> FfiAction.StageShelfItem(
+                FfiConverterTypeFfiShelfEntry.read(buf),
+                )
+            18 -> FfiAction.RemoveShelfItem(
+                FfiConverterString.read(buf),
+                )
+            19 -> FfiAction.ClearShelf
+            20 -> FfiAction.RequestShelfExport(
+                FfiConverterString.read(buf),
+                )
+            21 -> FfiAction.UpdateNotes(
+                FfiConverterString.read(buf),
+                )
+            22 -> FfiAction.PushClipboardEntry(
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            23 -> FfiAction.CopyClipboardEntry(
+                FfiConverterULong.read(buf),
+                )
+            24 -> FfiAction.ClearClipboard
+            25 -> FfiAction.TogglePomodoro
+            26 -> FfiAction.ResetPomodoro
+            27 -> FfiAction.PetMascot
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -2645,6 +3132,21 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 4UL
                 + FfiConverterTypeFfiPlacement.allocationSize(value.`placement`)
                 + FfiConverterFloat.allocationSize(value.`physicalNotchWidthDp`)
+            )
+        }
+        is FfiAction.SetAutoShrinkFullscreen -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`enabled`)
+            )
+        }
+        is FfiAction.SetFeatureFlag -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiFeatureFlag.allocationSize(value.`flag`)
+                + FfiConverterBoolean.allocationSize(value.`enabled`)
             )
         }
         is FfiAction.SetFullscreenSuppressed -> {
@@ -2713,6 +3215,62 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 + FfiConverterULong.allocationSize(value.`nowMs`)
             )
         }
+        is FfiAction.StageShelfItem -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiShelfEntry.allocationSize(value.`entry`)
+            )
+        }
+        is FfiAction.RemoveShelfItem -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`id`)
+            )
+        }
+        is FfiAction.ClearShelf -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiAction.RequestShelfExport -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`id`)
+            )
+        }
+        is FfiAction.UpdateNotes -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is FfiAction.PushClipboardEntry -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+                + FfiConverterBoolean.allocationSize(value.`sensitive`)
+                + FfiConverterULong.allocationSize(value.`nowMs`)
+            )
+        }
+        is FfiAction.CopyClipboardEntry -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`id`)
+            )
+        }
+        is FfiAction.ClearClipboard -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is FfiAction.TogglePomodoro -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -2766,34 +3324,45 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 FfiConverterFloat.write(value.`physicalNotchWidthDp`, buf)
                 Unit
             }
-            is FfiAction.SetFullscreenSuppressed -> {
+            is FfiAction.SetAutoShrinkFullscreen -> {
                 buf.putInt(7)
+                FfiConverterBoolean.write(value.`enabled`, buf)
+                Unit
+            }
+            is FfiAction.SetFeatureFlag -> {
+                buf.putInt(8)
+                FfiConverterTypeFfiFeatureFlag.write(value.`flag`, buf)
+                FfiConverterBoolean.write(value.`enabled`, buf)
+                Unit
+            }
+            is FfiAction.SetFullscreenSuppressed -> {
+                buf.putInt(9)
                 FfiConverterBoolean.write(value.`suppressed`, buf)
                 Unit
             }
             is FfiAction.UpdateMedia -> {
-                buf.putInt(8)
+                buf.putInt(10)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterOptionalTypeFfiMediaInput.write(value.`media`, buf)
                 Unit
             }
             is FfiAction.RequestMediaCommand -> {
-                buf.putInt(9)
+                buf.putInt(11)
                 FfiConverterTypeFfiMediaCommand.write(value.`command`, buf)
                 Unit
             }
             is FfiAction.UpdateCall -> {
-                buf.putInt(10)
+                buf.putInt(12)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterOptionalTypeFfiCallState.write(value.`call`, buf)
                 Unit
             }
             is FfiAction.ToggleCallMute -> {
-                buf.putInt(11)
+                buf.putInt(13)
                 Unit
             }
             is FfiAction.TriggerHud -> {
-                buf.putInt(12)
+                buf.putInt(14)
                 FfiConverterString.write(value.`key`, buf)
                 FfiConverterString.write(value.`metric`, buf)
                 FfiConverterUByte.write(value.`percent`, buf)
@@ -2802,7 +3371,7 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.UpdatePrivacy -> {
-                buf.putInt(13)
+                buf.putInt(15)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 FfiConverterBoolean.write(value.`micActive`, buf)
                 FfiConverterBoolean.write(value.`camActive`, buf)
@@ -2810,22 +3379,62 @@ public object FfiConverterTypeFfiAction : FfiConverterRustBuffer<FfiAction>{
                 Unit
             }
             is FfiAction.SetDragHover -> {
-                buf.putInt(14)
+                buf.putInt(16)
                 FfiConverterBoolean.write(value.`active`, buf)
                 FfiConverterUInt.write(value.`fileCount`, buf)
                 FfiConverterULong.write(value.`nowMs`, buf)
                 Unit
             }
+            is FfiAction.StageShelfItem -> {
+                buf.putInt(17)
+                FfiConverterTypeFfiShelfEntry.write(value.`entry`, buf)
+                Unit
+            }
+            is FfiAction.RemoveShelfItem -> {
+                buf.putInt(18)
+                FfiConverterString.write(value.`id`, buf)
+                Unit
+            }
+            is FfiAction.ClearShelf -> {
+                buf.putInt(19)
+                Unit
+            }
+            is FfiAction.RequestShelfExport -> {
+                buf.putInt(20)
+                FfiConverterString.write(value.`id`, buf)
+                Unit
+            }
+            is FfiAction.UpdateNotes -> {
+                buf.putInt(21)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is FfiAction.PushClipboardEntry -> {
+                buf.putInt(22)
+                FfiConverterString.write(value.`text`, buf)
+                FfiConverterBoolean.write(value.`sensitive`, buf)
+                FfiConverterULong.write(value.`nowMs`, buf)
+                Unit
+            }
+            is FfiAction.CopyClipboardEntry -> {
+                buf.putInt(23)
+                FfiConverterULong.write(value.`id`, buf)
+                Unit
+            }
+            is FfiAction.ClearClipboard -> {
+                buf.putInt(24)
+                Unit
+            }
             is FfiAction.TogglePomodoro -> {
-                buf.putInt(15)
+                buf.putInt(25)
                 Unit
             }
             is FfiAction.ResetPomodoro -> {
-                buf.putInt(16)
+                buf.putInt(26)
                 Unit
             }
             is FfiAction.PetMascot -> {
-                buf.putInt(17)
+                buf.putInt(27)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2953,6 +3562,46 @@ public object FfiConverterTypeFfiError : FfiConverterRustBuffer<FfiException> {
     }
 
 }
+
+
+
+
+enum class FfiFeatureFlag {
+    
+    MEDIA_LYRICS,
+    AUDIO_VISUALIZER,
+    TRANSIENT_HUDS,
+    SMART_NOTIFICATIONS,
+    FILE_SHELF,
+    POMODORO,
+    MASCOT_COMPANION,
+    PRIVACY_REDACTION;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFeatureFlag: FfiConverterRustBuffer<FfiFeatureFlag> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiFeatureFlag.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiFeatureFlag) = 4UL
+
+    override fun write(value: FfiFeatureFlag, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -3535,6 +4184,62 @@ public object FfiConverterSequenceFloat: FfiConverterRustBuffer<List<kotlin.Floa
 /**
  * @suppress
  */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiClipboardEntry: FfiConverterRustBuffer<List<FfiClipboardEntry>> {
+    override fun read(buf: ByteBuffer): List<FfiClipboardEntry> {
+        val len = buf.getInt()
+        return List<FfiClipboardEntry>(len) {
+            FfiConverterTypeFfiClipboardEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiClipboardEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiClipboardEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiClipboardEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiClipboardEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiLrcLine: FfiConverterRustBuffer<List<FfiLrcLine>> {
     override fun read(buf: ByteBuffer): List<FfiLrcLine> {
         val len = buf.getInt()
@@ -3553,6 +4258,34 @@ public object FfiConverterSequenceTypeFfiLrcLine: FfiConverterRustBuffer<List<Ff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiLrcLine.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiShelfEntry: FfiConverterRustBuffer<List<FfiShelfEntry>> {
+    override fun read(buf: ByteBuffer): List<FfiShelfEntry> {
+        val len = buf.getInt()
+        return List<FfiShelfEntry>(len) {
+            FfiConverterTypeFfiShelfEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiShelfEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiShelfEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiShelfEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiShelfEntry.write(it, buf)
         }
     }
 }

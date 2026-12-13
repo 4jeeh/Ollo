@@ -120,10 +120,10 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 ## Pre-Flight Checklist
 
-- [ ] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase3-coord`.
-- [ ] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (`opencode.cmd debug config`).
-- [ ] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif (`opencode.cmd mcp list` / Antigravity).
-- [ ] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
+- [x] Working tree `main` bersih dan `check-guards.ps1` + `cargo test --workspace` hijau di `phase3-coord`.
+- [x] `~/.config/opencode/opencode.json` mengunci `"model": { "providerID": "openai", "model": "gpt-6.3-astra-fast", "variant": "xhigh" }` (`opencode.cmd debug config`).
+- [x] MCP wajib (`rust-anything`, `codegraph`, `ast-grep`, `context7`) terverifikasi aktif (`opencode.cmd mcp list` / Antigravity).
+- [x] Skill `apply-plan`, `ponytail`, `test-driven-development`, `verification-before-completion`, dan `docs/os-capabilities-matrix.md` sudah dibaca.
 
 ---
 
@@ -131,11 +131,11 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
 
 ### Step 0: Shared Tokens, Core Contracts, UniFFI, Renderer & Cargo Deps (Koordinator di `phase3-coord`)
 
-- [ ] **0.1 Design Tokens & Fluent Locales:**
+- [x] **0.1 Design Tokens & Fluent Locales:**
   - Tambah `settings_width_dp` (`460.0`) dan `settings_height_dp` (`460.0`) di `tokens/design-tokens.json`, lalu jalankan `python scripts/gen-tokens.py` dan verifikasi `--check`.
   - Tambah string Fluent di `crates/ollo-core/locales/en-US/main.ftl` dan `id-ID/main.ftl` untuk Shelf (`ollo-shelf-drop-hint`, `ollo-shelf-clear`, `ollo-shelf-remove`, `ollo-shelf-share`, `ollo-shelf-drag-count`), Productivity (`ollo-action-focus-reset`, `ollo-notes-title`, `ollo-notes-empty`, `ollo-clipboard-title`, `ollo-clipboard-empty`, `ollo-clipboard-copy`, `ollo-clipboard-clear`, `ollo-clipboard-redacted`), dan Settings (`ollo-settings-locale`, `ollo-settings-placement`, `ollo-settings-features`, `ollo-settings-placement-notch`, `ollo-settings-placement-floating`, `ollo-settings-placement-split`, `ollo-settings-autoshrink`, `ollo-settings-feature-media`, `ollo-settings-feature-visualizer`, `ollo-settings-feature-hud`, `ollo-settings-feature-shelf`, `ollo-settings-feature-pomodoro`, `ollo-settings-feature-privacy-redaction`, `ollo-settings-feature-mascot`, `ollo-action-mic-permission`).
 
-- [ ] **0.2 Core Shelf, Productivity, Clipboard, Config & Atomic Storage (`crates/ollo-core`):**
+- [x] **0.2 Core Shelf, Productivity, Clipboard, Config & Atomic Storage (`crates/ollo-core`):**
   - Perluas `features/shelf.rs`: batas jumlah entri (`MAX_SHELF_ITEMS = 24`), helper validasi symlink/canonical boundary inside sandbox, dan helper format ukuran file (`format_bytes_compact`).
   - Tambah `features/notes.rs` (`NotesStore`, batas `MAX_NOTES_BYTES`, normalisasi teks aman) dan `features/clipboard.rs` (`ClipboardEntry`, `ClipboardHistory` kapasitas `12`, deduplikasi, deteksi heuristik sensitif/OTP, serta penghormatan `privacy_redaction`).
   - Tambah `features/storage.rs` (di luar `src/state/` agar `state/` tetap pure): helper atomik `save_config_atomic` / `load_config_or_default`, `save_notes_atomic` / `load_notes_or_empty`, dan `copy_into_shelf_sandbox` (copy bounded + cleanup file saat entry dihapus; jangan pernah memindahkan/cut file asli pengguna).
@@ -148,12 +148,12 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
     - Sediakan antrean outbound non-blocking `take_clipboard_requests()`, `take_shelf_exports()`, dan flag `take_config_dirty()` / `take_notes_dirty()` agar host platform mengeksekusi I/O tanpa memblokir state.
   - Tambah unit test (TDD) di `ollo-core` untuk setiap kontrak di atas termasuk CWE-22 symlink/traversal, OTP/privacy redaction, atomic save/reload, dan Pomodoro countdown via `AppAction::Tick`.
 
-- [ ] **0.3 UniFFI Surface & Android Bindings Alignment (`crates/ollo-ffi` + `apps/android`):**
+- [x] **0.3 UniFFI Surface & Android Bindings Alignment (`crates/ollo-ffi` + `apps/android`):**
   - Perluas `crates/ollo-ffi/src/lib.rs` dengan `FfiShelfEntry`, `FfiClipboardEntry`, `FfiFeatureFlag`, `FfiConfigState`, `FfiAction` baru, getter/take queues (`take_clipboard_requests`, `take_shelf_exports`), serta perluas `FfiSnapshot`.
   - Sinkronkan `OlloCoreBridge.kt`, `NativeOlloCoreBridge.kt`, `FallbackOlloCoreBridge.kt`, dan `OlloCoreBridgeTest.kt` di `apps/android` agar kompilasi & unit test bridge hijau.
   - Regenerate Kotlin bindings (`apps/android/app/src/main/generated/uniffi/ollo_ffi/ollo_ffi.kt` dengan `--config apps/android/uniffi.toml`) dan rebuild 3 ABI `libollo_ffi.so` via `cargo ndk`.
 
-- [ ] **0.4 Renderer Shelf, Productivity & Interactive Desktop Settings (`crates/ollo-renderer`):**
+- [x] **0.4 Renderer Shelf, Productivity & Interactive Desktop Settings (`crates/ollo-renderer`):**
   - Pecah modul baru `crates/ollo-renderer/src/settings_ui.rs` agar `expanded.rs`, `layout.rs`, dan `scene.rs` tetap ringkas (`< 800` baris).
   - Perluas `icons.rs` dengan ikon bersih (`folder_shelf`, `trash_clear`, `reset_timer`, `copy_clip`, `check_toggle`).
   - Perluas `layout.rs` / `expanded.rs` / `scene.rs` / `a11y.rs`:
@@ -163,7 +163,7 @@ Yang sudah tersedia dari Phase 0 hingga Phase 2 di `main`:
     - `settings_ui.rs`: fungsi `build_settings_scene`, `render_settings_offscreen_png`, `SettingsLayoutRegions` + `SettingsHitAction` (`SetLocale`, `SetPlacement`, `ToggleAutoShrink`, `ToggleFeature`), serta `build_settings_accesskit_tree` yang menampilkan **1:1 live Island preview** di bagian atas dan kontrol interaktif di bagian bawah.
   - Tambah preview `--render-preview` (`ollo_drag_target.png`, `ollo_expanded_shelf.png`, `ollo_settings.png`) di `apps/desktop/src/main.rs` lalu **inspeksi visual seluruh PNG** via `read_file`.
 
-- [ ] **0.5 Pre-Add Win32 Crate Features & Checkpoint Step 0:**
+- [x] **0.5 Pre-Add Win32 Crate Features & Checkpoint Step 0:**
   - Tambah feature `Win32_System_Ole`, `Win32_UI_Shell`, `Win32_UI_Shell_Common`, `Win32_System_DataExchange`, `Win32_System_Memory`, `Win32_Storage_FileSystem` ke `crates/ollo-platform-win/Cargo.toml`.
   - Jalankan `python scripts/gen-tokens.py --check`, `check-guards.ps1`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `--selftest`, dan `.\gradlew.bat --no-daemon testDebugUnitTest lintDebug`, lalu commit ke `phase3-coord`.
 

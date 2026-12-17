@@ -4,7 +4,7 @@
 
 Ollo is a cross-platform Dynamic Island / notch-style overlay companion built in Rust for **Windows, Linux, macOS (prioritizing non-notch screens while respecting notched MacBooks), and Android**.
 
-Lessons carried forward from Notchly v2 (without copying Notchly code or assets):
+Design lessons carried forward from earlier desktop notch prototypes:
 - **Keep pure state separate from OS glue early**: Never let UI rendering or Win32/AppKit window loops own business state.
 - **Enforce module boundaries via scripts**: Keep every module under 800 lines and run deterministic static guards in CI so files never balloon into 3,000-line monoliths.
 - **Event-driven idle discipline**: Resting idle CPU must stay near `0.00%` across all platforms; spring ticks stop completely once velocity and position settle within `spring_rest_epsilon`.
@@ -19,7 +19,7 @@ Lessons carried forward from Notchly v2 (without copying Notchly code or assets)
 
 | Criterion | `vello` (0.12) + `wgpu` (30.0) + `parley` (0.14) | `skia-safe` (0.158) |
 | --- | --- | --- |
-| **Cross-Compile & Worktree Stability** | 100% pure Rust. Zero C++ build dependencies (`GN`, `Ninja`, `Clang`, `depot_tools`). Deterministic concurrent builds in parallel Orca worktrees. | Wraps C++ Skia (`skia-bindings`). Relies on `binary-cache` GitHub release downloads; mismatched targets/features fall back to 15–45 min C++ source builds. |
+| **Cross-Compile & Worktree Stability** | 100% pure Rust. Zero C++ build dependencies (`GN`, `Ninja`, `Clang`, `depot_tools`). Deterministic concurrent builds in parallel git worktrees. | Wraps C++ Skia (`skia-bindings`). Relies on `binary-cache` GitHub release downloads; mismatched targets/features fall back to 15–45 min C++ source builds. |
 | **Per-Pixel Window Transparency** | Unified `raw-window-handle` + `wgpu::Surface` (`PreMultiplied`). Metal (`NSPanel`) and Wayland Vulkan work cleanly. **Windows DX12 caveat:** requires `Dx12SwapchainKind::DxgiFromVisual` / DirectComposition visual instead of `DxgiFromHwnd`. | Mature canvas alpha (`Color::TRANSPARENT`), but requires writing separate FFI surface glue per backend (D3D12 DComp, Metal, Wayland EGL/Vulkan, X11 GL). |
 | **Release Binary Footprint** | Leaner (~8–15 MB stripped when constraining `wgpu` backends per OS and enabling `lto = true`, `strip = true`, `opt-level = "s"`). | Heavy (~30–80+ MB typical) due to static C++ Skia + HarfBuzz + embedded `icudtl.dat`. |
 | **Text, Effects & Accessibility** | `parley` handles multi-script shaping (with `fluent` i18n); `vello 0.12` supports `draw_blurred_rounded_rect_in`; pairs naturally with `accesskit`. | Extremely mature (`SkParagraph`, rich filters/blurs), at the cost of binary weight and C++ FFI surface maintenance. |

@@ -1,5 +1,12 @@
 # Ollo
 
+[![Version 0.1.0](https://img.shields.io/badge/Version-0.1.0-0F172A?style=flat-square)](CHANGELOG.md)
+[![Rust 1.89+](https://img.shields.io/badge/Rust-1.89%2B-DEA584?style=flat-square&logo=rust&logoColor=111111)](Cargo.toml)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows_%7C_Android-2563EB?style=flat-square)](#platform-targets)
+[![License](https://img.shields.io/badge/License-Apache--2.0_%2F_MIT-15803D?style=flat-square)](LICENSE)
+
+[Features](#features-in-v010) · [Platforms](#platform-targets) · [Privacy](#privacy-and-security-posture) · [Layout](#repository-layout) · [Quickstart](#quickstart-and-build-checks) · [Localization](#localization) · [Documentation](#documentation) · [License](#license)
+
 Ollo is an open-source, notch-style companion for Windows and Android. Developer previews are available for macOS and Linux.
 
 The shared Rust core drives the `O ll o` mascot, which responds to focus sessions, music, privacy sensors, file drags, and offline assistant queries.
